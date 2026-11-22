@@ -21,7 +21,7 @@ export async function agentHealthRoutes(ctx: ServeContext, rq: ServeRequest): Pr
   try {
     const now = Date.now();
     const scheduled = new Set(
-      scheduler.listSerialized()
+      scheduler.list()
         .filter((s) => s.enabled && s.nextRun)
         .map((s) => `${s.projectId}::${s.agentPath}`),
     );

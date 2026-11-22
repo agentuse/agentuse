@@ -334,9 +334,11 @@ export class Scheduler {
     const job = schedule.enabled ? this.jobs.get(schedule.id) : undefined;
     if (!job) return [];
     const horizon = Date.now() + UPCOMING_WINDOW_MS;
-    return job.nextRuns(UPCOMING_LIMIT)
-      .filter((d) => d.getTime() <= horizon)
-      .map((d) => d.toISOString());
+    const runs: string[] = [];
+    for (let next = job.nextRun(); next && next.getTime() <= horizon && runs.length < UPCOMING_LIMIT; next = job.nextRun(next)) {
+      runs.push(next.toISOString());
+    }
+    return runs;
   }
 
   /**
