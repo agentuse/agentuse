@@ -1,4 +1,5 @@
 import type { ActiveContextUsage, ReviewEscalation, SessionTrigger } from '../session';
+import type { AnswerBlock } from '../shared/answer-blocks';
 
 export interface ExecuteRequest {
   id: string;
@@ -153,6 +154,8 @@ export interface ApprovalLogDetails {
     cachedInput: number;
     sharedCalls?: number;
   };
+  /** At-a-glance blocks the agent composed for this gate (`blocks` on await_human). */
+  blocks?: AnswerBlock[];
   summary?: string;
   context?: string;
   risk?: string;
@@ -186,6 +189,8 @@ export interface ApprovalLogDetails {
     kind: 'complete' | 'idle' | 'incomplete';
     headline: string;
     body?: string;
+    /** Drawn above the body; the body no longer repeats them. */
+    blocks?: AnswerBlock[];
     artifacts?: string[];
   };
   /** A deliverable saved by `tools__artifact_save`, rendered as a viewable tile. */

@@ -262,6 +262,81 @@ export function buildSessionFixtures(): SessionFixture[] {
       ],
     },
     {
+      id: 'result-blocks',
+      label: 'Result, at-a-glance blocks',
+      hint: 'Report drawn from blocks: stat tiles, a schedule table and one warning, with the short Markdown note under them.',
+      status: 'completed',
+      approval: header('result-blocks', 'completed', 40 * MINUTE, {
+        timing: { running: false, calculatedAt: Date.now(), wallMs: 11 * MINUTE, activeMs: 9 * MINUTE, approvalMs: 2 * MINUTE, approvalCount: 1 },
+      }),
+      logs: [
+        ...warmup(40 * MINUTE),
+        {
+          ...tool('done', 29 * MINUTE, 'report_outcome', 'completed', 'Report the image as scheduled'),
+          details: {
+            intent: 'Report the image as scheduled',
+            input: JSON.stringify({ status: 'complete', headline: 'Scheduled the "Resting, or hiding?" image on all 4 accounts' }),
+            output: 'Recorded and delivered.',
+            runOutcome: {
+              kind: 'complete',
+              headline: 'Scheduled the "Resting, or hiding?" image on all 4 accounts',
+              blocks: [
+                { type: 'stats', items: [
+                  { value: '4 of 4', label: 'accounts queued and checked', tone: 'good' },
+                  { value: 'Nov 24', label: 'first post goes out' },
+                  { value: '1', label: 'approval used (plan rebuilt)' },
+                ] },
+                { type: 'table', title: 'Schedule', columns: ['Account', 'When (Vancouver)', 'Post ID'], rows: [
+                  ['X @lifehackorg (2-post thread)', 'Tue Nov 24, 9:00 am', 'bf5c183a'],
+                  ['LinkedIn page LifeHack', 'Thu Nov 26, 1:00 pm', 'b0a889a6'],
+                  ['Facebook LifeHack', 'Sat Nov 28, 4:00 pm', 'f7f75f38'],
+                  ['Instagram lifehackorg', 'Sat Nov 28, 4:00 pm', '2611d1bf'],
+                ] },
+                { type: 'callout', tone: 'warn', title: 'X can post a missed job late', text: 'The queue cannot drop a job after its slot passes, so check X on Tuesday if the Mac was asleep.' },
+              ],
+              body: 'The LinkedIn time in the earlier plan had already passed, so the plan was rebuilt with the same image and caption.',
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'decision-blocks',
+      label: 'Decision, at-a-glance blocks',
+      hint: 'Gate with facts and stats under the question, before the reply and the original it answers.',
+      status: 'waiting',
+      approval: header('decision-blocks', 'suspended', 25 * MINUTE, {
+        approvalKind: 'await_human',
+        currentResumeToken: RESUME_TOKEN,
+        expiresAt: Date.now() + 3 * 60 * MINUTE,
+        suspendedAt: Date.now() - 6 * MINUTE,
+      }),
+      logs: [
+        ...warmup(25 * MINUTE),
+        {
+          ...gate(6 * MINUTE),
+          details: {
+          resumeToken: RESUME_TOKEN,
+          prompt: 'Post this reply from @leonho to Luke Kwan\'s approval-fatigue question?',
+          risk: 'Posts publicly from @leonho and cannot be edited.',
+          blocks: [
+            { type: 'facts', items: [
+              { label: 'Account', value: '@leonho on X' },
+              { label: 'When', value: 'Right after approval' },
+              { label: 'Length', value: '241 of 280 characters, no link' },
+            ] },
+            { type: 'stats', items: [
+              { value: '3 of 10', label: 'replies left in today\'s budget' },
+              { value: '1.33', label: 'avg engagement for this reply style', change: 'best', tone: 'good' },
+            ] },
+          ],
+          reference: { label: 'Replying to', author: 'Luke Kwan', url: 'https://x.com/example/status/1', excerpt: 'Every agent tool I try ends up asking me to approve 40 things a day. At some point I just click yes on all of them. How is that safer?' },
+          changes: [{ label: 'Reply on X from @leonho, right after approval', content: 'The fix is fewer, better asks: one gate per real-world action, with the facts on the card so the yes takes five seconds, and everything reversible just runs.' }],
+          },
+        },
+      ],
+    },
+    {
       id: 'error',
       label: 'Needs attention',
       hint: 'Red head, the failure text as the focus, the failed step under it, tiles, Discard in the menu.',

@@ -10,6 +10,7 @@ import { extractGateCandidates, fingerprintText } from '../../../../verify/candi
 import { formatLogTime, isJsonLikeContent, logEntrySignature, storeItemPreview, storeItemTitle, valueAsRecord } from '../lib/format';
 import type { StoreItem } from '../../../../store/types';
 import { LogContent, InlineMarkdown } from './content';
+import { AnswerBlocks } from './answer-blocks';
 import { useNow } from '../hooks/use-now';
 import { CopyButton as ClipboardButton } from './copy-button';
 import { daemonUrl } from '../lib/cloud';
@@ -753,7 +754,7 @@ function ApprovalDetailCard(props: {
   const links = [
     details.draftUrl ? <a class="approval-link" href={details.draftUrl} target="_blank" rel="noopener noreferrer">Open draft</a> : null,
   ].filter(Boolean);
-  const hasContent = details.prompt || primary || details.artifactUrl || changes.length > 0 || options.length > 0 || details.reference || details.risk || showSummary || details.context || links.length > 0 || artifactPaths.length > 0 || snapshotOnlyPaths.length > 0 || detectedImagePaths.length > 0 || decisionLabel || details.decisionComment || details.errorMessage || judge || reviewEscalation;
+  const hasContent = details.prompt || details.blocks?.length || primary || details.artifactUrl || changes.length > 0 || options.length > 0 || details.reference || details.risk || showSummary || details.context || links.length > 0 || artifactPaths.length > 0 || snapshotOnlyPaths.length > 0 || detectedImagePaths.length > 0 || decisionLabel || details.decisionComment || details.errorMessage || judge || reviewEscalation;
   if (!hasContent) return null;
 
   return (
@@ -762,6 +763,7 @@ function ApprovalDetailCard(props: {
           to land on it. Without this a screen-reader user tabbing by heading
           skipped straight past the question the whole card exists to pose. */}
       {details.prompt && <h3 class="approval-question"><InlineMarkdown value={details.prompt} /></h3>}
+      <AnswerBlocks blocks={details.blocks} label="At a glance" />
       {reviewEscalation && (
         <section class="approval-section approval-review-escalation" role="note" aria-labelledby={`${idBase}-review-escalation`}>
           <h4 class="approval-section-title" id={`${idBase}-review-escalation`}>Revision needs your input</h4>
@@ -1304,6 +1306,7 @@ function RunOutcomeCard(props: { outcome: NonNullable<ApprovalLogDetails['runOut
         <span class="run-outcome-mark" aria-hidden="true">{mark}</span>
         <InlineMarkdown value={outcome.headline} />
       </p>
+      <AnswerBlocks blocks={outcome.blocks} label="Report" />
       {outcome.body && (
         <div class="run-outcome-body"><LogContent value={outcome.body} forceMarkdown /></div>
       )}

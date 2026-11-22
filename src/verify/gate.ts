@@ -17,6 +17,7 @@ import { extractGateCandidates, fingerprintText, renderChangeForReview } from '.
 
 export { extractGateCandidates, fingerprintText } from './candidates.js';
 import { logger } from '../utils/logger.js';
+import { answerBlocksToMarkdown, readAnswerBlocks } from '../shared/answer-blocks.js';
 import type { SessionManager } from '../session/manager.js';
 import type { Part, VerifyPart } from '../session/types.js';
 import {
@@ -179,6 +180,9 @@ export async function renderGatePayload(
 
   const draft = str(input.draft);
   if (draft) sections.push(`## Draft\n${draft}`);
+
+  const glance = answerBlocksToMarkdown(readAnswerBlocks(input.blocks));
+  if (glance) sections.push(`## At a glance\n${glance}`);
 
   const summary = str(input.summary);
   if (summary) sections.push(`## Why this request\n${summary}`);

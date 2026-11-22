@@ -5,6 +5,8 @@ import { ArrowUp, ChevronLeft, ChevronRight, RotateCw, Square, SquarePen } from 
 import type { ApprovalLogEntry, ApprovalPageInfo, LogSubagentSession, LogVerifySummary } from '../../types';
 import { CandidateVerdictList, LogEntry, artifactKind, toolChipLabel, type PriorReview } from '../components/log-entry';
 import { InlineMarkdown, LogContent } from '../components/content';
+import { AnswerBlocks } from '../components/answer-blocks';
+import type { AnswerBlock } from '../../../../shared/answer-blocks';
 import { DecisionDialog, type DecisionDialogMode } from '../components/comment-dialog';
 import { ApprovalFailurePanel, approvalFailureCopy, decisionRequestFailure, decisionStillPending } from '../components/approval-failure';
 import type { ApprovalActionFailure, ApprovalDecisionAction } from '../../../../session/approval-action-failure';
@@ -1418,10 +1420,10 @@ export default function SessionDetail() {
   // assistant text, which is then split here. Derived client-side from the
   // entries already loaded (same idea as the server's feed-detail
   // finalResponse, which reads the durable transcript).
-  const finalOutcome = useMemo<{ headline?: string; body: string; reported: boolean }>(() => {
+  const finalOutcome = useMemo<{ headline?: string; body: string; blocks?: AnswerBlock[]; reported: boolean }>(() => {
     for (let i = orderedLogs.length - 1; i >= 0; i--) {
       const outcome = orderedLogs[i].details?.runOutcome;
-      if (outcome) return { headline: outcome.headline, body: outcome.body ?? '', reported: true };
+      if (outcome) return { headline: outcome.headline, body: outcome.body ?? '', ...(outcome.blocks && { blocks: outcome.blocks }), reported: true };
     }
     for (let i = orderedLogs.length - 1; i >= 0; i--) {
       const entry = orderedLogs[i];
@@ -1438,7 +1440,7 @@ export default function SessionDetail() {
   // A run that ended in failure shows a report only if it actually filed one.
   // Its first assistant sentence ("I'll start by reading the brand files") is
   // not a result, and reading as one is how a timed-out run looked finished.
-  const hasFinalOutcome = Boolean(finalOutcome.headline || finalOutcome.body);
+  const hasFinalOutcome = Boolean(finalOutcome.headline || finalOutcome.body || finalOutcome.blocks?.length);
   const toolCallCount = useMemo(
     () => orderedLogs.reduce((n, e) => n + (e.type === 'tool' ? 1 : 0), 0),
     [orderedLogs]
@@ -2713,6 +2715,7 @@ export default function SessionDetail() {
           {mode !== 'result' && showOutcomeHeadline && finalOutcome.headline && (
             <p class="result-headline"><InlineMarkdown value={finalOutcome.headline} /></p>
           )}
+          <AnswerBlocks blocks={finalOutcome.blocks} label="Report" />
           {finalOutcome.body && (
             <div class="result-body"><LogContent value={finalOutcome.body} forceMarkdown /></div>
           )}

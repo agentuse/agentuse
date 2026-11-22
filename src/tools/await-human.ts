@@ -10,6 +10,7 @@ import { parseDurationMs } from '../utils/duration';
 import { findXmlToolMarkup } from '../runner/tool-call-repair';
 import { setTransportInputNormalizer } from './tool-contract';
 import { snapshotGateArtifacts } from '../session/gate-artifacts';
+import { ANSWER_BLOCKS_GUIDE, ANSWER_BLOCK_TYPES, AnswerBlocksError, parseAnswerBlocks } from '../shared/answer-blocks';
 
 /**
  * Words that mean "this gate authorizes a response to something someone else
@@ -159,7 +160,7 @@ export function normalizeAwaitHumanInput(input: unknown): unknown {
   const normalized: Record<string, unknown> = { ...input };
 
   for (const field of EMPTY_OPTIONAL_STRING_FIELDS) omitBlankString(normalized, field);
-  for (const field of ['options', 'artifact_paths', 'changes'] as const) {
+  for (const field of ['options', 'artifact_paths', 'changes', 'blocks'] as const) {
     if (Array.isArray(normalized[field]) && normalized[field].length === 0) delete normalized[field];
   }
 
@@ -234,8 +235,15 @@ export function createAwaitHumanTool(sessionId?: string, defaults?: AwaitHumanDe
         recommended: z.boolean().optional().describe('Mark exactly one option as your recommendation; it is preselected for the reviewer')
       })).min(2).optional().describe('When the decision is a pick among alternatives (candidates, variants, strategies) rather than a plain yes/no, list them here: the reviewer gets a single-select menu instead of having to type the pick into a comment. On approval the tool result carries the selected id as `choice`. Reject and comment stay available as escape hatches, so do not add "reject all" or "other" as options.'),
       context: z.string().max(4000, 'context must stay background (max 4000 characters); the work under review belongs in artifacts or changes').optional().describe('Optional background only; omit by default and never put essential review information only here. Only background the other fields do not already carry: constraints, inputs used, process notes. Never repeat the reference, changes, or summary content (no restating the target, URL, or revision story). In particular, the original being responded to does NOT go here - it belongs in `reference.excerpt`, where the card renders it beside the response. Omit entirely when nothing extra remains. Rendered as Markdown.'),
+      blocks: z.array(z.object({ type: z.enum(ANSWER_BLOCK_TYPES) }).passthrough()).optional().describe('Optional, omitted by default. The few facts a reviewer needs at a glance before reading the action, drawn under the question: where and when (facts), the numbers behind the decision (stats), a short list of affected items (table). Never the action itself: what runs on approval goes in changes, alternatives in options, the original in reference, the consequence in risk. Do not repeat any of those here. ' + ANSWER_BLOCKS_GUIDE),
       risk: z.string().max(300, 'risk must be one line (max 300 characters) naming the real-world consequence').optional().describe('ONE line, and only when approving causes something genuinely hard to undo: a public post, a payment, an email, a deletion. Name the real-world consequence ("this posts publicly and cannot be edited"), never AgentUse\'s internal gate, lease, or approval machinery - you cannot observe it and describing it misleads the reviewer. Do not restate UI state such as which option is preselected. Omit when the action is reversible.')
     }).superRefine((val, ctx) => {
+      try {
+        parseAnswerBlocks(val.blocks);
+      } catch (error) {
+        if (!(error instanceof AnswerBlocksError)) throw error;
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['blocks'], message: error.message });
+      }
       const optionIds = new Set<string>();
       for (const [index, option] of (val.options ?? []).entries()) {
         if (optionIds.has(option.id)) {
@@ -349,6 +357,7 @@ export function createAwaitHumanTool(sessionId?: string, defaults?: AwaitHumanDe
       options?: Array<{ id: string; label: string; description?: string; recommended?: boolean }>;
       context?: string;
       risk?: string;
+      blocks?: unknown[];
     }) => {
       const { prompt } = input;
       const timeoutMs = parseTimeout(defaults?.timeout);

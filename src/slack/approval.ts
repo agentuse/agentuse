@@ -24,6 +24,8 @@ export interface SlackApprovalRequest {
   projectId?: string;
   agentName?: string;
   prompt: string;
+  /** The gate's at-a-glance blocks, as Markdown. */
+  glance?: string;
   summary?: string;
   draft?: string;
   draftUrl?: string;
@@ -356,6 +358,13 @@ function buildStatusBlocks(options: {
 
 function buildDetailThreadMessages(request: SlackApprovalRequest): Array<{ text: string; blocks: any[] }> {
   const messages: Array<{ text: string; blocks: any[] }> = [];
+
+  if (request.glance) {
+    messages.push({
+      text: `At a glance: ${truncate(request.glance, 120)}`,
+      blocks: [sectionBlock('At a glance', request.glance, 2800)]
+    });
+  }
 
   if (request.summary) {
     messages.push({

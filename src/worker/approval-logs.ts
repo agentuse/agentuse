@@ -6,6 +6,7 @@ import { resolveToolRecoveryLinks } from '../runner/tool-recovery';
 import { LIVE_OUTPUT_METADATA_KEY } from '../tools/types';
 import { formatOutcomeLine, normalizeHeadline, readOutcomeCall, stripLeadingOutcomeLine } from '../tools/report-outcome';
 import { repairEscapedText } from '../utils/display-text';
+import { readAnswerBlocks, withoutAnswerBlocksMarkdown } from '../shared/answer-blocks';
 import { safeHttpUrl } from '../utils/url';
 import type { LogPartLevel, SessionInfo } from '../session';
 import { formatApprovalLogValue, formatTokenCount, valueAsRecord } from './helpers.js';
@@ -43,13 +44,15 @@ export function collectRunOutcomes(parts: any[]): {
     const opener = formatOutcomeLine(tool, part.state?.input)!;
     // Stands in until the delivered text is found below: during a live run the
     // call lands a tick before the text part that delivers it.
-    const attached = call.details ? repairEscapedText(call.details).trim() : '';
+    // The page draws blocks itself, so its body is only what follows them.
+    const attached = call.details ? withoutAnswerBlocksMarkdown(call.blocks, repairEscapedText(call.details).trim()) : '';
     outcomeByPartId.set(String(part.id), {
       kind: call.status,
       // The row draws its own verdict mark, so the headline arrives bare
       // rather than carrying the opener's "✅ Complete: " prefix.
       headline: normalizeHeadline(repairEscapedText(call.headline)),
       ...(attached && { body: attached }),
+      ...(call.blocks && { blocks: call.blocks }),
       ...(call.artifacts?.length && { artifacts: call.artifacts })
     });
     openerToPartId.set(opener, String(part.id));
@@ -71,7 +74,9 @@ export function collectRunOutcomes(parts: any[]): {
   for (const [opener, delivered] of deliveredByOpener) {
     deliveredTextIds.add(delivered.id);
     const outcome = outcomeByPartId.get(openerToPartId.get(opener)!)!;
-    if (delivered.body) outcome.body = delivered.body;
+    const body = withoutAnswerBlocksMarkdown(outcome.blocks, delivered.body);
+    if (body) outcome.body = body;
+    else delete outcome.body;
   }
   return { outcomeByPartId, deliveredTextIds };
 }
@@ -623,6 +628,8 @@ export function buildAwaitHumanDetails(state: any): ApprovalLogDetails | undefin
   if (typeof input.summary === 'string' && input.summary) fields.summary = repairEscapedText(input.summary);
   if (typeof input.context === 'string' && input.context) fields.context = repairEscapedText(input.context);
   if (typeof input.risk === 'string' && input.risk) fields.risk = repairEscapedText(input.risk);
+  const blocks = readAnswerBlocks(input.blocks);
+  if (blocks) fields.blocks = blocks;
   if (typeof input.draft === 'string' && input.draft) fields.draft = repairEscapedText(input.draft);
   const changes = normalizeApprovalChanges(input.changes);
   if (changes) fields.changes = changes;

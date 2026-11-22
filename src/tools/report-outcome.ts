@@ -2,6 +2,14 @@ import type { Tool } from 'ai';
 import { z } from 'zod';
 import { logger } from '../utils/logger';
 import { BLOCKER_KINDS, isBlockerKind, type BlockerKind, type BlockerSource } from '../session/blocker';
+import {
+  ANSWER_BLOCKS_GUIDE,
+  ANSWER_BLOCK_TYPES,
+  parseAnswerBlocks,
+  readAnswerBlocks,
+  withAnswerBlocksMarkdown,
+  type AnswerBlock,
+} from '../shared/answer-blocks';
 
 /**
  * Mutable per-run outcome shared between the `report_outcome` tool and the
@@ -33,7 +41,8 @@ export interface DeclaredBlocker {
 
 export interface RunOutcome {
   incomplete?: { reason: string; rejectionOnly?: boolean; blocker?: DeclaredBlocker };
-  complete?: { headline: string; details?: string; artifacts?: string[]; idle?: true };
+  /** `details` is the text form: the blocks as Markdown, then the agent's own body. */
+  complete?: { headline: string; details?: string; blocks?: AnswerBlock[]; artifacts?: string[]; idle?: true };
 }
 
 /** Longest headline we keep verbatim; past this it stops being skimmable. */
@@ -75,7 +84,10 @@ export interface OutcomeCall {
   status: OutcomeStatus;
   /** The one-line verdict; a legacy `report_incomplete` call's `reason`. Raw, not normalized. */
   headline: string;
+  /** The text form of the report: `blocks` as Markdown, then the attached `details`. */
   details?: string;
+  /** Complete or idle only: what the session page draws above the Markdown body. */
+  blocks?: AnswerBlock[];
   artifacts?: string[];
   rejectionOnly?: boolean;
   blocker?: DeclaredBlocker;
@@ -97,7 +109,7 @@ function readBlocker(value: unknown): DeclaredBlocker | undefined {
 export function readOutcomeCall(toolName: string, input: unknown): OutcomeCall | undefined {
   if (!isOutcomeTool(toolName) || !input || typeof input !== 'object') return undefined;
   const data = input as Record<string, unknown>;
-  const details = typeof data.details === 'string' && data.details.trim() ? data.details : undefined;
+  const attached = typeof data.details === 'string' && data.details.trim() ? data.details : undefined;
   const listed = Array.isArray(data.artifacts)
     ? data.artifacts.filter((a): a is string => typeof a === 'string' && a.trim().length > 0)
     : undefined;
@@ -115,10 +127,13 @@ export function readOutcomeCall(toolName: string, input: unknown): OutcomeCall |
     : OUTCOME_STATUSES.find((candidate) => candidate === data.status);
   if (!status) return undefined;
   const blocker = status === 'incomplete' ? readBlocker(data.blocker) : undefined;
+  const blocks = status === 'incomplete' ? undefined : readAnswerBlocks(data.blocks);
+  const details = blocks ? withAnswerBlocksMarkdown(blocks, attached) : attached;
   return {
     status,
     headline: data.headline,
     ...(details && { details }),
+    ...(blocks && { blocks }),
     ...(artifacts && { artifacts }),
     ...(status === 'incomplete' && rejectionOnly !== undefined && { rejectionOnly }),
     ...(blocker && { blocker }),
@@ -150,7 +165,7 @@ export function formatOutcomeLine(toolName: string, input: unknown): string | un
 }
 
 const DETAILS_DESCRIPTION =
-  'Optional Markdown body rendered under the headline. Include it ONLY when you have substance the headline cannot carry: per-item results, a table, a document you were asked to produce, findings a human must act on. Do not repeat the headline here, do not recap your steps, and do not restate a file you already wrote — link it. Omit this entirely when the headline says the whole thing. ' +
+  'Optional Markdown body rendered under the headline and any blocks. Include it ONLY when you have substance the headline and blocks cannot carry: a document you were asked to produce, prose findings a human must act on. Numbers, per-item results and tables read better as blocks. Do not repeat the headline here, do not recap your steps, and do not restate a file you already wrote — link it. Omit this entirely when the headline says the whole thing. ' +
   'EXCEPTION, and it overrides every brevity rule: when your instructions specify an output format, document, schema, or template, `details` IS that output, complete and in full — every row, every field, no summarizing and no length ceiling. Putting the document in your prose and a summary here loses nothing but reaches the reader twice; put it here once.';
 
 const REJECTION_ONLY_DESCRIPTION =
@@ -178,10 +193,15 @@ interface ReportOutcomeInput {
   status: OutcomeStatus;
   headline: string;
   details?: string;
+  blocks?: unknown;
   artifacts: string[];
   rejectionOnly?: boolean;
   blocker?: DeclaredBlocker;
 }
+
+const BLOCKS_DESCRIPTION =
+  'complete or idle only, optional. Lead the report with these when it has numbers, per-item results, rows that share fields, or one thing a person must act on: the session page draws them so the reader skims instead of reading, and every text surface gets them as Markdown. Do not repeat the headline or restate the blocks in details; details then holds only what blocks cannot (a requested document in full). ' +
+  ANSWER_BLOCKS_GUIDE;
 
 /**
  * The run's single outcome tool. `assertDeliverable` runs before a complete or
@@ -205,6 +225,7 @@ export function createReportOutcomeTool(
         'ONE line, no markdown heading. complete: what the run achieved and the single number that matters (e.g. "Posted 10/10 connect replies, all verified; 10 of 20 daily budget left"). idle: what you checked. incomplete: what remains blocked and what a human must fix; alongside a human rejection, only the independent failures. Not the task restated, not a summary of your steps.'
       ),
       details: z.string().optional().describe(DETAILS_DESCRIPTION),
+      blocks: z.array(z.object({ type: z.enum(ANSWER_BLOCK_TYPES) }).passthrough()).optional().describe(BLOCKS_DESCRIPTION),
       artifacts: z.array(z.string()).describe(OUTCOME_ARTIFACTS_DESCRIPTION),
       rejectionOnly: z.boolean().optional().describe(`incomplete only. ${REJECTION_ONLY_DESCRIPTION}`),
       blocker: z.object({
@@ -212,7 +233,7 @@ export function createReportOutcomeTool(
         subject: z.string(),
       }).optional().describe(BLOCKER_DESCRIPTION),
     }),
-    execute: async ({ status, headline, details, artifacts, rejectionOnly, blocker }: ReportOutcomeInput) => {
+    execute: async ({ status, headline, details, blocks: rawBlocks, artifacts, rejectionOnly, blocker }: ReportOutcomeInput) => {
       if (status === 'incomplete') {
         // Optional in the schema only because it applies to one status; an
         // incomplete verdict without it cannot be grouped with its siblings.
@@ -235,13 +256,17 @@ export function createReportOutcomeTool(
           'Exclude routine bookkeeping and pre-existing outputs from artifacts. Use "complete" if the run produced a substantive deliverable, or "incomplete" if due work was blocked.'
         );
       }
+      // Thrown as a tool error the model reads and fixes: which field, which limit.
+      const blocks = parseAnswerBlocks(rawBlocks);
       options.assertDeliverable?.();
       // Last call wins, matching incomplete: an agent may refine the headline
       // once late bookkeeping changes the number. The list is kept even when
       // empty: [] is the agent saying it has no substantive output artifacts.
+      const text = withAnswerBlocksMarkdown(blocks, details);
       outcome.complete = {
         headline: normalizeHeadline(headline),
-        ...(details?.trim() ? { details: details.trim() } : {}),
+        ...(text ? { details: text } : {}),
+        ...(blocks && { blocks }),
         artifacts,
         ...(status === 'idle' && { idle: true as const }),
       };

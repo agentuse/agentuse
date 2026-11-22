@@ -7,6 +7,7 @@ import type { ReviewEscalation, ToolState, ToolStateCompleted, ToolStateError } 
 import type { ActiveContextUsage } from '../session/types';
 import { addLanguageModelUsage, usageToAssistantTokens, addAssistantTokens, type AssistantTokens } from '../session/usage';
 import { repairEscapedText } from '../utils/display-text';
+import { answerBlocksToMarkdown, readAnswerBlocks } from '../shared/answer-blocks';
 import { logger } from '../utils/logger';
 import { safeHttpUrl } from '../utils/url';
 import { formatToolResultForDisplay } from '../utils/format-tool-result';
@@ -147,6 +148,7 @@ async function sendPersistedSlackApproval(options: {
   const slackDraft = [reviewFeedback, optionsText, changesText, typeof input.draft === 'string' ? repairEscapedText(input.draft) : '']
     .filter(Boolean)
     .join('\n\n');
+  const glance = answerBlocksToMarkdown(readAnswerBlocks(input.blocks));
   try {
     const approvalRequest = {
       botToken,
@@ -155,6 +157,7 @@ async function sendPersistedSlackApproval(options: {
       ...(process.env.AGENTUSE_PROJECT_ID && { projectId: process.env.AGENTUSE_PROJECT_ID }),
       ...(options.agentName && { agentName: options.agentName }),
       prompt: options.prompt,
+      ...(glance && { glance }),
       ...(typeof input.summary === 'string' && { summary: repairEscapedText(input.summary) }),
       ...(slackDraft && { draft: slackDraft }),
       ...(draftUrl && { draftUrl }),
@@ -482,8 +485,9 @@ export async function processAgentStream(
         {
           const outcomeLine = formatOutcomeLine(chunk.toolName!, chunk.toolInput);
           if (outcomeLine) {
-            const rawDetails = (chunk.toolInput as { details?: unknown } | undefined)?.details;
-            const details = typeof rawDetails === 'string' && rawDetails.trim() ? rawDetails.trim() : undefined;
+            // The call's text form: any blocks as Markdown, then the attached details.
+            const call = readOutcomeCall(chunk.toolName!, chunk.toolInput);
+            const details = call?.details?.trim() || undefined;
             terminal?.outcome(outcomeLine, details);
             // Same merge the run's own output uses (composeFinalOutput): an
             // agent that streamed its deliverable and attached a briefing must
@@ -492,7 +496,6 @@ export async function processAgentStream(
             // (agentuse-lab#198). Only for a complete or idle verdict: a run that
             // declares itself blocked keeps working and writes its report
             // afterwards, so there is nothing yet to fold in.
-            const call = readOutcomeCall(chunk.toolName!, chunk.toolInput);
             const body = call && call.status !== 'incomplete'
               ? mergeReportBodies(details ?? '', stripLeadingOutcomeLine(reportText(), call.headline))
               : details ?? '';

@@ -89,6 +89,14 @@ describe('resolveVerifyPlacements', () => {
 });
 
 describe('renderGatePayload', () => {
+  it('shows the judge the at-a-glance blocks the reviewer sees', async () => {
+    const text = await renderGatePayload({
+      ...gateInput,
+      blocks: [{ type: 'facts', items: [{ label: 'Account', value: '@leonho on X' }] }],
+    });
+    expect(text).toContain('## At a glance\n- **Account:** @leonho on X');
+  });
+
   it('renders reference excerpt and changes content for the judge', async () => {
     const text = await renderGatePayload(gateInput);
     expect(text).toContain('Original tweet text.');

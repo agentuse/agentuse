@@ -1,5 +1,6 @@
 import type { ApprovalActionFailure } from "../../session/approval-action-failure";
 import type { ActiveTiming } from '../../session/timing';
+import type { AnswerBlock } from '../../shared/answer-blocks';
 import type { ActiveContextUsage, ReviewEscalation, SessionTrigger } from "../../session/types";
 import type { SessionTimingSummary } from "../../session/timing";
 import type { DescendantActivity, DescendantBreadcrumb, DescendantReport, ImportantDescendantEvent, ImportantDescendantKind, ImportantDescendantSummary, VerifyCandidateSummary } from '../../session/important-descendants';
@@ -681,6 +682,8 @@ export interface ApprovalLogDetails {
   responseMetadata?: import('../../telemetry/response-metadata').ResponseMetadata;
   requestFingerprint?: import('../../telemetry/request-fingerprint').RequestFingerprint;
   modelStepId?: string;
+  /** At-a-glance blocks the agent composed for this gate (`blocks` on await_human). */
+  blocks?: AnswerBlock[];
   summary?: string;
   context?: string;
   risk?: string;
@@ -738,6 +741,8 @@ export interface ApprovalLogDetails {
      * already stripped. Markdown.
      */
     body?: string;
+    /** At-a-glance blocks drawn above `body`; the body no longer repeats them. */
+    blocks?: AnswerBlock[];
     /** Paths and URLs the run produced or changed. */
     artifacts?: string[];
   };
