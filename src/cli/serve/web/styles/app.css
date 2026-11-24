@@ -4288,7 +4288,6 @@ html[data-route-loading] body::after {
   .log-chevron { position: absolute; right: 10px; }
   .log-item { position: relative; padding-right: 32px; }
   .log-delegate-status, .log-delegate-tag { font-size: var(--font-size-micro); }
-  .page-approval-detail .now-card { padding: 18px 16px; gap: 14px; }
   .page-approval-detail .now-headline { font-size: var(--font-size-subtitle); }
   .page-approval-detail .now-headline-row { flex-wrap: wrap; }
   .page-approval-detail .now-headline-meta { margin-left: 0; width: 100%; }
@@ -11887,6 +11886,14 @@ html[data-page="draft-panel"] .app-route {
 /* Inside the card the gate list and the single running/failed row lose their
    own frame: the card is the frame. */
 .page-approval-detail .now-card .gate-panel { margin: 0; }
+/* Phones. This has to sit after the desktop .now-card rule above: the earlier
+   phone override has the same specificity and lost to it, so a 390px screen
+   kept 28px of card padding on each side. A decision card drops its side
+   padding entirely, because the gate's own bands already carry 16px. */
+@media (max-width: 640px) {
+  .page-approval-detail .now-card { padding: 18px 16px; gap: 14px; }
+  .page-approval-detail .now-card.is-decision { padding-left: 0; padding-right: 0; }
+}
 .page-approval-detail .now-card .gate-panel > .logs > .log-item.is-actionable,
 .page-approval-detail .now-card > .logs > .log-item { border: 0; border-radius: 0; margin: 0; padding-left: 0; padding-right: 0; box-shadow: none; }
 .page-approval-detail .now-card > .logs { margin: 0; }
