@@ -1,4 +1,5 @@
 import type { ApprovalLogEntry, ApprovalPageInfo } from '../../types';
+import type { AnswerBlock } from '../../../../shared/answer-blocks';
 import { FIXTURE_SESSION_PREFIX } from '../lib/dev';
 
 /**
@@ -135,6 +136,48 @@ function gate(ago: number, extra: Partial<NonNullable<ApprovalLogEntry['details'
     },
   };
 }
+
+/** Every block type, every callout tone and the optional fields, in the
+ *  12-block maximum, so one page shows how each one draws. */
+const ALL_BLOCKS: AnswerBlock[] = [
+  { type: 'text', title: 'text', body: 'A short paragraph with **emphasis** and a [link](https://example.com).' },
+  { type: 'stats', items: [
+    { value: '4 of 4', label: 'stats: good tone', change: '+1', tone: 'good' },
+    { value: '12%', label: 'stats: was and change', was: '9%', change: '+3 pts' },
+    { value: '2', label: 'stats: warn tone', change: 'late', tone: 'warn' },
+    { value: '0', label: 'stats: bad tone', change: '-3', tone: 'bad' },
+  ] },
+  { type: 'bars', title: 'bars', items: [
+    { label: 'bars: highlight', value: 820, display: '820 likes', highlight: true },
+    { label: 'Facebook', value: 410 },
+    { label: 'LinkedIn', value: 120 },
+  ] },
+  { type: 'items', items: [
+    { title: 'items: recommended', text: 'The card marked as the pick.', recommended: true },
+    { title: 'items: plain', text: 'A second option without the mark.' },
+  ] },
+  { type: 'facts', items: [
+    { label: 'Account', value: '@lifehackorg on X' },
+    { label: 'When', value: 'Tue Nov 24, 9:00 am Vancouver' },
+  ] },
+  { type: 'timeline', title: 'timeline', items: [
+    { text: 'Found the source post', when: '9:02 am' },
+    { text: 'Brief approved', when: '9:40 am' },
+    { text: 'Scheduled on 4 accounts' },
+  ] },
+  { type: 'callout', tone: 'info', title: 'callout: info', text: 'Something worth knowing.' },
+  { type: 'callout', tone: 'good', title: 'callout: good', text: 'Something that went right.' },
+  { type: 'callout', tone: 'warn', title: 'callout: warn', text: 'Something risky to check.' },
+  { type: 'callout', tone: 'bad', title: 'callout: bad', text: 'Something blocked or broken.' },
+  { type: 'links', items: [
+    { label: 'links: with a note', url: 'https://example.com/a', note: 'Opens in a new tab.' },
+    { label: 'links: plain', url: 'https://example.com/b' },
+  ] },
+  { type: 'table', title: 'table', columns: ['Account', 'When', 'Post ID'], rows: [
+    ['X @lifehackorg', 'Tue Nov 24, 9:00 am', 'bf5c183a'],
+    ['LinkedIn page LifeHack', 'Thu Nov 26, 1:00 pm', 'b0a889a6'],
+  ] },
+];
 
 export function buildSessionFixtures(): SessionFixture[] {
   return [
@@ -295,6 +338,31 @@ export function buildSessionFixtures(): SessionFixture[] {
                 { type: 'callout', tone: 'warn', title: 'X can post a missed job late', text: 'The queue cannot drop a job after its slot passes, so check X on Tuesday if the Mac was asleep.' },
               ],
               body: 'The LinkedIn time in the earlier plan had already passed, so the plan was rebuilt with the same image and caption.',
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: 'all-blocks',
+      label: 'Every block type',
+      hint: 'One report using every at-a-glance block, each callout tone and the optional fields, to check how each one draws.',
+      status: 'completed',
+      approval: header('all-blocks', 'completed', 40 * MINUTE, {
+        timing: { running: false, calculatedAt: Date.now(), wallMs: 11 * MINUTE, activeMs: 9 * MINUTE, approvalMs: 0, approvalCount: 0 },
+      }),
+      logs: [
+        ...warmup(40 * MINUTE),
+        {
+          ...tool('done', 29 * MINUTE, 'report_outcome', 'completed', 'Report every block type'),
+          details: {
+            intent: 'Report every block type',
+            input: JSON.stringify({ status: 'complete', headline: 'Every block type, in one report' }),
+            output: 'Recorded and delivered.',
+            runOutcome: {
+              kind: 'complete',
+              headline: 'Every block type, in one report',
+              blocks: ALL_BLOCKS,
             },
           },
         },

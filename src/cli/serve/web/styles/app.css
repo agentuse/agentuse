@@ -12137,7 +12137,7 @@ html[data-page="draft-panel"] .app-route {
 .ab-table-wrap { overflow-x: auto; }
 .ab-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-caption); line-height: var(--lh-snug); }
 .ab-table th { padding: 8px 12px 8px 0; text-align: left; font-weight: var(--weight-medium); color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; }
-.ab-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); color: var(--fg); vertical-align: top; }
+.ab-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); color: var(--fg); vertical-align: top; overflow-wrap: break-word; }
 .ab-table tr:last-child td { border-bottom: none; }
 .ab-table :is(th, td):last-child { padding-right: 0; }
 .ab-table td.is-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

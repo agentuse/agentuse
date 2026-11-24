@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { buildSessionFixtures, sessionFixture } from '../src/cli/serve/web/fixtures/session-fixtures';
 import { FIXTURE_SESSION_PREFIX } from '../src/cli/serve/web/lib/dev';
+import { ANSWER_BLOCK_TYPES, parseAnswerBlocks, type AnswerBlock } from '../src/shared/answer-blocks';
 
 describe('session page fixtures', () => {
   it('stay off outside a dev web build', () => {
@@ -32,6 +33,15 @@ describe('session page fixtures', () => {
       expect(gate?.details?.resumeToken).toBe(token as string);
       expect(fixture.approval.expiresAt).toBeGreaterThan(Date.now());
     }
+  });
+
+  it('show every block type and callout tone, each one valid', () => {
+    const fixture = sessionFixture(`${FIXTURE_SESSION_PREFIX}all-blocks`)!;
+    const blocks = fixture.logs.at(-1)?.details?.runOutcome?.blocks as AnswerBlock[];
+    expect(parseAnswerBlocks(blocks)).toEqual(blocks);
+    expect(new Set(blocks.map((block) => block.type))).toEqual(new Set(ANSWER_BLOCK_TYPES));
+    const tones = blocks.flatMap((block) => (block.type === 'callout' ? [block.tone] : []));
+    expect(new Set(tones)).toEqual(new Set(['info', 'good', 'warn', 'bad']));
   });
 
   it('keep a working run on a running step and a view-only child without a token', () => {
