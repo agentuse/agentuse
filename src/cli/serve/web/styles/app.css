@@ -2809,6 +2809,9 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
    the ask, then the evidence behind it, then whatever argues against it. */
 .approval-card {
   display: grid;
+  /* minmax(0, 1fr), not the implicit auto column: an auto track grows to its
+     widest unbreakable word, so one long URL pushed every band past the card. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   margin-top: 6px;
 }
@@ -12054,7 +12057,7 @@ html[data-page="draft-panel"] .app-route {
 
 /* At-a-glance blocks (components/answer-blocks.tsx): what an agent composes
    for its report and for an approval gate, drawn the same for every agent. */
-.answer-blocks { display: flex; flex-direction: column; gap: 16px; margin: 4px 0 12px; }
+.answer-blocks { display: flex; flex-direction: column; gap: 16px; margin: 4px 0 12px; min-width: 0; overflow-wrap: anywhere; }
 .answer-blocks .ab-title { margin: 0 0 8px; font-size: var(--font-size-supporting); font-weight: var(--weight-bold); color: var(--fg); }
 .ab-text .ab-title { margin-bottom: 4px; }
 
@@ -12088,9 +12091,12 @@ html[data-page="draft-panel"] .app-route {
 .ab-items strong { color: var(--fg); font-size: var(--font-size-supporting); }
 .ab-pill { align-self: flex-start; margin-top: 2px; padding: 1px 8px; border-radius: 999px; background: var(--green-soft); color: var(--green); font-size: var(--font-size-micro); font-weight: var(--weight-medium); }
 
-.ab-facts { margin: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.ab-facts div { display: flex; gap: 16px; padding: 9px 14px; border-bottom: 1px solid var(--line); font-size: var(--font-size-supporting); line-height: var(--lh-snug); }
-.ab-facts div:last-child { border-bottom: none; }
+/* Facts and tables are rows, not boxes: inside a gate card or a report a
+   border of their own nests a box in a box. Hairlines between rows suffice. */
+.ab-facts { margin: 0; }
+.ab-facts div { display: flex; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--font-size-supporting); line-height: var(--lh-snug); }
+.ab-facts div:first-child { border-top: none; padding-top: 0; }
+.ab-facts div:last-child { padding-bottom: 0; }
 .ab-facts dt { flex: 0 0 min(32%, 160px); color: var(--muted); font-size: var(--font-size-caption); padding-top: 1px; }
 .ab-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--fg); }
 
@@ -12102,16 +12108,16 @@ html[data-page="draft-panel"] .app-route {
 .ab-timeline li:last-child::after { display: none; }
 .ab-timeline small { color: var(--muted); font-size: var(--font-size-micro); }
 
-.ab-callout { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel); font-size: var(--font-size-supporting); line-height: var(--lh-snug); }
+.ab-callout { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--panel); font-size: var(--font-size-supporting); line-height: var(--lh-snug); }
 .ab-callout > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ab-callout span:not(.ab-callout-icon) { color: var(--muted-3); }
 .ab-callout-icon { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; background: var(--cyan); color: var(--bg); font-size: 13px; font-weight: var(--weight-bold); line-height: 1; }
-.ab-callout.is-info { border-color: var(--cyan-border); background: var(--cyan-soft); }
-.ab-callout.is-good { border-color: var(--green-border); background: var(--green-soft); }
+.ab-callout.is-info { background: var(--cyan-soft); }
+.ab-callout.is-good { background: var(--green-soft); }
 .ab-callout.is-good .ab-callout-icon { background: var(--green); }
-.ab-callout.is-warn { border-color: var(--amber-border); background: var(--amber-soft); }
+.ab-callout.is-warn { background: var(--amber-soft); }
 .ab-callout.is-warn .ab-callout-icon { background: var(--amber); }
-.ab-callout.is-bad { border-color: var(--red-border); background: var(--red-soft); }
+.ab-callout.is-bad { background: var(--red-soft); }
 .ab-callout.is-bad .ab-callout-icon { background: var(--red); }
 
 .ab-links { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -12119,11 +12125,12 @@ html[data-page="draft-panel"] .app-route {
 .ab-links a:hover { background: var(--panel-hover); }
 .ab-links a span { color: var(--muted); font-size: var(--font-size-caption); overflow-wrap: anywhere; }
 
-.ab-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+.ab-table-wrap { overflow-x: auto; }
 .ab-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-caption); line-height: var(--lh-snug); }
-.ab-table th { padding: 8px 12px; text-align: left; font-weight: var(--weight-medium); color: var(--muted); background: var(--panel); border-bottom: 1px solid var(--line); white-space: nowrap; }
-.ab-table td { padding: 8px 12px; border-bottom: 1px solid var(--line); color: var(--fg); vertical-align: top; }
+.ab-table th { padding: 8px 12px 8px 0; text-align: left; font-weight: var(--weight-medium); color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ab-table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); color: var(--fg); vertical-align: top; }
 .ab-table tr:last-child td { border-bottom: none; }
+.ab-table :is(th, td):last-child { padding-right: 0; }
 .ab-table td.is-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Inside a gate card the blocks line up with the question and sections. */
