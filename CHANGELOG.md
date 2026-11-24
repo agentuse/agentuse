@@ -4,7 +4,7 @@
 
 ### Added
 
-- **Run reports and approvals you can skim.** An agent can now lead its report with blocks instead of a wall of text: number tiles, a table, label and value facts, a timeline, ranked bars, a few cards, links, and a warning box for the one thing that needs you. The session page draws them the same way for every agent and model. An approval can carry the same blocks for the few facts you need before deciding, like where it posts, when, and the numbers behind it. The terminal, Slack, a parent agent and the approval reviewer get the same blocks as Markdown, so nothing is lost where blocks can't be drawn.
+- **Run reports and approvals you can skim.** An agent can now lead its report with blocks instead of a wall of text: number tiles, a table, label and value facts, a timeline, ranked bars, a few cards, links, values like an email address shown as pills with a copy button, and a warning box for the one thing that needs you. The session page draws them the same way for every agent and model. An approval can carry the same blocks for the few facts you need before deciding, like where it posts, when, and the numbers behind it. The terminal, Slack, a parent agent and the approval reviewer get the same blocks as Markdown, so nothing is lost where blocks can't be drawn.
 
 ### Fixed
 

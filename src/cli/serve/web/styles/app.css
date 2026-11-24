@@ -12134,6 +12134,15 @@ html[data-page="draft-panel"] .app-route {
 .ab-links a:hover { background: var(--panel-hover); }
 .ab-links a span { color: var(--muted); font-size: var(--font-size-caption); overflow-wrap: anywhere; }
 
+.ab-copy { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ab-copy li { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 36px; padding: 3px 4px 3px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); font-size: var(--font-size-supporting); line-height: var(--lh-snug); }
+.ab-copy-label { flex: none; color: var(--muted); font-size: var(--font-size-caption); }
+.ab-copy-value { min-width: 0; color: var(--fg); overflow-wrap: anywhere; user-select: all; }
+.ab-copy .copy-btn.icon { flex: none; width: 28px; height: 28px; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; }
+.ab-copy .copy-btn.icon:hover { background: var(--panel-hover); color: var(--fg); }
+.ab-copy .copy-btn.icon.copied { color: var(--green); }
+.ab-copy .copy-btn svg { width: 14px; height: 14px; }
+
 .ab-table-wrap { overflow-x: auto; }
 .ab-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-caption); line-height: var(--lh-snug); }
 .ab-table th { padding: 8px 12px 8px 0; text-align: left; font-weight: var(--weight-medium); color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; }

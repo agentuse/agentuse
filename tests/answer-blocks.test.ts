@@ -28,9 +28,10 @@ describe('answer blocks', () => {
       { type: 'timeline', items: [{ text: 'Queued', when: '9:00' }] },
       { type: 'callout', tone: 'info', title: 'FYI' },
       { type: 'links', items: [{ label: 'PR', url: 'https://example.com/pr/1' }] },
+      { type: 'copy', items: [{ label: 'Email', value: 'test+copy@stepcase.net' }, { value: 'bf5c183a' }] },
       { type: 'table', columns: ['a', 'b'], rows: [['1', '']] },
     ]);
-    expect(parsed).toHaveLength(9);
+    expect(parsed).toHaveLength(10);
     expect(parsed?.[1]).toEqual({ type: 'stats', items: [{ value: '12', label: 'posts' }] });
   });
 
@@ -42,6 +43,8 @@ describe('answer blocks', () => {
     expect(() => parseAnswerBlocks([{ type: 'links', items: [{ label: 'x', url: 'javascript:alert(1)' }] }]))
       .toThrow('must start with http:// or https://');
     expect(() => parseAnswerBlocks([{ type: 'gallery', media: [0] }])).toThrow('blocks[0].type must be one of');
+    expect(() => parseAnswerBlocks([{ type: 'copy', items: [{ value: 'a', label: 'x'.repeat(25) }] }]))
+      .toThrow('blocks[0].items[0].label is 25 characters; the limit is 24.');
   });
 
   it('reads stored junk as no blocks, and an empty list as none', () => {
@@ -54,6 +57,8 @@ describe('answer blocks', () => {
     expect(markdown).toContain('- **4 of 4** accounts queued');
     expect(markdown).toContain('| X \\| thread | Tue 9:00 |');
     expect(markdown).toContain('> ⚠️ **X can post late**');
+    expect(answerBlocksToMarkdown([{ type: 'copy', items: [{ label: 'Email', value: 'a@b.co' }, { value: 'x`y' }] }]))
+      .toBe('- **Email:** `a@b.co`\n- x`y');
     const composed = withAnswerBlocksMarkdown(blocks, 'Rebuilt the plan.');
     expect(composed).toBe(`${markdown}\n\nRebuilt the plan.`);
     expect(withoutAnswerBlocksMarkdown(blocks, composed)).toBe('Rebuilt the plan.');

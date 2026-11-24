@@ -1,5 +1,6 @@
 import type { AnswerBlock, CalloutTone } from '../../../../shared/answer-blocks';
 import { InlineMarkdown, LogContent } from './content';
+import { CopyButton } from './copy-button';
 
 /**
  * Draws the at-a-glance blocks an agent composed for its report or an approval
@@ -119,6 +120,18 @@ function Block({ block: b }: { block: AnswerBlock }) {
                 <strong>{it.label}</strong>
                 <span>{it.note ?? hostOf(it.url)}</span>
               </a>
+            </li>
+          ))}
+        </ul>
+      );
+    case 'copy':
+      return (
+        <ul class="ab-copy">
+          {b.items.map((it, i) => (
+            <li key={i}>
+              {it.label && <span class="ab-copy-label">{it.label}</span>}
+              <span class="ab-copy-value">{it.value}</span>
+              <CopyButton text={it.value} label={it.label ?? it.value} />
             </li>
           ))}
         </ul>

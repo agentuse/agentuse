@@ -137,8 +137,8 @@ function gate(ago: number, extra: Partial<NonNullable<ApprovalLogEntry['details'
   };
 }
 
-/** Every block type, every callout tone and the optional fields, in the
- *  12-block maximum, so one page shows how each one draws. */
+/** Every block type, every callout tone and the optional fields, so one page
+ *  shows how each one draws. It runs past the 12 blocks a model may send. */
 const ALL_BLOCKS: AnswerBlock[] = [
   { type: 'text', title: 'text', body: 'A short paragraph with **emphasis** and a [link](https://example.com).' },
   { type: 'stats', items: [
@@ -172,6 +172,10 @@ const ALL_BLOCKS: AnswerBlock[] = [
   { type: 'links', items: [
     { label: 'links: with a note', url: 'https://example.com/a', note: 'Opens in a new tab.' },
     { label: 'links: plain', url: 'https://example.com/b' },
+  ] },
+  { type: 'copy', items: [
+    { label: 'copy: label', value: 'test+blocks@stepcase.net' },
+    { value: 'bf5c183a-2d41-4f7e-9c1a-6a0e1b7d5e02' },
   ] },
   { type: 'table', title: 'table', columns: ['Account', 'When', 'Post ID'], rows: [
     ['X @lifehackorg', 'Tue Nov 24, 9:00 am', 'bf5c183a'],

@@ -38,7 +38,7 @@ describe('session page fixtures', () => {
   it('show every block type and callout tone, each one valid', () => {
     const fixture = sessionFixture(`${FIXTURE_SESSION_PREFIX}all-blocks`)!;
     const blocks = fixture.logs.at(-1)?.details?.runOutcome?.blocks as AnswerBlock[];
-    expect(parseAnswerBlocks(blocks)).toEqual(blocks);
+    for (const block of blocks) expect(parseAnswerBlocks([block])).toEqual([block]);
     expect(new Set(blocks.map((block) => block.type))).toEqual(new Set(ANSWER_BLOCK_TYPES));
     const tones = blocks.flatMap((block) => (block.type === 'callout' ? [block.tone] : []));
     expect(new Set(tones)).toEqual(new Set(['info', 'good', 'warn', 'bad']));

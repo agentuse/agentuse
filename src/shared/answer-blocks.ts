@@ -23,9 +23,10 @@ export type AnswerBlock =
   | { type: 'timeline'; title?: string; items: { text: string; when?: string }[] }
   | { type: 'callout'; tone: CalloutTone; title: string; text?: string }
   | { type: 'links'; items: { label: string; url: string; note?: string }[] }
+  | { type: 'copy'; items: { value: string; label?: string }[] }
   | { type: 'table'; title?: string; columns: string[]; rows: string[][] };
 
-export const ANSWER_BLOCK_TYPES = ['text', 'stats', 'bars', 'items', 'facts', 'timeline', 'callout', 'links', 'table'] as const;
+export const ANSWER_BLOCK_TYPES = ['text', 'stats', 'bars', 'items', 'facts', 'timeline', 'callout', 'links', 'copy', 'table'] as const;
 
 const MAX_BLOCKS = 12;
 const MAX_BLOCKS_BYTES = 24 * 1024;
@@ -44,6 +45,7 @@ export const ANSWER_BLOCKS_GUIDE =
   'timeline {title?, items:[{text ≤120, when? ≤24}] 1–8}: what happened or will happen, in order. ' +
   'callout {tone: info|good|warn|bad, title ≤80, text? ≤280}: the one thing that is blocked, risky or needs a person. ' +
   'links {items:[{label ≤40, url (http/https), note? ≤80}] 1–5}: things to open. ' +
+  'copy {items:[{value ≤120, label? ≤24}] 1–6}: short values a person will paste somewhere else (an email address, an ID, a code), drawn as pills with a copy button. ' +
   'table {title?, columns:[≤24 chars] 2–8, rows:[[cell ≤120, one per column]] 1–30}: rows that share the same fields.';
 
 export class AnswerBlocksError extends Error {}
@@ -177,6 +179,15 @@ function parseBlock(raw: unknown, i: number): AnswerBlock {
           return { label: str(s.label, `${g}.label`, 40)!, url, ...opt('note', str(s.note, `${g}.note`, 80, { optional: true })) };
         }),
       };
+    case 'copy':
+      return {
+        type: 'copy',
+        items: list(b.items, `${f}.items`, 1, 6).map((r, j) => {
+          const s = item(r, j);
+          const g = `${f}.items[${j}]`;
+          return { value: str(s.value, `${g}.value`, 120)!, ...opt('label', str(s.label, `${g}.label`, 24, { optional: true })) };
+        }),
+      };
     case 'table': {
       const columns = list(b.columns, `${f}.columns`, 2, 8).map((c, j) => str(c, `${f}.columns[${j}]`, 24)!);
       const rows = list(b.rows, `${f}.rows`, 1, 30).map((r, j) => {
@@ -215,6 +226,10 @@ export function readAnswerBlocks(raw: unknown): AnswerBlock[] | undefined {
 
 const CALLOUT_MARK: Record<CalloutTone, string> = { info: 'ℹ️', good: '✅', warn: '⚠️', bad: '❌' };
 
+function code(text: string): string {
+  return text.includes('`') ? text : `\`${text}\``;
+}
+
 function cell(text: string): string {
   return text.replace(/\|/g, '\\|');
 }
@@ -241,6 +256,8 @@ function blockMarkdown(b: AnswerBlock): string {
       return `> ${CALLOUT_MARK[b.tone]} **${b.title}**${b.text ? ` ${b.text}` : ''}`;
     case 'links':
       return b.items.map((it) => `- [${it.label}](${it.url})${it.note ? `: ${it.note}` : ''}`).join('\n');
+    case 'copy':
+      return b.items.map((it) => `- ${it.label ? `**${it.label}:** ` : ''}${code(it.value)}`).join('\n');
     case 'table':
       return heading(b.title) + [
         `| ${b.columns.map(cell).join(' | ')} |`,
