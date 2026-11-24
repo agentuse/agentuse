@@ -11514,23 +11514,25 @@ html[data-page="draft-panel"] .app-route {
 .page-sessions .sessions-scope-clear:hover { color: var(--fg); }
 
 /* --- Foldable rows on the session page: judge, learnings, session log ---
-   Three panels that fold to one line each, stacked. They share ONE look so
-   the stack reads as a set of drawers rather than three unrelated boxes:
-   same box, same caret, same label size, same meta size, same spacing. The
-   session log keeps this shell in every page state, open or folded. */
+   Three rows that fold to one line each, stacked under the one card on the
+   page. They are rows, not boxes: a hairline above each, flush with the page
+   edge, so the page holds a single frame (the decision or result) and these
+   read as a quiet list under it. Each used to be its own bordered card, and
+   on a phone the stack read as box after box. */
 .page-approval-detail details.judge-panel,
 .page-approval-detail .learnings-panel.is-foldable,
 .page-approval-detail .session-transcript {
-  margin: 12px 0 0;
+  margin: 16px 0 0;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
   box-shadow: none;
 }
 .page-approval-detail details.judge-panel[open],
 .page-approval-detail .learnings-panel.is-foldable[open] {
-  padding: 0 18px 16px;
+  padding: 0 0 16px;
 }
 .page-approval-detail details.judge-panel > summary,
 .page-approval-detail .learnings-panel.is-foldable > summary,
@@ -11540,7 +11542,7 @@ html[data-page="draft-panel"] .app-route {
   gap: 10px;
   min-height: 48px;
   margin: 0;
-  padding: 0 18px;
+  padding: 0;
   /* A section title, in the page's own voice: "Log · 23 entries". It used to
      be "SESSION LOG" in 11px capitals, which read as a form field label. */
   font-size: var(--font-size-supporting);
@@ -11550,7 +11552,6 @@ html[data-page="draft-panel"] .app-route {
   color: var(--fg);
   list-style: none;
   cursor: pointer;
-  border-radius: 12px;
 }
 .page-approval-detail details.judge-panel[open] > summary,
 .page-approval-detail .learnings-panel.is-foldable[open] > summary {
@@ -11584,6 +11585,10 @@ html[data-page="draft-panel"] .app-route {
   letter-spacing: normal;
   text-transform: none;
 }
+/* On a phone the counts wrap as whole phrases under the label, instead of
+   each squeezing into a narrow column of its own. */
+.page-approval-detail .session-transcript > summary { flex-wrap: wrap; column-gap: 6px; padding-block: 12px; }
+.page-approval-detail .session-transcript > summary .count { white-space: nowrap; }
 .page-approval-detail .session-transcript > summary .count + .count::before {
   content: "· ";
   color: var(--muted);
@@ -11596,12 +11601,11 @@ html[data-page="draft-panel"] .app-route {
 }
 .page-approval-detail .session-transcript[open] > summary {
   border-bottom: 1px solid var(--line);
-  border-radius: 12px 12px 0 0;
 }
 .page-approval-detail .transcript-tools {
   display: flex;
   margin: 0;
-  padding: 10px 18px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--line);
 }
 .page-approval-detail .transcript-feed { padding: 0; }
@@ -12115,16 +12119,14 @@ html[data-page="draft-panel"] .app-route {
 .ab-timeline li:last-child::after { display: none; }
 .ab-timeline small { color: var(--muted); font-size: var(--font-size-micro); }
 
-.ab-callout { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--panel); font-size: var(--font-size-supporting); line-height: var(--lh-snug); }
+/* A callout is its coloured icon and a bold title, not a tinted box: inside a
+   card a wash reads as one more box, and the icon already carries the tone. */
+.ab-callout { display: flex; gap: 10px; align-items: flex-start; font-size: var(--font-size-supporting); line-height: var(--lh-snug); }
 .ab-callout > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ab-callout span:not(.ab-callout-icon) { color: var(--muted-3); }
 .ab-callout-icon { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; background: var(--cyan); color: var(--bg); font-size: 13px; font-weight: var(--weight-bold); line-height: 1; }
-.ab-callout.is-info { background: var(--cyan-soft); }
-.ab-callout.is-good { background: var(--green-soft); }
 .ab-callout.is-good .ab-callout-icon { background: var(--green); }
-.ab-callout.is-warn { background: var(--amber-soft); }
 .ab-callout.is-warn .ab-callout-icon { background: var(--amber); }
-.ab-callout.is-bad { background: var(--red-soft); }
 .ab-callout.is-bad .ab-callout-icon { background: var(--red); }
 
 .ab-links { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -12141,6 +12143,6 @@ html[data-page="draft-panel"] .app-route {
 .ab-table td.is-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Inside a gate card the blocks line up with the question and sections. */
-.approval-card > .answer-blocks { margin: 2px 0 14px; padding: 0 16px; }
+.approval-card > .answer-blocks { margin: 0; padding: 14px 16px; }
 /* Three tiles on a two-column phone grid: the third spans the row instead of sitting alone. */
 @media (max-width: 639px) { .ab-stats.n3 .ab-stat:last-child { grid-column: 1 / -1; } }
