@@ -12,6 +12,7 @@ import {
   Menu,
   MessageSquare,
   PanelLeft,
+  PanelRight,
   Search,
   Settings,
 } from 'lucide-preact';
@@ -23,6 +24,7 @@ import { displayAgentName, formatRelativeTime, isRunningStatus, runTone } from '
 import { WORDMARK_SVG } from '../../brand';
 import { isCloudMode } from '../lib/cloud';
 import { MachineSwitcher } from './cloud-gate';
+import type { DesktopBrowserPaneState } from './debug-prompt-button';
 
 const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 const SIDEBAR_PREF_KEY = 'agentuse-sidebar-collapsed';
@@ -140,6 +142,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
   const sidebarCollapsed = isNarrowDesktop ? !narrowSidebarOpen : sidebarPreferenceCollapsed;
   const [sidebarWidth, setSidebarWidth] = useState(readSidebarWidth);
   const [navigationState, setNavigationState] = useState({ canGoBack: false, canGoForward: false });
+  const [browserPane, setBrowserPane] = useState<DesktopBrowserPaneState>({ available: false, visible: false });
   const drawerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
@@ -236,6 +239,20 @@ export function AppShell({ children }: { children: ComponentChildren }) {
       if (active) setNavigationState(state);
     });
     const unsubscribe = window.agentuseDesktop.onNavigationStateChange?.((state) => setNavigationState(state));
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [isDesktop]);
+
+  useEffect(() => {
+    const desktop = window.agentuseDesktop;
+    if (!isDesktop || !desktop?.getBrowserPaneState) return;
+    let active = true;
+    void desktop.getBrowserPaneState().then((state) => {
+      if (active) setBrowserPane(state);
+    });
+    const unsubscribe = desktop.onBrowserPaneStateChange?.((state) => setBrowserPane(state));
     return () => {
       active = false;
       unsubscribe?.();
@@ -344,6 +361,10 @@ export function AppShell({ children }: { children: ComponentChildren }) {
             <button type="button" class="toolbar-button" aria-label="Back" disabled={!navigationState.canGoBack} onClick={() => window.agentuseDesktop?.goBack?.()}><ArrowLeft aria-hidden="true" strokeWidth={1.7} /></button>
             <button type="button" class="toolbar-button" aria-label="Forward" disabled={!navigationState.canGoForward} onClick={() => window.agentuseDesktop?.goForward?.()}><ArrowRight aria-hidden="true" strokeWidth={1.7} /></button>
             <span class="toolbar-drag-region" aria-hidden="true" />
+            {/* Open, the pane draws its own close button in this same corner. */}
+            {browserPane.available && !browserPane.visible && (
+              <button type="button" class="toolbar-button" aria-label="Show browser pane" aria-keyshortcuts="Meta+Shift+B" title="Show browser pane (⇧⌘B)" onClick={() => window.agentuseDesktop?.toggleBrowserPane?.()}><PanelRight aria-hidden="true" strokeWidth={1.7} /></button>
+            )}
           </>
         ) : (
           <>

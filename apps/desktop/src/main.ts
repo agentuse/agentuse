@@ -355,6 +355,14 @@ function registerDesktopIpc(): void {
     assertDashboardSender(event);
     dashboardGoBack();
   });
+  ipcMain.handle("agentuse:desktop:get-browser-pane-state", (event) => {
+    assertDashboardSender(event);
+    return browserPaneState();
+  });
+  ipcMain.handle("agentuse:desktop:toggle-browser-pane", (event) => {
+    assertDashboardSender(event);
+    linkPane?.toggle();
+  });
   ipcMain.handle("agentuse:desktop:go-forward", (event) => {
     assertDashboardSender(event);
     dashboardGoForward();
@@ -918,7 +926,10 @@ function createWindow(): BaseWindow {
       });
     },
     requestHeaders: linkPaneRequestHeaders,
-    onChange: refreshApplicationMenu,
+    onChange: () => {
+      refreshApplicationMenu();
+      broadcastBrowserPaneState();
+    },
   });
   const contents = view.webContents;
   browser.on("close", (event) => {
@@ -1223,6 +1234,7 @@ async function handleNativeSettingsCommand(line: string, child: ChildProcess): P
       try {
         await writeOpenLinksInApp(desktopPreferencesFile(), command.enabled);
         openLinksInApp = command.enabled;
+        broadcastBrowserPaneState();
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         sendNativeSettingsMessage({ type: "error", message: `Could not update how links open: ${detail}` }, child);
@@ -1688,6 +1700,19 @@ function dashboardNavigationState(): { canGoBack: boolean; canGoForward: boolean
     canGoBack: history?.canGoBack() ?? false,
     canGoForward: history?.canGoForward() ?? false,
   };
+}
+
+function browserPaneState(): { available: boolean; visible: boolean } {
+  return { available: openLinksInApp, visible: Boolean(linkPane?.isVisible) };
+}
+
+let lastBrowserPaneState = "";
+function broadcastBrowserPaneState(): void {
+  const state = browserPaneState();
+  const key = JSON.stringify(state);
+  if (key === lastBrowserPaneState) return;
+  lastBrowserPaneState = key;
+  dashboardContents()?.send("agentuse:desktop:browser-pane-state", state);
 }
 
 function broadcastNavigationState(): void {

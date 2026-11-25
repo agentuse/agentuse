@@ -26,6 +26,12 @@ export interface OnboardingExecutionContext {
   providerStatus?: ProviderStatus;
 }
 
+/** available is false when Settings sends links to the default browser instead. */
+export interface DesktopBrowserPaneState {
+  available: boolean;
+  visible: boolean;
+}
+
 declare global {
   interface Window {
     agentuseDesktop?: {
@@ -39,6 +45,10 @@ declare global {
       goBack: () => Promise<void>;
       goForward: () => Promise<void>;
       onNavigationStateChange: (listener: (state: { canGoBack: boolean; canGoForward: boolean }) => void) => () => void;
+      /** Absent in Mac apps older than the browser pane. */
+      getBrowserPaneState?: () => Promise<DesktopBrowserPaneState>;
+      toggleBrowserPane?: () => Promise<void>;
+      onBrowserPaneStateChange?: (listener: (state: DesktopBrowserPaneState) => void) => () => void;
     };
   }
 }
