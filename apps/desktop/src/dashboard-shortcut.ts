@@ -7,6 +7,8 @@ export const DEFAULT_DESKTOP_NOTIFICATION_PREFERENCES = Object.freeze({
   sessions: true,
 });
 
+export const DEFAULT_OPEN_LINKS_IN_APP = true;
+
 export type DesktopNotificationCategory = keyof typeof DEFAULT_DESKTOP_NOTIFICATION_PREFERENCES;
 export type DesktopNotificationPreferences = Record<DesktopNotificationCategory, boolean>;
 
@@ -27,6 +29,8 @@ interface DesktopPreferences {
   version: 1;
   dashboardShortcut: string | null;
   notifications: DesktopNotificationPreferences;
+  /** Web links from the dashboard open in the side browser instead of the default browser. */
+  openLinksInApp: boolean;
 }
 
 export function desktopPreferencesPath(userDataDirectory: string): string {
@@ -84,6 +88,15 @@ export async function writeDesktopNotificationPreference(
   });
 }
 
+export async function readOpenLinksInApp(path: string): Promise<boolean> {
+  return (await readDesktopPreferences(path)).openLinksInApp;
+}
+
+export async function writeOpenLinksInApp(path: string, enabled: boolean): Promise<void> {
+  const preferences = await readDesktopPreferences(path);
+  await writeDesktopPreferences(path, { ...preferences, openLinksInApp: enabled });
+}
+
 async function readDesktopPreferences(path: string): Promise<DesktopPreferences> {
   try {
     const value = JSON.parse(await readFile(path, "utf8")) as unknown;
@@ -103,12 +116,14 @@ async function readDesktopPreferences(path: string): Promise<DesktopPreferences>
           ? notifications.sessions
           : DEFAULT_DESKTOP_NOTIFICATION_PREFERENCES.sessions,
       },
+      openLinksInApp: typeof stored.openLinksInApp === "boolean" ? stored.openLinksInApp : DEFAULT_OPEN_LINKS_IN_APP,
     };
   } catch {
     return {
       version: 1,
       dashboardShortcut: DEFAULT_DASHBOARD_SHORTCUT,
       notifications: { ...DEFAULT_DESKTOP_NOTIFICATION_PREFERENCES },
+      openLinksInApp: DEFAULT_OPEN_LINKS_IN_APP,
     };
   }
 }

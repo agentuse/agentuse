@@ -9,8 +9,10 @@ import {
   normalizeDashboardShortcut,
   readDashboardShortcut,
   readDesktopNotificationPreferences,
+  readOpenLinksInApp,
   writeDesktopNotificationPreference,
   writeDashboardShortcut,
+  writeOpenLinksInApp,
 } from "./dashboard-shortcut";
 
 describe("dashboard shortcut", () => {
@@ -59,6 +61,24 @@ describe("dashboard shortcut", () => {
       expect(await readDesktopNotificationPreferences(path)).toEqual({ approvals: false, sessions: true });
       await writeDesktopNotificationPreference(path, "sessions", false);
       expect(await readDesktopNotificationPreferences(path)).toEqual({ approvals: false, sessions: false });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("opens links in the app by default and remembers turning it off", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "agentuse-links-"));
+    const path = join(directory, "desktop-preferences.json");
+    try {
+      expect(await readOpenLinksInApp(path)).toBe(true);
+      await writeDashboardShortcut(path, "Command+Shift+A");
+      await writeOpenLinksInApp(path, false);
+      expect(await readOpenLinksInApp(path)).toBe(false);
+      expect(await readDashboardShortcut(path)).toBe("Command+Shift+A");
+      await writeDesktopNotificationPreference(path, "approvals", false);
+      expect(await readOpenLinksInApp(path)).toBe(false);
+      writeFileSync(path, JSON.stringify({ openLinksInApp: "yes" }));
+      expect(await readOpenLinksInApp(path)).toBe(true);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

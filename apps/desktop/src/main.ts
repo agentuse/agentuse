@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Notification, powerMonitor, shell, Tray, type Event, type IpcMainInvokeEvent } from "electron";
+import { app, BaseWindow, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Notification, powerMonitor, shell, Tray, WebContentsView, type Event, type IpcMainInvokeEvent, type WebContents } from "electron";
 import { autoUpdater } from "electron-updater";
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -9,7 +9,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { pendingApprovalCount, pendingApprovalTitle, pendingApprovalTooltip, type ApprovalBucketsPayload } from "./approval-status";
 import { bundledCliCommand } from "./bundled-cli";
-import { createEditMenu, createNavigationMenu, createTrayMenu, createViewMenu, type FindCommands, type NavigationCommands, type ShareCommands, type ViewCommands } from "./menus";
+import { createEditMenu, createNavigationMenu, createTrayMenu, createViewMenu, type BrowserPaneCommands, type FindCommands, type NavigationCommands, type ShareCommands, type ViewCommands } from "./menus";
+import { isLinkPaneUrl } from "./link-pane";
+import { LinkPane } from "./link-pane-view";
 import { notificationTargetUrl, parseNotificationFrames, type NativeNotificationEvent } from "./notification-stream";
 import { encodeNativeSettingsMessage, isNativeSettingsPipeClosure, parseNativeSettingsCommand, type NativeSettingsMessage } from "./native-settings";
 import {
@@ -35,8 +37,10 @@ import {
   normalizeDashboardShortcut,
   readDashboardShortcut,
   readDesktopNotificationPreferences,
+  readOpenLinksInApp,
   writeDesktopNotificationPreference,
   writeDashboardShortcut,
+  writeOpenLinksInApp,
   type DesktopNotificationPreferences,
 } from "./dashboard-shortcut";
 import { getProviderStatus } from "../../../src/auth/provider-status";
@@ -69,7 +73,9 @@ const desktopServerSupervisor: DesktopServerSupervisor = {
   ...currentProcessRef(),
 };
 
-let window: BrowserWindow | undefined;
+let window: BaseWindow | undefined;
+let dashboardView: WebContentsView | undefined;
+let linkPane: LinkPane | undefined;
 let setupWindow: BrowserWindow | undefined;
 let settingsProcess: ChildProcess | undefined;
 // `agentuse connect` / `disconnect`, run with the bundled CLI so the app and
@@ -127,6 +133,7 @@ let setupChatGptError: string | undefined;
 let setupProject: { id: string; added: boolean } | undefined;
 let dashboardShortcut: string | null = DEFAULT_DASHBOARD_SHORTCUT;
 let desktopNotificationPreferences: DesktopNotificationPreferences = { ...DEFAULT_DESKTOP_NOTIFICATION_PREFERENCES };
+let openLinksInApp = true;
 let registeredDashboardShortcut: string | undefined;
 let dashboardShortcutError: string | undefined;
 let desktopUpdater: DesktopUpdater | undefined;
@@ -296,15 +303,20 @@ function assertSetupSender(event: IpcMainInvokeEvent): void {
   }
 }
 
+function dashboardContents(): WebContents | undefined {
+  if (!window || window.isDestroyed() || !dashboardView || dashboardView.webContents.isDestroyed()) return undefined;
+  return dashboardView.webContents;
+}
+
 function assertDashboardSender(event: IpcMainInvokeEvent): void {
-  if (!window || window.isDestroyed() || event.sender.id !== window.webContents.id) {
+  if (event.sender.id !== dashboardContents()?.id) {
     throw new Error("This request did not come from the AgentUse dashboard window.");
   }
 }
 
 function registerDesktopIpc(): void {
   ipcMain.on("agentuse:desktop-context", (event) => {
-    if (!window || window.isDestroyed() || event.sender.id !== window.webContents.id) {
+    if (event.sender.id !== dashboardContents()?.id) {
       event.returnValue = undefined;
       return;
     }
@@ -338,11 +350,11 @@ function registerDesktopIpc(): void {
   });
   ipcMain.handle("agentuse:desktop:go-back", (event) => {
     assertDashboardSender(event);
-    navigationCommands.goBack();
+    dashboardGoBack();
   });
   ipcMain.handle("agentuse:desktop:go-forward", (event) => {
     assertDashboardSender(event);
-    navigationCommands.goForward();
+    dashboardGoForward();
   });
   ipcMain.handle("agentuse:setup:get-state", async (event) => {
     assertSetupSender(event);
@@ -841,8 +853,18 @@ async function ensureServer(allowReplacingExternal = false): Promise<void> {
   await serverAcquisition;
 }
 
-function createWindow(): BrowserWindow {
-  const browser = new BrowserWindow({
+function openExternalLink(url: string): void {
+  if (isSafeExternalUrl(url)) void shell.openExternal(url);
+}
+
+/** Web links from the dashboard open in the side browser unless Settings sends them to the default browser. */
+function openWebLink(url: string, options: { background?: boolean } = {}): void {
+  if (openLinksInApp && linkPane && isLinkPaneUrl(url)) linkPane.open(url, options);
+  else openExternalLink(url);
+}
+
+function createWindow(): BaseWindow {
+  const browser = new BaseWindow({
     width: 1280,
     height: 860,
     minWidth: 900,
@@ -853,6 +875,8 @@ function createWindow(): BrowserWindow {
       titleBarStyle: "hiddenInset" as const,
       trafficLightPosition: { x: 14, y: 16 },
     } : {}),
+  });
+  const view = new WebContentsView({
     webPreferences: {
       preload: join(__dirname, "preload.cjs"),
       nodeIntegration: false,
@@ -861,47 +885,62 @@ function createWindow(): BrowserWindow {
       webSecurity: true,
     },
   });
+  browser.contentView.addChildView(view);
+  dashboardView = view;
+  linkPane = new LinkPane({
+    window: browser,
+    dashboard: view,
+    electronUserAgent: app.userAgentFallback,
+    openExternal: openExternalLink,
+    onChange: refreshApplicationMenu,
+  });
+  const contents = view.webContents;
   browser.on("close", (event) => {
     if (!isQuitting) {
       event.preventDefault();
       browser.hide();
     }
   });
-  browser.webContents.setWindowOpenHandler(({ url }) => {
-    if (isSafeExternalUrl(url)) void shell.openExternal(url);
+  browser.on("closed", () => {
+    if (!contents.isDestroyed()) contents.close();
+  });
+  contents.setWindowOpenHandler(({ url, disposition }) => {
+    if (dashboardUrl && isDashboardNavigation(url, dashboardUrl)) openExternalLink(url);
+    else openWebLink(url, { background: disposition === "background-tab" });
     return { action: "deny" };
   });
   const guardNavigation = (event: Event, url: string) => {
     if (!dashboardUrl || !isDashboardNavigation(url, dashboardUrl)) {
       event.preventDefault();
-      if (isSafeExternalUrl(url)) void shell.openExternal(url);
+      openWebLink(url);
     }
   };
-  browser.webContents.on("will-navigate", guardNavigation);
-  browser.webContents.on("will-redirect", guardNavigation);
-  browser.webContents.on("will-attach-webview", (event) => event.preventDefault());
+  contents.on("will-navigate", guardNavigation);
+  contents.on("will-redirect", guardNavigation);
+  contents.on("will-attach-webview", (event) => event.preventDefault());
   // The web UI keeps its accessibility skip link in browsers. Electron gives
   // the first link automatic focus on launch, turning that normally hidden
   // control into persistent app chrome. Desktop also needs to correct the
   // brand link when Chromium newly focuses it after a hide/show cycle.
-  browser.webContents.on("dom-ready", () => void prepareDesktopDocument(browser));
+  contents.on("dom-ready", () => void prepareDesktopDocument(contents));
   // Electron emits the in-page event for History API changes made by the SPA.
   // Rebuild only the application menu so the tray menu and lifecycle stay put.
-  browser.webContents.on("did-navigate", () => {
+  contents.on("did-navigate", () => {
     refreshApplicationMenu();
     broadcastNavigationState();
   });
-  browser.webContents.on("did-navigate-in-page", () => {
+  contents.on("did-navigate-in-page", () => {
     refreshApplicationMenu();
     broadcastNavigationState();
   });
-  browser.webContents.session.setPermissionRequestHandler((_webContents, permission, callback) => {
+  contents.on("focus", refreshApplicationMenu);
+  contents.session.setPermissionRequestHandler((_webContents, permission, callback) => {
     callback(permission === "notifications" || permission === "clipboard-sanitized-write");
   });
-  browser.webContents.session.setPermissionCheckHandler((_webContents, permission) => {
+  contents.session.setPermissionCheckHandler((_webContents, permission) => {
     return permission === "notifications" || permission === "clipboard-sanitized-write";
   });
-  browser.webContents.session.webRequest.onBeforeSendHeaders((details, callback) => {
+  contents.session.webRequest.onBeforeSendHeaders((details, callback) => {
     if (dashboardUrl && isDashboardNavigation(details.url, dashboardUrl)) {
       details.requestHeaders["X-AgentUse-Client"] = "mac_app";
       if (dashboardApiKey) details.requestHeaders.Authorization = `Bearer ${dashboardApiKey}`;
@@ -992,9 +1031,9 @@ async function openPrimaryWindow(): Promise<void> {
   }
 }
 
-async function prepareDesktopDocument(browser: BrowserWindow): Promise<void> {
-  if (browser.isDestroyed() || browser.webContents.isDestroyed()) return;
-  await browser.webContents.executeJavaScript(`(() => {
+async function prepareDesktopDocument(contents: WebContents): Promise<void> {
+  if (contents.isDestroyed()) return;
+  await contents.executeJavaScript(`(() => {
     document.documentElement.toggleAttribute('data-agentuse-desktop-mac', ${process.platform === "darwin"});
     document.querySelector('.skip-link')?.remove();
     if (window.__agentuseDesktopFocusGuardInstalled) return;
@@ -1065,16 +1104,18 @@ async function presentDashboard(requestedUrl?: string, source?: ServerEndpoint):
   }
   if (!dashboardUrl) await ensureServer();
   if (!window || window.isDestroyed()) window = createWindow();
+  const contents = dashboardView!.webContents;
   const targetUrl = requestedUrl
     ? notificationTargetUrl(requestedUrl, dashboardUrl!, source, currentServer) ?? dashboardUrl!
     : dashboardUrl!;
-  if (window.webContents.getURL() !== targetUrl) await window.loadURL(targetUrl);
-  await prepareDesktopDocument(window);
+  if (contents.getURL() !== targetUrl) await contents.loadURL(targetUrl);
+  await prepareDesktopDocument(contents);
   startApprovalPolling();
   startNotificationStream();
   void refreshPendingApprovals();
   window.show();
   window.focus();
+  contents.focus();
   refreshMenus();
 }
 
@@ -1155,6 +1196,17 @@ async function handleNativeSettingsCommand(line: string, child: ChildProcess): P
         args: command.enabled ? ["--hidden"] : [],
       });
       await pushNativeSettingsState(child);
+      break;
+    case "setOpenLinksInApp":
+      try {
+        await writeOpenLinksInApp(desktopPreferencesFile(), command.enabled);
+        openLinksInApp = command.enabled;
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
+        sendNativeSettingsMessage({ type: "error", message: `Could not update how links open: ${detail}` }, child);
+      } finally {
+        await pushNativeSettingsState(child);
+      }
       break;
     case "setNotificationPreference":
       try {
@@ -1292,9 +1344,10 @@ function toggleDashboard(): void {
 }
 
 async function initializeDesktopPreferences(): Promise<void> {
-  [dashboardShortcut, desktopNotificationPreferences] = await Promise.all([
+  [dashboardShortcut, desktopNotificationPreferences, openLinksInApp] = await Promise.all([
     readDashboardShortcut(desktopPreferencesFile()),
     readDesktopNotificationPreferences(desktopPreferencesFile()),
+    readOpenLinksInApp(desktopPreferencesFile()),
   ]);
   dashboardShortcutError = undefined;
   if (!dashboardShortcut) return;
@@ -1418,6 +1471,7 @@ async function desktopSettingsState() {
     launchAtLogin,
     notificationApprovals: desktopNotificationPreferences.approvals,
     notificationSessions: desktopNotificationPreferences.sessions,
+    openLinksInApp,
     dashboardShortcut,
     ...(dashboardShortcutError && { dashboardShortcutError }),
     cliStatus: cli.status,
@@ -1596,13 +1650,17 @@ async function requestFullQuitFromMenuBar(): Promise<void> {
   }
 }
 
+/** Menu shortcuts act on the side browser's page when it has focus, otherwise on the dashboard. */
+function focusedContents(): WebContents | undefined {
+  return linkPane?.focusedTab() ?? dashboardContents();
+}
+
 function activeNavigationHistory() {
-  if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return undefined;
-  return window.webContents.navigationHistory;
+  return focusedContents()?.navigationHistory;
 }
 
 function dashboardNavigationState(): { canGoBack: boolean; canGoForward: boolean } {
-  const history = activeNavigationHistory();
+  const history = dashboardContents()?.navigationHistory;
   return {
     canGoBack: history?.canGoBack() ?? false,
     canGoForward: history?.canGoForward() ?? false,
@@ -1610,8 +1668,7 @@ function dashboardNavigationState(): { canGoBack: boolean; canGoForward: boolean
 }
 
 function broadcastNavigationState(): void {
-  if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return;
-  window.webContents.send("agentuse:desktop:navigation-state", dashboardNavigationState());
+  dashboardContents()?.send("agentuse:desktop:navigation-state", dashboardNavigationState());
 }
 
 async function showDashboardPath(path: string): Promise<void> {
@@ -1633,12 +1690,22 @@ const navigationCommands: NavigationCommands = {
   },
 };
 
+function dashboardGoBack(): void {
+  const history = dashboardContents()?.navigationHistory;
+  if (history?.canGoBack()) history.goBack();
+}
+
+function dashboardGoForward(): void {
+  const history = dashboardContents()?.navigationHistory;
+  if (history?.canGoForward()) history.goForward();
+}
+
 function focusSessionLogSearch(): void {
   if (window && !window.isDestroyed() && window.isVisible()) {
-    void window.webContents.executeJavaScript("window.dispatchEvent(new Event('agentuse:find-session-log'))");
+    void dashboardContents()?.executeJavaScript("window.dispatchEvent(new Event('agentuse:find-session-log'))");
     return;
   }
-  void showDashboard().then(() => window?.webContents.executeJavaScript(
+  void showDashboard().then(() => dashboardContents()?.executeJavaScript(
     "window.dispatchEvent(new Event('agentuse:find-session-log'))"
   ));
 }
@@ -1652,26 +1719,41 @@ const findCommands: FindCommands = {
 const shareCommands: ShareCommands = {
   copyPageLink: () => {
     if (!window || window.isDestroyed() || !window.isVisible()) return;
-    void window.webContents.executeJavaScript("window.dispatchEvent(new Event('agentuse:copy-page-link'))");
+    void dashboardContents()?.executeJavaScript("window.dispatchEvent(new Event('agentuse:copy-page-link'))");
   },
 };
 
 function toggleDashboardSidebar(): void {
   if (window && !window.isDestroyed() && window.isVisible()) {
-    void window.webContents.executeJavaScript("window.dispatchEvent(new Event('agentuse:toggle-sidebar'))");
+    void dashboardContents()?.executeJavaScript("window.dispatchEvent(new Event('agentuse:toggle-sidebar'))");
     return;
   }
-  void showDashboard().then(() => window?.webContents.executeJavaScript(
+  void showDashboard().then(() => dashboardContents()?.executeJavaScript(
     "window.dispatchEvent(new Event('agentuse:toggle-sidebar'))"
   ));
 }
 
 const viewCommands: ViewCommands = {
   toggle: toggleDashboardSidebar,
-  reload: () => {
-    if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return;
-    window.webContents.reload();
-  },
+  reload: () => focusedContents()?.reload(),
+};
+
+function withLinkPane(action: (pane: LinkPane) => void): void {
+  if (linkPane && window && !window.isDestroyed() && window.isVisible()) {
+    action(linkPane);
+    return;
+  }
+  void showDashboard().then(() => {
+    if (linkPane) action(linkPane);
+  });
+}
+
+const browserPaneCommands: BrowserPaneCommands = {
+  toggle: () => withLinkPane((pane) => pane.toggle()),
+  newTab: () => withLinkPane((pane) => pane.newTab()),
+  openLocation: () => withLinkPane((pane) => pane.focusAddress()),
+  closeTab: () => linkPane?.closeActiveTab(),
+  canCloseTab: () => Boolean(linkPane?.isVisible && linkPane.hasTabs),
 };
 
 function refreshTrayMenu(): void {
@@ -1703,7 +1785,7 @@ function refreshApplicationMenu(): void {
       ],
     },
     createEditMenu(findCommands, shareCommands),
-    createViewMenu(viewCommands),
+    createViewMenu(viewCommands, browserPaneCommands),
     createNavigationMenu(navigationCommands),
   ]));
 }

@@ -25,6 +25,14 @@ export interface ViewCommands extends SidebarCommands {
   reload(): void;
 }
 
+export interface BrowserPaneCommands {
+  toggle(): void;
+  newTab(): void;
+  openLocation(): void;
+  closeTab(): void;
+  canCloseTab(): boolean;
+}
+
 export interface TrayMenuCommands {
   showDashboard(): void;
   showSettings(): void;
@@ -67,13 +75,18 @@ export function createEditMenu(find: FindCommands, share: ShareCommands): MenuIt
   };
 }
 
-export function createViewMenu(commands: ViewCommands): MenuItemConstructorOptions {
+export function createViewMenu(commands: ViewCommands, browser: BrowserPaneCommands): MenuItemConstructorOptions {
   return {
     label: "View",
     submenu: [
       { label: "Reload", accelerator: "Command+R", click: commands.reload },
       { type: "separator" },
       { label: "Toggle Sidebar", accelerator: "Command+B", click: commands.toggle },
+      { label: "Toggle Browser Pane", accelerator: "Command+Shift+B", click: browser.toggle },
+      { type: "separator" },
+      { label: "New Browser Tab", accelerator: "Command+T", click: browser.newTab },
+      { label: "Open Location…", accelerator: "Command+L", click: browser.openLocation },
+      { label: "Close Browser Tab", accelerator: "Command+W", enabled: browser.canCloseTab(), click: browser.closeTab },
     ],
   };
 }

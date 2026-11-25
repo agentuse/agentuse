@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self' file:; img-src https: http: data:">
+  <title>Browser</title>
+  <style>
+    @font-face {
+      font-family: "Geist";
+      src: url("assets/fonts/Geist-Variable.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+    }
+    :root {
+      color-scheme: light dark;
+      --sans: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      --bg: light-dark(#f8fafc, #16181b);
+      --tab-active: light-dark(#ffffff, #0f1113);
+      --fg: light-dark(#0f172a, #f4f5f6);
+      --muted: light-dark(#64748b, rgba(255, 255, 255, 0.55));
+      --line: light-dark(#e5e7eb, rgba(255, 255, 255, 0.1));
+      --hover: light-dark(rgba(15, 23, 42, 0.06), rgba(255, 255, 255, 0.08));
+      --field: light-dark(#ffffff, rgba(255, 255, 255, 0.06));
+      --focus: light-dark(#2563eb, #60a5fa);
+      --tabs-height: 36px;
+      --toolbar-height: 40px;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      display: grid;
+      grid-template-columns: 5px minmax(0, 1fr);
+      grid-template-rows: var(--tabs-height) var(--toolbar-height) 1px minmax(0, 1fr);
+      background: var(--bg);
+      color: var(--fg);
+      font: 12.5px/1.2 var(--sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      overflow: hidden;
+    }
+    button { font: inherit; color: inherit; }
+    [hidden] { display: none !important; }
+    .gutter {
+      grid-row: 1 / -1;
+      grid-column: 1;
+      cursor: col-resize;
+      border-left: 1px solid var(--line);
+      -webkit-app-region: no-drag;
+    }
+    .gutter:hover, .gutter.dragging { border-left: 2px solid var(--focus); }
+    .tabs {
+      grid-column: 2;
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      padding: 0 6px 0 4px;
+      -webkit-app-region: drag;
+      min-width: 0;
+    }
+    .tab-list { display: flex; align-items: flex-end; gap: 2px; min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
+    .tab-list::-webkit-scrollbar { display: none; }
+    .tab {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 0 1 180px;
+      min-width: 108px;
+      height: 30px;
+      padding: 0 4px 0 10px;
+      border: 1px solid transparent;
+      border-bottom: 0;
+      border-radius: 8px 8px 0 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: default;
+      -webkit-app-region: no-drag;
+    }
+    .tab:hover { background: var(--hover); }
+    .tab[aria-selected="true"] { background: var(--tab-active); border-color: var(--line); color: var(--fg); }
+    .tab-icon { flex: none; width: 14px; height: 14px; border-radius: 3px; }
+    .tab-icon.placeholder { background: var(--line); }
+    .tab-icon.spinner { border: 1.5px solid var(--line); border-top-color: var(--focus); border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .tab-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+    .icon-button {
+      display: inline-grid;
+      place-items: center;
+      flex: none;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      -webkit-app-region: no-drag;
+    }
+    .icon-button:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
+    .icon-button:disabled { opacity: 0.35; }
+    .icon-button:focus-visible, .tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+    .icon-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .tab .icon-button { width: 18px; height: 18px; border-radius: 4px; opacity: 0; }
+    .tab .icon-button svg { width: 11px; height: 11px; }
+    .tab:hover .icon-button, .tab[aria-selected="true"] .icon-button { opacity: 1; }
+    .new-tab { align-self: center; margin-top: 4px; }
+    .spacer { flex: 1; align-self: stretch; }
+    .close-pane { align-self: center; margin-top: 4px; }
+    .toolbar {
+      grid-column: 2;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 0 8px 0 6px;
+      background: var(--tab-active);
+    }
+    .address {
+      flex: 1;
+      min-width: 0;
+      height: 28px;
+      margin: 0 6px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: var(--field);
+      color: var(--fg);
+      font: 12.5px var(--sans);
+      outline: none;
+      user-select: text;
+    }
+    .address:focus { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent); }
+    .rule { grid-column: 2; background: var(--line); }
+    .empty { grid-column: 2; display: grid; place-items: center; color: var(--muted); background: var(--tab-active); }
+  </style>
+</head>
+<body>
+  <div class="gutter" id="gutter" role="separator" aria-orientation="vertical" aria-label="Resize browser pane"></div>
+  <div class="tabs">
+    <div class="tab-list" id="tabs" role="tablist" aria-label="Browser tabs"></div>
+    <button class="icon-button new-tab" id="new-tab" title="New Tab (⌘T)" aria-label="New tab">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <div class="spacer"></div>
+    <button class="icon-button close-pane" id="hide" title="Close Browser Pane (⇧⌘B)" aria-label="Close browser pane">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>
+    </button>
+  </div>
+  <form class="toolbar" id="toolbar">
+    <button type="button" class="icon-button" id="back" title="Back (⌘[)" aria-label="Back">
+      <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <button type="button" class="icon-button" id="forward" title="Forward (⌘])" aria-label="Forward">
+      <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+    <button type="button" class="icon-button" id="reload" title="Reload (⌘R)" aria-label="Reload">
+      <svg viewBox="0 0 24 24" id="reload-icon"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+      <svg viewBox="0 0 24 24" id="stop-icon" hidden><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <input class="address" id="address" type="text" spellcheck="false" autocomplete="off" placeholder="Search or enter address" aria-label="Address">
+    <button type="button" class="icon-button" id="external" title="Open in Browser" aria-label="Open in browser">
+      <svg viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
+    </button>
+  </form>
+  <div class="rule"></div>
+  <div class="empty" id="empty">Type an address to open a page.</div>
+  <script>
+    const pane = window.agentuseLinkPane;
+    const tabsEl = document.getElementById("tabs");
+    const address = document.getElementById("address");
+    const buttons = {
+      back: document.getElementById("back"),
+      forward: document.getElementById("forward"),
+      reload: document.getElementById("reload"),
+      external: document.getElementById("external"),
+    };
+    const reloadIcon = document.getElementById("reload-icon");
+    const stopIcon = document.getElementById("stop-icon");
+    const empty = document.getElementById("empty");
+    let state = { tabs: [] };
+    let editing = false;
+
+    const activeTab = () => state.tabs.find((tab) => tab.id === state.activeTabId);
+
+    function tabIcon(tab) {
+      if (tab.loading) {
+        const spinner = document.createElement("span");
+        spinner.className = "tab-icon spinner";
+        return spinner;
+      }
+      if (tab.favicon) {
+        const image = document.createElement("img");
+        image.className = "tab-icon";
+        image.src = tab.favicon;
+        image.alt = "";
+        image.addEventListener("error", () => image.replaceWith(Object.assign(document.createElement("span"), { className: "tab-icon placeholder" })));
+        return image;
+      }
+      return Object.assign(document.createElement("span"), { className: "tab-icon placeholder" });
+    }
+
+    function renderTabs() {
+      tabsEl.replaceChildren(...state.tabs.map((tab) => {
+        const item = document.createElement("div");
+        item.className = "tab";
+        item.setAttribute("role", "tab");
+        item.setAttribute("aria-selected", String(tab.id === state.activeTabId));
+        item.tabIndex = 0;
+        item.title = tab.title + (tab.url && tab.url !== tab.title ? "\n" + tab.url : "");
+        const title = Object.assign(document.createElement("span"), { className: "tab-title", textContent: tab.title });
+        const close = document.createElement("button");
+        close.type = "button";
+        close.className = "icon-button";
+        close.tabIndex = -1;
+        close.setAttribute("aria-label", "Close tab");
+        close.title = "Close Tab (⌘W)";
+        close.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        close.addEventListener("click", (event) => {
+          event.stopPropagation();
+          pane.send({ type: "close", tabId: tab.id });
+        });
+        item.append(tabIcon(tab), title, close);
+        item.addEventListener("click", () => pane.send({ type: "activate", tabId: tab.id }));
+        item.addEventListener("auxclick", (event) => {
+          if (event.button === 1) pane.send({ type: "close", tabId: tab.id });
+        });
+        item.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") pane.send({ type: "activate", tabId: tab.id });
+        });
+        return item;
+      }));
+      tabsEl.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+
+    function renderToolbar() {
+      const tab = activeTab();
+      buttons.back.disabled = !tab?.canGoBack;
+      buttons.forward.disabled = !tab?.canGoForward;
+      buttons.reload.disabled = !tab?.url;
+      buttons.external.disabled = !tab?.url;
+      const loading = Boolean(tab?.loading);
+      reloadIcon.hidden = loading;
+      stopIcon.hidden = !loading;
+      buttons.reload.title = loading ? "Stop" : "Reload (⌘R)";
+      buttons.reload.setAttribute("aria-label", loading ? "Stop" : "Reload");
+      if (!editing) address.value = tab?.url ?? "";
+      empty.hidden = Boolean(tab?.url);
+    }
+
+    pane.onState((next) => {
+      state = next;
+      renderTabs();
+      renderToolbar();
+    });
+    pane.onFocusAddress(() => {
+      address.focus();
+      address.select();
+    });
+
+    document.getElementById("new-tab").addEventListener("click", () => pane.send({ type: "newTab" }));
+    document.getElementById("hide").addEventListener("click", () => pane.send({ type: "hide" }));
+    buttons.back.addEventListener("click", () => pane.send({ type: "back" }));
+    buttons.forward.addEventListener("click", () => pane.send({ type: "forward" }));
+    buttons.reload.addEventListener("click", () => pane.send({ type: activeTab()?.loading ? "stop" : "reload" }));
+    buttons.external.addEventListener("click", () => pane.send({ type: "openExternal" }));
+
+    address.addEventListener("focus", () => {
+      editing = true;
+      requestAnimationFrame(() => address.select());
+    });
+    address.addEventListener("blur", () => {
+      editing = false;
+      renderToolbar();
+    });
+    address.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        address.value = activeTab()?.url ?? "";
+        address.blur();
+      }
+    });
+    document.getElementById("toolbar").addEventListener("submit", (event) => {
+      event.preventDefault();
+      pane.send({ type: "navigate", input: address.value });
+      editing = false;
+      address.blur();
+    });
+
+    const gutter = document.getElementById("gutter");
+    gutter.addEventListener("pointerdown", (event) => {
+      gutter.setPointerCapture(event.pointerId);
+      gutter.classList.add("dragging");
+    });
+    gutter.addEventListener("pointermove", (event) => {
+      if (gutter.hasPointerCapture(event.pointerId)) pane.send({ type: "resize", screenX: event.screenX });
+    });
+    const endDrag = (event) => {
+      if (gutter.hasPointerCapture(event.pointerId)) gutter.releasePointerCapture(event.pointerId);
+      gutter.classList.remove("dragging");
+    };
+    gutter.addEventListener("pointerup", endDrag);
+    gutter.addEventListener("pointercancel", endDrag);
+  </script>
+</body>
+</html>

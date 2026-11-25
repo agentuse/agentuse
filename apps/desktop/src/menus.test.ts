@@ -1,6 +1,17 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { MenuItemConstructorOptions } from "electron";
-import { createEditMenu, createNavigationMenu, createTrayMenu, createViewMenu } from "./menus";
+import { createEditMenu, createNavigationMenu, createTrayMenu, createViewMenu, type BrowserPaneCommands } from "./menus";
+
+function browserPaneCommands(overrides: Partial<BrowserPaneCommands> = {}): BrowserPaneCommands {
+  return {
+    toggle: () => {},
+    newTab: () => {},
+    openLocation: () => {},
+    closeTab: () => {},
+    canCloseTab: () => false,
+    ...overrides,
+  };
+}
 
 describe("desktop application menus", () => {
   it("keeps the menu-bar menu focused on dashboard, settings, and quit", () => {
@@ -61,7 +72,7 @@ describe("desktop application menus", () => {
   it("provides standard reload and sidebar shortcuts in the View menu", () => {
     const reload = mock(() => undefined);
     const toggle = mock(() => undefined);
-    const menu = createViewMenu({ reload, toggle });
+    const menu = createViewMenu({ reload, toggle }, browserPaneCommands());
     const items = menu.submenu as MenuItemConstructorOptions[];
     const reloadItem = items.find((item) => item.label === "Reload");
     const sidebarItem = items.find((item) => item.label === "Toggle Sidebar");
@@ -72,6 +83,35 @@ describe("desktop application menus", () => {
     sidebarItem?.click?.({} as never, undefined as never, {} as never);
     expect(reload).toHaveBeenCalledTimes(1);
     expect(toggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives the browser pane standard browser shortcuts in the View menu", () => {
+    const toggle = mock(() => undefined);
+    const newTab = mock(() => undefined);
+    const openLocation = mock(() => undefined);
+    const closeTab = mock(() => undefined);
+    const items = createViewMenu(
+      { reload: () => {}, toggle: () => {} },
+      browserPaneCommands({ toggle, newTab, openLocation, closeTab, canCloseTab: () => true }),
+    ).submenu as MenuItemConstructorOptions[];
+    const byLabel = (label: string) => items.find((item) => item.label === label)!;
+
+    expect([
+      byLabel("Toggle Browser Pane").accelerator,
+      byLabel("New Browser Tab").accelerator,
+      byLabel("Open Location…").accelerator,
+      byLabel("Close Browser Tab").accelerator,
+    ]).toEqual(["Command+Shift+B", "Command+T", "Command+L", "Command+W"]);
+    expect(byLabel("Close Browser Tab").enabled).toBe(true);
+    for (const label of ["Toggle Browser Pane", "New Browser Tab", "Open Location…", "Close Browser Tab"]) {
+      byLabel(label).click?.({} as never, undefined as never, {} as never);
+    }
+    expect([toggle, newTab, openLocation, closeTab].map((command) => command.mock.calls.length)).toEqual([1, 1, 1, 1]);
+  });
+
+  it("leaves Command+W alone when the browser pane has no tab to close", () => {
+    const items = createViewMenu({ reload: () => {}, toggle: () => {} }, browserPaneCommands()).submenu as MenuItemConstructorOptions[];
+    expect(items.find((item) => item.label === "Close Browser Tab")?.enabled).toBe(false);
   });
 
   it("reflects navigation availability and delegates navigation", () => {

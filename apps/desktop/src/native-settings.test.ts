@@ -32,6 +32,11 @@ describe("native settings protocol", () => {
   it("rejects malformed and unknown commands", () => {
     expect(parseNativeSettingsCommand("not json")).toBeUndefined();
     expect(parseNativeSettingsCommand('{"type":"setLaunchAtLogin","enabled":"yes"}')).toBeUndefined();
+    expect(parseNativeSettingsCommand('{"type":"setOpenLinksInApp","enabled":false}')).toEqual({
+      type: "setOpenLinksInApp",
+      enabled: false,
+    });
+    expect(parseNativeSettingsCommand('{"type":"setOpenLinksInApp"}')).toBeUndefined();
     expect(parseNativeSettingsCommand('{"type":"setNotificationPreference","category":"email","enabled":true}')).toBeUndefined();
     expect(parseNativeSettingsCommand('{"type":"setNotificationPreference","category":"sessions","enabled":"yes"}')).toBeUndefined();
     expect(parseNativeSettingsCommand('{"type":"setDashboardShortcut","shortcut":42}')).toBeUndefined();

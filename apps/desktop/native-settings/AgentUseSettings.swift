@@ -17,6 +17,7 @@ private struct SettingsState: Codable, Equatable {
     var launchAtLogin: Bool
     var notificationApprovals: Bool
     var notificationSessions: Bool
+    var openLinksInApp: Bool
     var dashboardShortcut: String?
     var dashboardShortcutError: String?
     var cliStatus: String
@@ -55,6 +56,7 @@ private struct SettingsState: Codable, Equatable {
         launchAtLogin: false,
         notificationApprovals: true,
         notificationSessions: true,
+        openLinksInApp: true,
         dashboardShortcut: nil,
         dashboardShortcutError: nil,
         cliStatus: "unavailable",
@@ -187,6 +189,12 @@ private final class SettingsModel: ObservableObject {
         guard !actionInFlight else { return }
         actionInFlight = true
         HostConnection.shared.send(HelperCommand(type: "setLaunchAtLogin", enabled: enabled))
+    }
+
+    func setOpenLinksInApp(_ enabled: Bool) {
+        guard !actionInFlight else { return }
+        actionInFlight = true
+        HostConnection.shared.send(HelperCommand(type: "setOpenLinksInApp", enabled: enabled))
     }
 
     func setNotificationPreference(_ category: String, enabled: Bool) {
@@ -448,6 +456,23 @@ private struct GeneralSettingsView: View {
                             .font(.caption)
                             .foregroundStyle(.red)
                     }
+                }
+            }
+
+            Section("Links") {
+                VStack(alignment: .leading, spacing: 2) {
+                    Toggle(
+                        "Open links in AgentUse",
+                        isOn: Binding(
+                            get: { model.state.openLinksInApp },
+                            set: { model.setOpenLinksInApp($0) }
+                        )
+                    )
+                    .disabled(model.actionInFlight)
+                    Text("Web links open in a browser pane beside the dashboard. Turn off to use your default browser.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 

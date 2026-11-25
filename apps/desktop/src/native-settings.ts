@@ -9,6 +9,7 @@ export interface DesktopSettingsState extends CloudSettingsState {
   launchAtLogin: boolean;
   notificationApprovals: boolean;
   notificationSessions: boolean;
+  openLinksInApp: boolean;
   dashboardShortcut: string | null;
   dashboardShortcutError?: string;
   cliStatus: "installed" | "notInstalled" | "conflict" | "unavailable";
@@ -39,6 +40,7 @@ export type NativeSettingsCommand =
   | { type: "installUpdate" }
   | { type: "clearDashboardShortcut" }
   | { type: "setLaunchAtLogin"; enabled: boolean }
+  | { type: "setOpenLinksInApp"; enabled: boolean }
   | { type: "setNotificationPreference"; category: "approvals" | "sessions"; enabled: boolean }
   | { type: "setDashboardShortcut"; shortcut: string };
 
@@ -70,6 +72,7 @@ export function parseNativeSettingsCommand(line: string): NativeSettingsCommand 
     case "installUpdate":
       return { type: command.type };
     case "setLaunchAtLogin":
+    case "setOpenLinksInApp":
       return typeof command.enabled === "boolean"
         ? { type: command.type, enabled: command.enabled }
         : undefined;

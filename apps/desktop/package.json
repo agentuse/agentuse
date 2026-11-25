@@ -6,7 +6,7 @@
   "main": "dist/main.cjs",
   "type": "module",
   "scripts": {
-    "build": "sh scripts/build-icon.sh && esbuild src/main.ts src/preload.ts src/setup-preload.ts --bundle --platform=node --format=cjs --target=node22 --external:electron --external:electron-updater --outdir=dist --out-extension:.js=.cjs && mkdir -p dist/assets/fonts && cp src/onboarding.html dist/onboarding.html && cp ../../src/cli/serve/web/fonts/Geist-Variable.woff2 dist/assets/fonts/Geist-Variable.woff2 && cp ../../src/cli/serve/web/fonts/GeistMono-Variable.woff2 dist/assets/fonts/GeistMono-Variable.woff2 && cp ../../docs/static/agentuse-logo-word-black.svg dist/assets/agentuse-wordmark-light.svg && cp ../../docs/static/agentuse-logo-word-white.svg dist/assets/agentuse-wordmark-dark.svg && sh scripts/build-native-settings.sh",
+    "build": "sh scripts/build-icon.sh && esbuild src/main.ts src/preload.ts src/setup-preload.ts src/link-pane-preload.ts --bundle --platform=node --format=cjs --target=node22 --external:electron --external:electron-updater --outdir=dist --out-extension:.js=.cjs && mkdir -p dist/assets/fonts && cp src/onboarding.html dist/onboarding.html && cp src/link-pane.html dist/link-pane.html && cp ../../src/cli/serve/web/fonts/Geist-Variable.woff2 dist/assets/fonts/Geist-Variable.woff2 && cp ../../src/cli/serve/web/fonts/GeistMono-Variable.woff2 dist/assets/fonts/GeistMono-Variable.woff2 && cp ../../docs/static/agentuse-logo-word-black.svg dist/assets/agentuse-wordmark-light.svg && cp ../../docs/static/agentuse-logo-word-white.svg dist/assets/agentuse-wordmark-dark.svg && sh scripts/build-native-settings.sh",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "dev": "pnpm run build && electron .",
     "start": "electron .",
@@ -60,7 +60,9 @@
       "dist/main.cjs",
       "dist/preload.cjs",
       "dist/setup-preload.cjs",
+      "dist/link-pane-preload.cjs",
       "dist/onboarding.html",
+      "dist/link-pane.html",
       "dist/assets/**",
       "package.json",
       "!node_modules/agentuse/.pnpm-store/**",

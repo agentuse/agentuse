@@ -1,0 +1,363 @@
+import { clipboard, ipcMain, Menu, session, WebContentsView, type BaseWindow, type ContextMenuParams, type IpcMainEvent, type MenuItemConstructorOptions, type Session, type WebContents } from "electron";
+import { join } from "node:path";
+import {
+  addressToUrl,
+  browserUserAgent,
+  clampLinkPaneWidth,
+  defaultLinkPaneWidth,
+  isLinkPaneUrl,
+  linkPaneLayout,
+  parseLinkPaneCommand,
+  type LinkPaneCommand,
+  type LinkPaneState,
+} from "./link-pane";
+
+const LINK_PANE_PARTITION = "persist:agentuse-links";
+const ALLOWED_PAGE_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscreen"]);
+
+interface Tab {
+  id: number;
+  view: WebContentsView;
+  favicon?: string;
+  /** False for a new tab until an address is entered, so its empty page stays hidden. */
+  hasPage: boolean;
+}
+
+let configuredSession: Session | undefined;
+
+function linkPaneSession(electronUserAgent: string): Session {
+  if (configuredSession) return configuredSession;
+  const pages = session.fromPartition(LINK_PANE_PARTITION);
+  pages.setUserAgent(browserUserAgent(electronUserAgent));
+  pages.setPermissionRequestHandler((_contents, permission, callback) => callback(ALLOWED_PAGE_PERMISSIONS.has(permission)));
+  pages.setPermissionCheckHandler((_contents, permission) => ALLOWED_PAGE_PERMISSIONS.has(permission));
+  configuredSession = pages;
+  return pages;
+}
+
+export interface LinkPaneOptions {
+  window: BaseWindow;
+  dashboard: WebContentsView;
+  electronUserAgent: string;
+  openExternal(url: string): void;
+  /** Called when the pane opens, closes, or its tabs or focus change, so menus can follow. */
+  onChange(): void;
+}
+
+/** A small browser docked to the right of the dashboard: tabs, history, an address field. */
+export class LinkPane {
+  private readonly chrome: WebContentsView;
+  private readonly tabs: Tab[] = [];
+  private activeTabId: number | undefined;
+  private nextTabId = 1;
+  private width: number | undefined;
+  private visible = false;
+  private attachedPage: WebContentsView | undefined;
+  private readonly onCommand = (event: IpcMainEvent, value: unknown) => {
+    if (event.sender !== this.chrome.webContents) return;
+    const command = parseLinkPaneCommand(value);
+    if (command) this.handle(command);
+  };
+
+  constructor(private readonly options: LinkPaneOptions) {
+    this.chrome = new WebContentsView({
+      webPreferences: {
+        preload: join(__dirname, "link-pane-preload.cjs"),
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        webSecurity: true,
+      },
+    });
+    this.chrome.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    this.chrome.webContents.on("will-navigate", (event) => event.preventDefault());
+    this.chrome.webContents.on("will-attach-webview", (event) => event.preventDefault());
+    this.chrome.webContents.on("did-finish-load", () => this.pushState());
+    void this.chrome.webContents.loadFile(join(__dirname, "link-pane.html"));
+    ipcMain.on("agentuse:link-pane:command", this.onCommand);
+    options.window.on("resize", () => this.layout());
+    options.window.on("closed", () => this.dispose());
+    this.layout();
+  }
+
+  get isVisible(): boolean {
+    return this.visible;
+  }
+
+  get hasTabs(): boolean {
+    return this.tabs.length > 0;
+  }
+
+  /** The pane tab that has keyboard focus, so menu shortcuts can act on it. */
+  focusedTab(): WebContents | undefined {
+    if (!this.visible) return undefined;
+    return this.tabs.find((tab) => tab.view.webContents.isFocused())?.view.webContents;
+  }
+
+  open(url: string, options: { background?: boolean } = {}): void {
+    if (!isLinkPaneUrl(url)) return;
+    const existing = this.tabs.find((tab) => tab.view.webContents.getURL() === url);
+    if (existing) {
+      if (!options.background) this.activate(existing.id);
+    } else {
+      const tab = this.createTab();
+      this.load(tab, url);
+      if (!options.background || this.activeTabId === undefined) this.activate(tab.id);
+    }
+    this.show();
+  }
+
+  newTab(): void {
+    const tab = this.createTab();
+    this.activate(tab.id);
+    this.show();
+    this.focusAddress();
+  }
+
+  focusAddress(): void {
+    if (!this.tabs.length) {
+      this.newTab();
+      return;
+    }
+    this.show();
+    this.chrome.webContents.focus();
+    this.chrome.webContents.send("agentuse:link-pane:focus-address");
+  }
+
+  closeActiveTab(): void {
+    if (this.activeTabId !== undefined) this.closeTab(this.activeTabId);
+  }
+
+  toggle(): void {
+    if (this.visible) this.hide();
+    else if (this.tabs.length) this.show();
+    else this.newTab();
+  }
+
+  show(): void {
+    if (this.visible) return;
+    this.visible = true;
+    this.options.window.contentView.addChildView(this.chrome);
+    this.layout();
+    this.options.onChange();
+  }
+
+  hide(): void {
+    if (!this.visible) return;
+    this.visible = false;
+    this.options.window.contentView.removeChildView(this.chrome);
+    this.layout();
+    this.options.dashboard.webContents.focus();
+    this.options.onChange();
+  }
+
+  layout(): void {
+    if (this.options.window.isDestroyed()) return;
+    const [width, height] = this.options.window.getContentSize();
+    if (this.visible) this.width = clampLinkPaneWidth(this.width ?? defaultLinkPaneWidth(width), width);
+    const layout = linkPaneLayout({ width, height }, this.visible ? this.width : undefined);
+    this.options.dashboard.setBounds(layout.dashboard);
+    const active = this.activeTab();
+    const page = this.visible && active?.hasPage ? active.view : undefined;
+    if (page !== this.attachedPage) {
+      if (this.attachedPage) this.options.window.contentView.removeChildView(this.attachedPage);
+      if (page) this.options.window.contentView.addChildView(page);
+      this.attachedPage = page;
+    }
+    if (!layout.pane) return;
+    this.chrome.setBounds(layout.pane.chrome);
+    page?.setBounds(layout.pane.page);
+  }
+
+  private load(tab: Tab, url: string): void {
+    tab.hasPage = true;
+    void tab.view.webContents.loadURL(url).catch(() => {});
+    if (tab.id === this.activeTabId) this.layout();
+  }
+
+  private dispose(): void {
+    ipcMain.removeListener("agentuse:link-pane:command", this.onCommand);
+    for (const tab of this.tabs) tab.view.webContents.close();
+    this.tabs.length = 0;
+    if (!this.chrome.webContents.isDestroyed()) this.chrome.webContents.close();
+  }
+
+  private activeTab(): Tab | undefined {
+    return this.tabs.find((tab) => tab.id === this.activeTabId);
+  }
+
+  private createTab(): Tab {
+    const view = new WebContentsView({
+      webPreferences: {
+        session: linkPaneSession(this.options.electronUserAgent),
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        webSecurity: true,
+      },
+    });
+    const tab: Tab = { id: this.nextTabId++, view, hasPage: false };
+    const contents = view.webContents;
+    contents.setWindowOpenHandler(({ url, disposition }) => {
+      if (isLinkPaneUrl(url)) this.open(url, { background: disposition === "background-tab" });
+      else this.options.openExternal(url);
+      return { action: "deny" };
+    });
+    const keepWebPagesInPane = (event: Electron.Event, url: string) => {
+      if (isLinkPaneUrl(url)) return;
+      event.preventDefault();
+      this.options.openExternal(url);
+    };
+    contents.on("will-navigate", keepWebPagesInPane);
+    contents.on("will-redirect", keepWebPagesInPane);
+    contents.on("will-attach-webview", (event) => event.preventDefault());
+    contents.on("page-favicon-updated", (_event, favicons) => {
+      tab.favicon = favicons.find(isLinkPaneUrl);
+      this.pushState();
+    });
+    contents.on("did-navigate", () => {
+      tab.favicon = undefined;
+      this.pushState();
+    });
+    for (const event of ["page-title-updated", "did-navigate-in-page", "did-start-loading", "did-stop-loading", "did-fail-load"] as const) {
+      contents.on(event as "did-start-loading", () => this.pushState());
+    }
+    contents.on("focus", () => this.options.onChange());
+    contents.on("context-menu", (_event, params) => this.showContextMenu(contents, params));
+    this.tabs.push(tab);
+    return tab;
+  }
+
+  private activate(tabId: number): void {
+    const next = this.tabs.find((tab) => tab.id === tabId);
+    if (!next) return;
+    this.activeTabId = tabId;
+    this.layout();
+    if (next.hasPage) next.view.webContents.focus();
+    this.pushState();
+  }
+
+  private closeTab(tabId: number): void {
+    const index = this.tabs.findIndex((tab) => tab.id === tabId);
+    if (index === -1) return;
+    const [closed] = this.tabs.splice(index, 1);
+    if (!this.tabs.length) {
+      this.activeTabId = undefined;
+      this.hide();
+      closed.view.webContents.close();
+      this.pushState();
+      return;
+    }
+    if (this.activeTabId !== tabId) {
+      closed.view.webContents.close();
+      this.pushState();
+      return;
+    }
+    this.activeTabId = undefined;
+    this.layout();
+    closed.view.webContents.close();
+    this.activate(this.tabs[Math.min(index, this.tabs.length - 1)].id);
+  }
+
+  private handle(command: LinkPaneCommand): void {
+    const active = this.activeTab()?.view.webContents;
+    switch (command.type) {
+      case "activate":
+        this.activate(command.tabId);
+        break;
+      case "close":
+        this.closeTab(command.tabId);
+        break;
+      case "newTab":
+        this.newTab();
+        break;
+      case "navigate": {
+        const url = addressToUrl(command.input);
+        const tab = this.activeTab();
+        if (!url) break;
+        if (tab) {
+          this.load(tab, url);
+          tab.view.webContents.focus();
+        } else this.open(url);
+        break;
+      }
+      case "back":
+        if (active?.navigationHistory.canGoBack()) active.navigationHistory.goBack();
+        break;
+      case "forward":
+        if (active?.navigationHistory.canGoForward()) active.navigationHistory.goForward();
+        break;
+      case "reload":
+        active?.reload();
+        break;
+      case "stop":
+        active?.stop();
+        break;
+      case "openExternal": {
+        const url = active?.getURL();
+        if (url && isLinkPaneUrl(url)) this.options.openExternal(url);
+        break;
+      }
+      case "hide":
+        this.hide();
+        break;
+      case "resize": {
+        const bounds = this.options.window.getContentBounds();
+        this.width = clampLinkPaneWidth(bounds.x + bounds.width - command.screenX, bounds.width);
+        this.layout();
+        break;
+      }
+    }
+  }
+
+  private state(): LinkPaneState {
+    return {
+      tabs: this.tabs.map(({ id, view, favicon }) => {
+        const contents = view.webContents;
+        const url = contents.getURL();
+        return {
+          id,
+          url,
+          title: contents.getTitle() || url || "New Tab",
+          ...(favicon && { favicon }),
+          loading: contents.isLoading(),
+          canGoBack: contents.navigationHistory.canGoBack(),
+          canGoForward: contents.navigationHistory.canGoForward(),
+        };
+      }),
+      ...(this.activeTabId !== undefined && { activeTabId: this.activeTabId }),
+    };
+  }
+
+  private pushState(): void {
+    if (this.chrome.webContents.isDestroyed()) return;
+    this.chrome.webContents.send("agentuse:link-pane:state", this.state());
+    this.options.onChange();
+  }
+
+  private showContextMenu(contents: WebContents, params: ContextMenuParams): void {
+    const items: MenuItemConstructorOptions[] = [];
+    if (params.linkURL && isLinkPaneUrl(params.linkURL)) {
+      const link = params.linkURL;
+      items.push(
+        { label: "Open Link in New Tab", click: () => this.open(link) },
+        { label: "Open Link in Browser", click: () => this.options.openExternal(link) },
+        { label: "Copy Link", click: () => clipboard.writeText(link) },
+        { type: "separator" },
+      );
+    }
+    if (params.isEditable) {
+      items.push({ role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }, { type: "separator" });
+    } else if (params.selectionText) {
+      items.push({ role: "copy" }, { type: "separator" });
+    }
+    items.push(
+      { label: "Back", enabled: contents.navigationHistory.canGoBack(), click: () => contents.navigationHistory.goBack() },
+      { label: "Forward", enabled: contents.navigationHistory.canGoForward(), click: () => contents.navigationHistory.goForward() },
+      { label: "Reload", click: () => contents.reload() },
+      { type: "separator" },
+      { label: "Open Page in Browser", click: () => this.options.openExternal(contents.getURL()) },
+    );
+    Menu.buildFromTemplate(items).popup({ window: this.options.window });
+  }
+}
