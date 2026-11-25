@@ -100,7 +100,8 @@ export class LinkPane {
     if (existing) {
       if (!options.background) this.activate(existing.id);
     } else {
-      const tab = this.createTab();
+      const blank = this.activeTab();
+      const tab = !options.background && blank && !blank.hasPage ? blank : this.createTab();
       this.load(tab, url);
       if (!options.background || this.activeTabId === undefined) this.activate(tab.id);
     }
@@ -147,6 +148,9 @@ export class LinkPane {
     this.visible = false;
     this.options.window.contentView.removeChildView(this.chrome);
     this.layout();
+    for (const tab of this.tabs.filter((candidate) => !candidate.hasPage)) this.discardTab(tab);
+    if (!this.tabs.some((tab) => tab.id === this.activeTabId)) this.activeTabId = this.tabs.at(-1)?.id;
+    this.pushState();
     this.options.dashboard.webContents.focus();
     this.options.onChange();
   }
@@ -226,6 +230,11 @@ export class LinkPane {
     contents.on("context-menu", (_event, params) => this.showContextMenu(contents, params));
     this.tabs.push(tab);
     return tab;
+  }
+
+  private discardTab(tab: Tab): void {
+    this.tabs.splice(this.tabs.indexOf(tab), 1);
+    tab.view.webContents.close();
   }
 
   private activate(tabId: number): void {

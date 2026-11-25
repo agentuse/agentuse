@@ -124,14 +124,20 @@ export function AppShell({ children }: { children: ComponentChildren }) {
   const pathname = new URL(location.url, 'https://agentuse.local').pathname;
   const currentPage = navigationPageForPath(pathname);
   const isDesktop = typeof window !== 'undefined' && Boolean(window.agentuseDesktop);
-  const isMobile = useMediaQuery('(max-width: 720px)');
+  const isNarrow = useMediaQuery('(max-width: 720px)');
+  // The Mac app keeps its toolbar and sidebar when the window or the browser
+  // pane beside it makes the dashboard narrow; only browsers get the drawer.
+  const isMobile = isNarrow && !isDesktop;
+  const isNarrowDesktop = isNarrow && isDesktop;
   const approvals = useGlobalApprovals();
   const pending = approvals.data?.buckets.pending.length ?? 0;
   // Capability-scoped deep links must not open operator-wide streams.
   const scoped = location.query.token !== undefined;
   const shellSessions = useShellSessions(!scoped);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarPreference);
+  const [sidebarPreferenceCollapsed, setSidebarCollapsed] = useState(readSidebarPreference);
+  const [narrowSidebarOpen, setNarrowSidebarOpen] = useState(false);
+  const sidebarCollapsed = isNarrowDesktop ? !narrowSidebarOpen : sidebarPreferenceCollapsed;
   const [sidebarWidth, setSidebarWidth] = useState(readSidebarWidth);
   const [navigationState, setNavigationState] = useState({ canGoBack: false, canGoForward: false });
   const drawerRef = useRef<HTMLElement>(null);
@@ -139,6 +145,10 @@ export function AppShell({ children }: { children: ComponentChildren }) {
   const resizeCleanupRef = useRef<(() => void) | null>(null);
 
   const toggleSidebar = () => {
+    if (isNarrowDesktop) {
+      setNarrowSidebarOpen((open) => !open);
+      return;
+    }
     setSidebarCollapsed((current) => {
       const next = !current;
       writeSidebarPreference(next);
@@ -171,7 +181,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('agentuse:toggle-sidebar', onNativeToggle);
     };
-  }, [isMobile, isDesktop]);
+  }, [isMobile, isDesktop, isNarrowDesktop]);
 
   useEffect(() => {
     if (drawerOpen) {

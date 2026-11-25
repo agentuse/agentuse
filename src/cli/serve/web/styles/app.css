@@ -10291,15 +10291,13 @@ main[tabindex="-1"]:focus,
 .app-sidebar:focus { outline: none; }
 
 @media (max-width: 720px) {
-  .app-shell,
-  .app-shell[data-desktop="true"],
-  .app-shell[data-sidebar-collapsed="true"] {
+  .app-shell:not([data-desktop="true"]) {
     display: block;
     min-height: 100vh;
     padding-top: 0;
     overflow-x: clip;
   }
-  .app-route {
+  .app-shell:not([data-desktop="true"]) .app-route {
     position: relative;
     z-index: 100;
     width: 100%;
@@ -10308,9 +10306,8 @@ main[tabindex="-1"]:focus,
     background: var(--bg);
     transition: transform 220ms cubic-bezier(0.22, 0.72, 0.2, 1), border-radius 220ms ease, box-shadow 220ms ease;
   }
-  .app-route main { max-width: calc(100% - 32px); }
-  .topbar.app-toolbar,
-  .app-shell[data-desktop="true"] .app-toolbar {
+  .app-shell:not([data-desktop="true"]) .app-route main { max-width: calc(100% - 32px); }
+  .app-shell:not([data-desktop="true"]) .topbar.app-toolbar {
     position: sticky;
     inset: 0 auto auto;
     z-index: 130;
@@ -10327,7 +10324,7 @@ main[tabindex="-1"]:focus,
     -webkit-app-region: none;
     transition: transform 220ms cubic-bezier(0.22, 0.72, 0.2, 1), border-radius 220ms ease;
   }
-  .topbar.app-toolbar::after {
+  .app-shell:not([data-desktop="true"]) .topbar.app-toolbar::after {
     content: "";
     position: absolute;
     inset: 100% 0 auto;
@@ -10335,7 +10332,7 @@ main[tabindex="-1"]:focus,
     pointer-events: none;
     background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 22%, transparent), transparent);
   }
-  .mobile-menu-button {
+  .app-shell:not([data-desktop="true"]) .mobile-menu-button {
     width: 40px;
     height: 40px;
     margin-left: -2px;
@@ -10344,7 +10341,7 @@ main[tabindex="-1"]:focus,
     background: var(--surface);
     box-shadow: var(--surface-shadow);
   }
-  .mobile-brand {
+  .app-shell:not([data-desktop="true"]) .mobile-brand {
     position: absolute;
     left: 50%;
     display: inline-flex;
@@ -10353,7 +10350,7 @@ main[tabindex="-1"]:focus,
   }
   /* Mirrors the menu button on the opposite edge; the brand between them is
      absolutely centred, so the two pills bracket it. */
-  .mobile-search-button {
+  .app-shell:not([data-desktop="true"]) .mobile-search-button {
     width: 40px;
     height: 40px;
     margin-left: auto;
@@ -10363,9 +10360,7 @@ main[tabindex="-1"]:focus,
     background: var(--surface);
     box-shadow: var(--surface-shadow);
   }
-  .app-sidebar,
-  .app-shell[data-desktop="true"] .app-sidebar,
-  .app-shell[data-sidebar-collapsed="true"] .app-sidebar {
+  .app-shell:not([data-desktop="true"]) .app-sidebar {
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 120;
@@ -10378,9 +10373,9 @@ main[tabindex="-1"]:focus,
     transform: translateX(-18%);
     box-shadow: none;
   }
-  .sidebar-resize-handle { display: none; }
-  .app-sidebar.is-open { opacity: 1; transform: translateX(0); }
-  .sidebar-scrim {
+  .app-shell:not([data-desktop="true"]) .sidebar-resize-handle { display: none; }
+  .app-shell:not([data-desktop="true"]) .app-sidebar.is-open { opacity: 1; transform: translateX(0); }
+  .app-shell:not([data-desktop="true"]) .sidebar-scrim {
     position: fixed;
     inset: 0;
     z-index: 110;
@@ -10392,28 +10387,24 @@ main[tabindex="-1"]:focus,
     pointer-events: none;
     transition: opacity 180ms ease;
   }
-  .sidebar-scrim.is-open { opacity: 1; pointer-events: auto; }
-  .app-shell[data-drawer-open="true"] .app-toolbar,
-  .app-shell[data-drawer-open="true"] .app-route {
+  .app-shell:not([data-desktop="true"]) .sidebar-scrim.is-open { opacity: 1; pointer-events: auto; }
+  .app-shell:not([data-desktop="true"])[data-drawer-open="true"] .app-toolbar,
+  .app-shell:not([data-desktop="true"])[data-drawer-open="true"] .app-route {
     transform: translateX(min(84vw, 300px));
   }
-  .app-shell[data-drawer-open="true"] .mobile-menu-button,
-  .app-shell[data-drawer-open="true"] .mobile-search-button { box-shadow: none; }
-  .app-shell[data-drawer-open="true"] .app-toolbar {
+  .app-shell:not([data-desktop="true"])[data-drawer-open="true"] .mobile-menu-button,
+  .app-shell:not([data-desktop="true"])[data-drawer-open="true"] .mobile-search-button { box-shadow: none; }
+  .app-shell:not([data-desktop="true"])[data-drawer-open="true"] .app-toolbar {
     border-radius: 28px 0 0;
   }
-  .app-shell[data-drawer-open="true"] .app-route {
+  .app-shell:not([data-desktop="true"])[data-drawer-open="true"] .app-route {
     border-radius: 28px 0 0;
     box-shadow: -16px 0 44px rgba(0,0,0,0.3);
   }
-  .sidebar-nav-item { min-height: 44px; }
-  .sidebar-palette-trigger { min-height: 44px; }
-  .app-sidebar .palette-trigger-label { display: inline; }
-  .app-sidebar .palette-trigger-kbd { display: none; }
-  .app-shell[data-desktop="true"] .sidebar-toggle,
-  .app-shell[data-desktop="true"] .toolbar-button:not(.mobile-menu-button),
-  .app-shell[data-desktop="true"] .toolbar-drag-region { display: none; }
-}
+  .app-shell:not([data-desktop="true"]) .sidebar-nav-item { min-height: 44px; }
+  .app-shell:not([data-desktop="true"]) .sidebar-palette-trigger { min-height: 44px; }
+  .app-shell:not([data-desktop="true"]) .app-sidebar .palette-trigger-label { display: inline; }
+  .app-shell:not([data-desktop="true"]) .app-sidebar .palette-trigger-kbd { display: none; }}
 
 @media (prefers-reduced-motion: reduce) {
   .app-shell,
@@ -10977,15 +10968,13 @@ html[data-page="draft-panel"] .app-route {
   /* The mobile shell is a block with an in-flow toolbar. As a flex column the
      toolbar keeps its own height and the route takes the rest, with no number
      written down anywhere. */
-  html[data-page="draft-panel"] .app-shell,
-  html[data-page="draft-panel"] .app-shell[data-desktop="true"],
-  html[data-page="draft-panel"] .app-shell[data-sidebar-collapsed="true"] {
+  html[data-page="draft-panel"] .app-shell:not([data-desktop="true"]) {
     display: flex;
     flex-direction: column;
     min-height: 0;
   }
-  html[data-page="draft-panel"] .topbar.app-toolbar { flex: 0 0 auto; }
-  html[data-page="draft-panel"] .app-route { flex: 1; min-height: 0; }
+  html[data-page="draft-panel"] .app-shell:not([data-desktop="true"]) .topbar.app-toolbar { flex: 0 0 auto; }
+  html[data-page="draft-panel"] .app-shell:not([data-desktop="true"]) .app-route { flex: 1; min-height: 0; }
 }
 
 /* ── Changes thread: steps between the bubbles ────────────────────────────────
