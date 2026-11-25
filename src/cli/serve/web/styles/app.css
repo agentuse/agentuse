@@ -9433,6 +9433,8 @@ a.lastrun.waiting { color: var(--cyan); }
 @media (max-width: 640px) {
   .palette-trigger { padding: 7px; }
   .palette-trigger-label, .palette-trigger-kbd { display: none; }
+  /* The Mac app's sidebar keeps its full width beside the browser pane. */
+  .app-shell[data-desktop="true"]:not([data-sidebar-collapsed="true"]) .sidebar-palette-trigger :is(.palette-trigger-label, .palette-trigger-kbd) { display: inline; }
 }
 /* Touch devices have no physical keyboard, so the palette's keyboard hints
    (footer legend, trigger shortcut, esc pill) are noise. Hide them regardless
