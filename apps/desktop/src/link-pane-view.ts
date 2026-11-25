@@ -40,6 +40,8 @@ export interface LinkPaneOptions {
   dashboard: WebContentsView;
   electronUserAgent: string;
   openExternal(url: string): void;
+  /** Extra headers for one request from a pane page, for example the dashboard's sign-in on a run's file. */
+  requestHeaders(request: { url: string; method: string; resourceType: string }): Record<string, string> | undefined;
   /** Called when the pane opens, closes, or its tabs or focus change, so menus can follow. */
   onChange(): void;
 }
@@ -75,6 +77,10 @@ export class LinkPane {
     this.chrome.webContents.on("did-finish-load", () => this.pushState());
     void this.chrome.webContents.loadFile(join(__dirname, "link-pane.html"));
     ipcMain.on("agentuse:link-pane:command", this.onCommand);
+    linkPaneSession(options.electronUserAgent).webRequest.onBeforeSendHeaders((details, callback) => {
+      const extra = this.options.requestHeaders(details);
+      callback({ requestHeaders: extra ? { ...details.requestHeaders, ...extra } : details.requestHeaders });
+    });
     options.window.on("resize", () => this.layout());
     options.window.on("closed", () => this.dispose());
     this.layout();

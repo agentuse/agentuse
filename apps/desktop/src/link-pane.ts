@@ -122,6 +122,11 @@ export function parseLinkPaneCommand(value: unknown): LinkPaneCommand | undefine
   }
 }
 
+/** A file a run produced, served by the dashboard; the only dashboard address the pane may open signed in. */
+export function isSessionArtifactPath(pathname: string): boolean {
+  return /\/sessions\/[^/]+\/(tool-)?artifacts\/./.test(pathname);
+}
+
 /** Strips the Electron and app tokens so sites serve the pane what they serve Chrome. */
 export function browserUserAgent(electronUserAgent: string): string {
   return electronUserAgent

@@ -5,6 +5,7 @@ import {
   clampLinkPaneWidth,
   defaultLinkPaneWidth,
   isLinkPaneUrl,
+  isSessionArtifactPath,
   LINK_PANE_CHROME_HEIGHT,
   LINK_PANE_GUTTER,
   linkPaneLayout,
@@ -69,6 +70,21 @@ describe("link pane addresses", () => {
     expect(browserUserAgent(electron)).toBe(
       "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.7204.251 Safari/537.36",
     );
+  });
+});
+
+describe("dashboard files in the pane", () => {
+  it("recognizes a run's artifact and tool artifact files", () => {
+    expect(isSessionArtifactPath("/sessions/01M874/artifacts/tmp/a/source-preview.png")).toBe(true);
+    expect(isSessionArtifactPath("/sessions/01M874/tool-artifacts/out.txt")).toBe(true);
+    expect(isSessionArtifactPath("/m/abc/sessions/01M874/artifacts/brief.md")).toBe(true);
+  });
+
+  it("leaves every other dashboard address out", () => {
+    expect(isSessionArtifactPath("/sessions/01M874")).toBe(false);
+    expect(isSessionArtifactPath("/sessions/01M874/artifacts/")).toBe(false);
+    expect(isSessionArtifactPath("/api/sessions/01M874/approve")).toBe(false);
+    expect(isSessionArtifactPath("/sessions/01M874/artifacts-list")).toBe(false);
   });
 });
 

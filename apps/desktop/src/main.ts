@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { pendingApprovalCount, pendingApprovalTitle, pendingApprovalTooltip, type ApprovalBucketsPayload } from "./approval-status";
 import { bundledCliCommand } from "./bundled-cli";
 import { createEditMenu, createNavigationMenu, createTrayMenu, createViewMenu, type BrowserPaneCommands, type FindCommands, type NavigationCommands, type ShareCommands, type ViewCommands } from "./menus";
-import { isLinkPaneUrl } from "./link-pane";
+import { isLinkPaneUrl, isSessionArtifactPath } from "./link-pane";
 import { LinkPane } from "./link-pane-view";
 import { notificationTargetUrl, parseNotificationFrames, type NativeNotificationEvent } from "./notification-stream";
 import { encodeNativeSettingsMessage, isNativeSettingsPipeClosure, parseNativeSettingsCommand, type NativeSettingsMessage } from "./native-settings";
@@ -863,6 +863,21 @@ function openWebLink(url: string, options: { background?: boolean } = {}): void 
   else openExternalLink(url);
 }
 
+function dashboardClientHeaders(): Record<string, string> {
+  return {
+    "X-AgentUse-Client": "mac_app",
+    ...(dashboardApiKey && { Authorization: `Bearer ${dashboardApiKey}` }),
+  };
+}
+
+/** The pane opens a run's files signed in to the dashboard, and nothing else: a web page
+ *  in the pane must never be able to reach the dashboard's API with these headers. */
+function linkPaneRequestHeaders(request: { url: string; method: string; resourceType: string }): Record<string, string> | undefined {
+  if (!dashboardUrl || request.method !== "GET" || request.resourceType !== "mainFrame") return undefined;
+  if (!isDashboardNavigation(request.url, dashboardUrl) || !isSessionArtifactPath(new URL(request.url).pathname)) return undefined;
+  return dashboardClientHeaders();
+}
+
 function createWindow(): BaseWindow {
   const browser = new BaseWindow({
     width: 1280,
@@ -892,6 +907,7 @@ function createWindow(): BaseWindow {
     dashboard: view,
     electronUserAgent: app.userAgentFallback,
     openExternal: openExternalLink,
+    requestHeaders: linkPaneRequestHeaders,
     onChange: refreshApplicationMenu,
   });
   const contents = view.webContents;
@@ -905,8 +921,7 @@ function createWindow(): BaseWindow {
     if (!contents.isDestroyed()) contents.close();
   });
   contents.setWindowOpenHandler(({ url, disposition }) => {
-    if (dashboardUrl && isDashboardNavigation(url, dashboardUrl)) openExternalLink(url);
-    else openWebLink(url, { background: disposition === "background-tab" });
+    openWebLink(url, { background: disposition === "background-tab" });
     return { action: "deny" };
   });
   const guardNavigation = (event: Event, url: string) => {
@@ -941,11 +956,8 @@ function createWindow(): BaseWindow {
     return permission === "notifications" || permission === "clipboard-sanitized-write";
   });
   contents.session.webRequest.onBeforeSendHeaders((details, callback) => {
-    if (dashboardUrl && isDashboardNavigation(details.url, dashboardUrl)) {
-      details.requestHeaders["X-AgentUse-Client"] = "mac_app";
-      if (dashboardApiKey) details.requestHeaders.Authorization = `Bearer ${dashboardApiKey}`;
-    }
-    callback({ requestHeaders: details.requestHeaders });
+    const extra = dashboardUrl && isDashboardNavigation(details.url, dashboardUrl) ? dashboardClientHeaders() : {};
+    callback({ requestHeaders: { ...details.requestHeaders, ...extra } });
   });
   return browser;
 }
