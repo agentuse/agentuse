@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { normalizeSavedLinkPaneWidth } from "./link-pane";
 
 export const DEFAULT_DASHBOARD_SHORTCUT = null;
 export const DEFAULT_DESKTOP_NOTIFICATION_PREFERENCES = Object.freeze({
@@ -31,6 +32,8 @@ interface DesktopPreferences {
   notifications: DesktopNotificationPreferences;
   /** Web links from the dashboard open in the side browser instead of the default browser. */
   openLinksInApp: boolean;
+  /** The browser pane's width after the person last dragged it; null until they do. */
+  linkPaneWidth: number | null;
 }
 
 export function desktopPreferencesPath(userDataDirectory: string): string {
@@ -92,6 +95,17 @@ export async function readOpenLinksInApp(path: string): Promise<boolean> {
   return (await readDesktopPreferences(path)).openLinksInApp;
 }
 
+export async function readLinkPaneWidth(path: string): Promise<number | null> {
+  return (await readDesktopPreferences(path)).linkPaneWidth;
+}
+
+export async function writeLinkPaneWidth(path: string, width: number): Promise<void> {
+  const normalized = normalizeSavedLinkPaneWidth(width);
+  if (normalized === null) throw new TypeError(`Browser pane width is out of range: ${width}`);
+  const preferences = await readDesktopPreferences(path);
+  await writeDesktopPreferences(path, { ...preferences, linkPaneWidth: normalized });
+}
+
 export async function writeOpenLinksInApp(path: string, enabled: boolean): Promise<void> {
   const preferences = await readDesktopPreferences(path);
   await writeDesktopPreferences(path, { ...preferences, openLinksInApp: enabled });
@@ -117,6 +131,7 @@ async function readDesktopPreferences(path: string): Promise<DesktopPreferences>
           : DEFAULT_DESKTOP_NOTIFICATION_PREFERENCES.sessions,
       },
       openLinksInApp: typeof stored.openLinksInApp === "boolean" ? stored.openLinksInApp : DEFAULT_OPEN_LINKS_IN_APP,
+      linkPaneWidth: normalizeSavedLinkPaneWidth(stored.linkPaneWidth),
     };
   } catch {
     return {
@@ -124,6 +139,7 @@ async function readDesktopPreferences(path: string): Promise<DesktopPreferences>
       dashboardShortcut: DEFAULT_DASHBOARD_SHORTCUT,
       notifications: { ...DEFAULT_DESKTOP_NOTIFICATION_PREFERENCES },
       openLinksInApp: DEFAULT_OPEN_LINKS_IN_APP,
+      linkPaneWidth: null,
     };
   }
 }

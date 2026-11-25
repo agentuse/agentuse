@@ -36,7 +36,8 @@ export type LinkPaneCommand =
   | { type: "stop" }
   | { type: "openExternal" }
   | { type: "hide" }
-  | { type: "resize"; screenX: number };
+  | { type: "resize"; screenX: number }
+  | { type: "resizeEnd" };
 
 /** Kept in step with the tab row and toolbar heights in link-pane.html. */
 export const LINK_PANE_CHROME_HEIGHT = 77;
@@ -44,10 +45,27 @@ export const LINK_PANE_CHROME_HEIGHT = 77;
 export const LINK_PANE_GUTTER = 5;
 export const MIN_LINK_PANE_WIDTH = 360;
 export const MIN_DASHBOARD_WIDTH = 480;
-const DEFAULT_LINK_PANE_SHARE = 0.45;
+/** Roughly two fifths of the window, so the dashboard keeps its full sidebar on a 1280 px window. */
+const DEFAULT_LINK_PANE_SHARE = 0.42;
+const DEFAULT_LINK_PANE_RANGE = { min: 400, max: 720 } as const;
+/** Widest width a saved preference may hold; anything larger is a corrupt file, not a choice. */
+const MAX_SAVED_LINK_PANE_WIDTH = 4000;
 
 export function defaultLinkPaneWidth(windowWidth: number): number {
-  return clampLinkPaneWidth(Math.round(windowWidth * DEFAULT_LINK_PANE_SHARE), windowWidth);
+  const share = Math.round(windowWidth * DEFAULT_LINK_PANE_SHARE);
+  return clampLinkPaneWidth(Math.min(DEFAULT_LINK_PANE_RANGE.max, Math.max(DEFAULT_LINK_PANE_RANGE.min, share)), windowWidth);
+}
+
+/** A width read back from preferences, or null when there is none worth keeping. */
+export function normalizeSavedLinkPaneWidth(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  if (value < MIN_LINK_PANE_WIDTH || value > MAX_SAVED_LINK_PANE_WIDTH) return null;
+  return Math.round(value);
+}
+
+export function easeOutCubic(progress: number): number {
+  const t = Math.min(1, Math.max(0, progress));
+  return 1 - (1 - t) ** 3;
 }
 
 export function clampLinkPaneWidth(width: number, windowWidth: number): number {
@@ -55,12 +73,15 @@ export function clampLinkPaneWidth(width: number, windowWidth: number): number {
   return Math.round(Math.min(widest, Math.max(MIN_LINK_PANE_WIDTH, width)));
 }
 
-export function linkPaneLayout(content: { width: number; height: number }, paneWidth: number | undefined): LinkPaneLayout {
-  if (paneWidth === undefined) {
+/** reveal runs from 0 (pane off the right edge) to 1 (fully in); in between, the pane slides
+ *  at its full width and the dashboard gives up only the part that shows. */
+export function linkPaneLayout(content: { width: number; height: number }, paneWidth: number | undefined, reveal = 1): LinkPaneLayout {
+  const shownShare = Math.min(1, Math.max(0, reveal));
+  if (paneWidth === undefined || shownShare === 0) {
     return { dashboard: { x: 0, y: 0, width: content.width, height: content.height } };
   }
   const width = clampLinkPaneWidth(paneWidth, content.width);
-  const left = content.width - width;
+  const left = content.width - Math.round(width * shownShare);
   return {
     dashboard: { x: 0, y: 0, width: left, height: content.height },
     pane: {
@@ -110,6 +131,7 @@ export function parseLinkPaneCommand(value: unknown): LinkPaneCommand | undefine
     case "resize":
       return Number.isFinite(command.screenX) ? { type: command.type, screenX: command.screenX as number } : undefined;
     case "newTab":
+    case "resizeEnd":
     case "back":
     case "forward":
     case "reload":

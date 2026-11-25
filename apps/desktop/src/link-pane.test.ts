@@ -4,6 +4,7 @@ import {
   browserUserAgent,
   clampLinkPaneWidth,
   defaultLinkPaneWidth,
+  easeOutCubic,
   isLinkPaneUrl,
   isSessionArtifactPath,
   LINK_PANE_CHROME_HEIGHT,
@@ -11,6 +12,7 @@ import {
   linkPaneLayout,
   MIN_DASHBOARD_WIDTH,
   MIN_LINK_PANE_WIDTH,
+  normalizeSavedLinkPaneWidth,
   parseLinkPaneCommand,
 } from "./link-pane";
 
@@ -37,9 +39,34 @@ describe("link pane layout", () => {
     expect(clampLinkPaneWidth(100, 1280)).toBe(MIN_LINK_PANE_WIDTH);
     expect(clampLinkPaneWidth(5000, 1280)).toBe(1280 - MIN_DASHBOARD_WIDTH);
     expect(linkPaneLayout({ width: 1280, height: 860 }, 5000).dashboard.width).toBe(MIN_DASHBOARD_WIDTH);
-    expect(defaultLinkPaneWidth(1280)).toBe(576);
-    expect(defaultLinkPaneWidth(900)).toBe(405);
-    expect(defaultLinkPaneWidth(700)).toBe(MIN_LINK_PANE_WIDTH);
+  });
+
+  it("starts at about two fifths of the window, leaving the dashboard its full layout", () => {
+    expect(defaultLinkPaneWidth(1280)).toBe(538);
+    expect(1280 - defaultLinkPaneWidth(1280)).toBeGreaterThan(720);
+    expect(defaultLinkPaneWidth(1440)).toBe(605);
+    expect(defaultLinkPaneWidth(1728)).toBe(720);
+    expect(defaultLinkPaneWidth(2560)).toBe(720);
+    expect(defaultLinkPaneWidth(900)).toBe(400);
+  });
+
+  it("slides the pane in at full width while the dashboard gives up only what shows", () => {
+    const half = linkPaneLayout({ width: 1280, height: 860 }, 500, 0.5);
+    expect(half.dashboard.width).toBe(1030);
+    expect(half.pane?.chrome).toEqual({ x: 1030, y: 0, width: 500, height: 860 });
+    expect(half.pane?.page.x).toBe(1030 + LINK_PANE_GUTTER);
+    expect(linkPaneLayout({ width: 1280, height: 860 }, 500, 0)).toEqual({ dashboard: { x: 0, y: 0, width: 1280, height: 860 } });
+    expect(easeOutCubic(0)).toBe(0);
+    expect(easeOutCubic(1)).toBe(1);
+    expect(easeOutCubic(0.5)).toBeGreaterThan(0.5);
+  });
+
+  it("keeps only a believable saved width", () => {
+    expect(normalizeSavedLinkPaneWidth(612.4)).toBe(612);
+    expect(normalizeSavedLinkPaneWidth(100)).toBeNull();
+    expect(normalizeSavedLinkPaneWidth(99999)).toBeNull();
+    expect(normalizeSavedLinkPaneWidth("600")).toBeNull();
+    expect(normalizeSavedLinkPaneWidth(Number.NaN)).toBeNull();
   });
 });
 
@@ -94,6 +121,7 @@ describe("link pane commands", () => {
     expect(parseLinkPaneCommand({ type: "navigate", input: "example.com" })).toEqual({ type: "navigate", input: "example.com" });
     expect(parseLinkPaneCommand({ type: "resize", screenX: 812.5 })).toEqual({ type: "resize", screenX: 812.5 });
     expect(parseLinkPaneCommand({ type: "back", extra: true })).toEqual({ type: "back" });
+    expect(parseLinkPaneCommand({ type: "resizeEnd" })).toEqual({ type: "resizeEnd" });
   });
 
   it("rejects anything else", () => {

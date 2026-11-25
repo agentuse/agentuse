@@ -37,9 +37,11 @@ import {
   normalizeDashboardShortcut,
   readDashboardShortcut,
   readDesktopNotificationPreferences,
+  readLinkPaneWidth,
   readOpenLinksInApp,
   writeDesktopNotificationPreference,
   writeDashboardShortcut,
+  writeLinkPaneWidth,
   writeOpenLinksInApp,
   type DesktopNotificationPreferences,
 } from "./dashboard-shortcut";
@@ -134,6 +136,7 @@ let setupProject: { id: string; added: boolean } | undefined;
 let dashboardShortcut: string | null = DEFAULT_DASHBOARD_SHORTCUT;
 let desktopNotificationPreferences: DesktopNotificationPreferences = { ...DEFAULT_DESKTOP_NOTIFICATION_PREFERENCES };
 let openLinksInApp = true;
+let linkPaneWidth: number | null = null;
 let registeredDashboardShortcut: string | undefined;
 let dashboardShortcutError: string | undefined;
 let desktopUpdater: DesktopUpdater | undefined;
@@ -907,6 +910,13 @@ function createWindow(): BaseWindow {
     dashboard: view,
     electronUserAgent: app.userAgentFallback,
     openExternal: openExternalLink,
+    savedWidth: linkPaneWidth,
+    onWidthSaved: (width) => {
+      linkPaneWidth = width;
+      void writeLinkPaneWidth(desktopPreferencesFile(), width).catch((error: unknown) => {
+        console.warn("Could not save the browser pane width:", error);
+      });
+    },
     requestHeaders: linkPaneRequestHeaders,
     onChange: refreshApplicationMenu,
   });
@@ -1356,10 +1366,11 @@ function toggleDashboard(): void {
 }
 
 async function initializeDesktopPreferences(): Promise<void> {
-  [dashboardShortcut, desktopNotificationPreferences, openLinksInApp] = await Promise.all([
+  [dashboardShortcut, desktopNotificationPreferences, openLinksInApp, linkPaneWidth] = await Promise.all([
     readDashboardShortcut(desktopPreferencesFile()),
     readDesktopNotificationPreferences(desktopPreferencesFile()),
     readOpenLinksInApp(desktopPreferencesFile()),
+    readLinkPaneWidth(desktopPreferencesFile()),
   ]);
   dashboardShortcutError = undefined;
   if (!dashboardShortcut) return;

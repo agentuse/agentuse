@@ -9,9 +9,11 @@ import {
   normalizeDashboardShortcut,
   readDashboardShortcut,
   readDesktopNotificationPreferences,
+  readLinkPaneWidth,
   readOpenLinksInApp,
   writeDesktopNotificationPreference,
   writeDashboardShortcut,
+  writeLinkPaneWidth,
   writeOpenLinksInApp,
 } from "./dashboard-shortcut";
 
@@ -61,6 +63,24 @@ describe("dashboard shortcut", () => {
       expect(await readDesktopNotificationPreferences(path)).toEqual({ approvals: false, sessions: true });
       await writeDesktopNotificationPreference(path, "sessions", false);
       expect(await readDesktopNotificationPreferences(path)).toEqual({ approvals: false, sessions: false });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("remembers the browser pane width the person dragged to", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "agentuse-pane-width-"));
+    const path = join(directory, "desktop-preferences.json");
+    try {
+      expect(await readLinkPaneWidth(path)).toBeNull();
+      await writeOpenLinksInApp(path, false);
+      await writeLinkPaneWidth(path, 642.6);
+      expect(await readLinkPaneWidth(path)).toBe(643);
+      expect(await readOpenLinksInApp(path)).toBe(false);
+      await expect(writeLinkPaneWidth(path, 12)).rejects.toThrow();
+      expect(await readLinkPaneWidth(path)).toBe(643);
+      writeFileSync(path, JSON.stringify({ linkPaneWidth: -5 }));
+      expect(await readLinkPaneWidth(path)).toBeNull();
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }

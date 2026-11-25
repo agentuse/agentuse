@@ -292,8 +292,10 @@
       if (gutter.hasPointerCapture(event.pointerId)) pane.send({ type: "resize", screenX: event.screenX });
     });
     const endDrag = (event) => {
-      if (gutter.hasPointerCapture(event.pointerId)) gutter.releasePointerCapture(event.pointerId);
+      if (!gutter.hasPointerCapture(event.pointerId)) return;
+      gutter.releasePointerCapture(event.pointerId);
       gutter.classList.remove("dragging");
+      pane.send({ type: "resizeEnd" });
     };
     gutter.addEventListener("pointerup", endDrag);
     gutter.addEventListener("pointercancel", endDrag);

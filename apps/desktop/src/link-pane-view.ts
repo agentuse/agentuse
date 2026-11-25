@@ -1,10 +1,11 @@
-import { clipboard, ipcMain, Menu, session, WebContentsView, type BaseWindow, type ContextMenuParams, type IpcMainEvent, type MenuItemConstructorOptions, type Session, type WebContents } from "electron";
+import { clipboard, ipcMain, Menu, session, systemPreferences, WebContentsView, type BaseWindow, type ContextMenuParams, type IpcMainEvent, type MenuItemConstructorOptions, type Session, type WebContents } from "electron";
 import { join } from "node:path";
 import {
   addressToUrl,
   browserUserAgent,
   clampLinkPaneWidth,
   defaultLinkPaneWidth,
+  easeOutCubic,
   isLinkPaneUrl,
   linkPaneLayout,
   parseLinkPaneCommand,
@@ -14,6 +15,9 @@ import {
 
 const LINK_PANE_PARTITION = "persist:agentuse-links";
 const ALLOWED_PAGE_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscreen"]);
+const SLIDE_IN_MS = 220;
+const SLIDE_OUT_MS = 180;
+const FRAME_MS = 16;
 
 interface Tab {
   id: number;
@@ -40,6 +44,10 @@ export interface LinkPaneOptions {
   dashboard: WebContentsView;
   electronUserAgent: string;
   openExternal(url: string): void;
+  /** The width the person last dragged the pane to, if any. */
+  savedWidth: number | null;
+  /** Called once a drag of the pane's edge ends, with the width to remember. */
+  onWidthSaved(width: number): void;
   /** Extra headers for one request from a pane page, for example the dashboard's sign-in on a run's file. */
   requestHeaders(request: { url: string; method: string; resourceType: string }): Record<string, string> | undefined;
   /** Called when the pane opens, closes, or its tabs or focus change, so menus can follow. */
@@ -52,8 +60,13 @@ export class LinkPane {
   private readonly tabs: Tab[] = [];
   private activeTabId: number | undefined;
   private nextTabId = 1;
-  private width: number | undefined;
+  /** What the person chose by dragging; the shown width is this clamped to the window. */
+  private preferredWidth: number | undefined;
   private visible = false;
+  /** 0 is off the right edge, 1 is fully in; it moves between them while the pane slides. */
+  private reveal = 0;
+  private slide: { timer: ReturnType<typeof setInterval>; done?: () => void } | undefined;
+  private chromeAttached = false;
   private attachedPage: WebContentsView | undefined;
   private readonly onCommand = (event: IpcMainEvent, value: unknown) => {
     if (event.sender !== this.chrome.webContents) return;
@@ -62,6 +75,7 @@ export class LinkPane {
   };
 
   constructor(private readonly options: LinkPaneOptions) {
+    this.preferredWidth = options.savedWidth ?? undefined;
     this.chrome = new WebContentsView({
       webPreferences: {
         preload: join(__dirname, "link-pane-preload.cjs"),
@@ -144,39 +158,72 @@ export class LinkPane {
   show(): void {
     if (this.visible) return;
     this.visible = true;
-    this.options.window.contentView.addChildView(this.chrome);
-    this.layout();
+    this.slideTo(1);
     this.options.onChange();
   }
 
   hide(): void {
     if (!this.visible) return;
     this.visible = false;
-    this.options.window.contentView.removeChildView(this.chrome);
-    this.layout();
-    for (const tab of this.tabs.filter((candidate) => !candidate.hasPage)) this.discardTab(tab);
-    if (!this.tabs.some((tab) => tab.id === this.activeTabId)) this.activeTabId = this.tabs.at(-1)?.id;
-    this.pushState();
     this.options.dashboard.webContents.focus();
+    this.slideTo(0, () => {
+      for (const tab of this.tabs.filter((candidate) => !candidate.hasPage)) this.discardTab(tab);
+      if (!this.tabs.some((tab) => tab.id === this.activeTabId)) this.activeTabId = this.tabs.at(-1)?.id;
+      this.pushState();
+    });
     this.options.onChange();
   }
 
   layout(): void {
     if (this.options.window.isDestroyed()) return;
     const [width, height] = this.options.window.getContentSize();
-    if (this.visible) this.width = clampLinkPaneWidth(this.width ?? defaultLinkPaneWidth(width), width);
-    const layout = linkPaneLayout({ width, height }, this.visible ? this.width : undefined);
+    const paneWidth = clampLinkPaneWidth(this.preferredWidth ?? defaultLinkPaneWidth(width), width);
+    const layout = linkPaneLayout({ width, height }, paneWidth, this.reveal);
     this.options.dashboard.setBounds(layout.dashboard);
+    const content = this.options.window.contentView;
+    if (Boolean(layout.pane) !== this.chromeAttached) {
+      if (layout.pane) content.addChildView(this.chrome);
+      else content.removeChildView(this.chrome);
+      this.chromeAttached = Boolean(layout.pane);
+    }
     const active = this.activeTab();
-    const page = this.visible && active?.hasPage ? active.view : undefined;
+    const page = layout.pane && active?.hasPage ? active.view : undefined;
     if (page !== this.attachedPage) {
-      if (this.attachedPage) this.options.window.contentView.removeChildView(this.attachedPage);
-      if (page) this.options.window.contentView.addChildView(page);
+      if (this.attachedPage) content.removeChildView(this.attachedPage);
+      if (page) content.addChildView(page);
       this.attachedPage = page;
     }
     if (!layout.pane) return;
     this.chrome.setBounds(layout.pane.chrome);
     page?.setBounds(layout.pane.page);
+  }
+
+  /** Slides from wherever the pane is now, so a toggle mid-slide turns around smoothly. */
+  private slideTo(target: 0 | 1, done?: () => void): void {
+    if (this.slide) {
+      clearInterval(this.slide.timer);
+      this.slide = undefined;
+    }
+    const from = this.reveal;
+    if (from === target || systemPreferences.getAnimationSettings().prefersReducedMotion) {
+      this.reveal = target;
+      this.layout();
+      done?.();
+      return;
+    }
+    const duration = (target === 1 ? SLIDE_IN_MS : SLIDE_OUT_MS) * Math.abs(target - from);
+    const startedAt = Date.now();
+    const step = () => {
+      const progress = Math.min(1, (Date.now() - startedAt) / duration);
+      this.reveal = from + (target - from) * easeOutCubic(progress);
+      this.layout();
+      if (progress < 1) return;
+      if (this.slide) clearInterval(this.slide.timer);
+      this.slide = undefined;
+      done?.();
+    };
+    this.slide = { timer: setInterval(step, FRAME_MS), done };
+    step();
   }
 
   private load(tab: Tab, url: string): void {
@@ -186,6 +233,7 @@ export class LinkPane {
   }
 
   private dispose(): void {
+    if (this.slide) clearInterval(this.slide.timer);
     ipcMain.removeListener("agentuse:link-pane:command", this.onCommand);
     for (const tab of this.tabs) tab.view.webContents.close();
     this.tabs.length = 0;
@@ -318,10 +366,13 @@ export class LinkPane {
         break;
       case "resize": {
         const bounds = this.options.window.getContentBounds();
-        this.width = clampLinkPaneWidth(bounds.x + bounds.width - command.screenX, bounds.width);
+        this.preferredWidth = clampLinkPaneWidth(bounds.x + bounds.width - command.screenX, bounds.width);
         this.layout();
         break;
       }
+      case "resizeEnd":
+        if (this.preferredWidth !== undefined) this.options.onWidthSaved(this.preferredWidth);
+        break;
     }
   }
 
