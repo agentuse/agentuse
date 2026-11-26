@@ -674,6 +674,21 @@ export function setUpCodingAgent(id: CodingAgentId): Promise<{ success: true; ag
   return postJson('/api/coding-agents/setup', { id });
 }
 
+export interface CodingAgentCliOption {
+  id: CodingAgentId;
+  name: string;
+}
+
+/** The coding agent programs this computer has. A remote dashboard gets a 403 and offers the prompt to copy instead. */
+export function fetchCodingAgentClis(): Promise<{ success: true; canLaunch: boolean; clis: CodingAgentCliOption[] }> {
+  return getJson('/api/coding-agents/clis');
+}
+
+/** Opens the coding agent in Terminal on this computer with the reviser's findings for one change set. */
+export function handOffChangeset(projectId: string, changesetId: string, cli: CodingAgentId): Promise<{ success: true; cli: CodingAgentCliOption }> {
+  return postJson('/api/coding-agents/handoff', { projectId, changesetId, cli });
+}
+
 export function createManagedProject(name: string): Promise<{ success: true; project: ProjectInfo }> {
   return postJson('/api/projects', { name });
 }

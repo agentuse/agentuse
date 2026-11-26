@@ -6,6 +6,7 @@ import { failureLabel } from '../../../../session/failure-label';
 import { displayAgentName, errorText, formatApprovalTime, formatRelativeTime, plural } from '../lib/format';
 import { sessionDestinationHref } from '../lib/links';
 import { PendingApprovalRow, waitingSince, type AgentGroup } from './pending-approval-card';
+import { openRevisePanel } from '../lib/side-panel';
 
 /** A gate older than this is past acting on for most agents (a reply to a
  *  two-day-old post), so its group offers to reject it in one go. */
@@ -176,6 +177,21 @@ export function BrokenAgentRow(props: { agent: BrokenAgent; actions?: ComponentC
         )}
       </div>
       <div class="broken-actions">
+        {agent.path && (
+          <button
+            type="button"
+            class="broken-fix-button"
+            title="The reviser reads the failed run and proposes a fix. Nothing changes until you apply it."
+            onClick={() => openRevisePanel({
+              projectId: agent.project,
+              agentPath: agent.path!,
+              agentName: agent.name,
+              originSessionId: agent.latest?.sessionId,
+              fix: true,
+              reason: agent.latest ? undefined : agent.autoPause?.reason,
+            })}
+          >Fix</button>
+        )}
         {props.actions}
         {agent.latest && <a class="broken-review" href={sessionDestinationHref(agent.latest)}>latest run</a>}
         <a class="broken-review" href={runsHref}>see runs →</a>

@@ -49,6 +49,12 @@ declare global {
       getBrowserPaneState?: () => Promise<DesktopBrowserPaneState>;
       toggleBrowserPane?: () => Promise<void>;
       onBrowserPaneStateChange?: (listener: (state: DesktopBrowserPaneState) => void) => () => void;
+      /** Opens a dashboard page as a signed-in tab in the side pane. Absent in older Mac apps. */
+      openPanel?: (href: string) => Promise<void>;
+      /** From a side-pane tab: shows a dashboard page in the main window. */
+      openInDashboard?: (href: string) => Promise<void>;
+      /** In the main window: a side-pane tab asked to show this dashboard page. */
+      onOpenInDashboard?: (listener: (href: string) => void) => () => void;
     };
   }
 }

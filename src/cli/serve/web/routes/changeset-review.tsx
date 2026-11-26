@@ -28,6 +28,9 @@ import { changesetAcceptedHref, changesetExchangeTurns, changesetNeedsFileReview
 import { agentDetailHref } from '../lib/links';
 import { pageTitle } from '../lib/brand';
 import { Tabs } from '../components/tabs';
+import { CodingAgentHatch } from '../components/coding-agent-hatch';
+import { changesetNeedsCodingAgent } from '../../../../agents/changeset-handoff';
+import { isPanelView, openInMain } from '../lib/side-panel';
 
 /**
  * Reviewing a changeset: one page for both create and revise.
@@ -52,6 +55,8 @@ export default function ChangesetReview() {
   const projectId = decodeURIComponent(params.projectId ?? '');
   const sessionId = decodeURIComponent(params.sessionId ?? '');
   const token = location.query.token || undefined;
+  // In the side panel the review stays put: what it opens goes to the main window.
+  const inPanel = isPanelView();
 
   const [changeset, setChangeset] = useState<ChangesetRecord | null>(null);
   const [sessionToken, setSessionToken] = useState<string | undefined>(undefined);
@@ -185,11 +190,11 @@ export default function ChangesetReview() {
     try {
       const payload = await postChangesetAction(projectId, sessionId, action);
       setChangeset({ ...payload.changeset, ...(changeset.originTranscript && { originTranscript: changeset.originTranscript }) });
-      if (action === 'apply') {
+      if (action === 'apply' && !inPanel) {
         const entry = proposal?.entry ?? changeset.target?.path;
         if (entry) location.route(agentDetailHref(projectId, entry, { tab: 'source' }));
       }
-      if (action === 'discard' && changeset.status === 'no-change') {
+      if (action === 'discard' && changeset.status === 'no-change' && !inPanel) {
         location.route(changesetAcceptedHref(changeset, originHref));
       }
     } catch (caught) {
@@ -220,7 +225,9 @@ export default function ChangesetReview() {
       const payload = await startChangesetTestRun(projectId, sessionId);
       const query = new URLSearchParams({ project: projectId });
       if (payload.testRun.sessionToken) query.set('token', payload.testRun.sessionToken);
-      location.route(`/sessions/${encodeURIComponent(payload.testRun.sessionId)}?${query.toString()}`);
+      const testRunHref = `/sessions/${encodeURIComponent(payload.testRun.sessionId)}?${query.toString()}`;
+      if (inPanel) openInMain(testRunHref);
+      else location.route(testRunHref);
     } catch (caught) {
       setActionError((caught as Error).message || 'Could not start a test run.');
     } finally {
@@ -352,15 +359,17 @@ export default function ChangesetReview() {
   ];
 
   return (
-    <div class="page-draft page-changeset">
+    <div class={`page-draft page-changeset${inPanel ? ' is-panel' : ''}`}>
       <header class="draft-header">
         <div class="draft-header-row">
           <div class="draft-identity">
-            <a class="draft-back" href={backHref} onClick={goBack} aria-label="Back" title="Back">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="15 18 9 12 15 6" />
-              </svg>
-            </a>
+            {!inPanel && (
+              <a class="draft-back" href={backHref} onClick={goBack} aria-label="Back" title="Back">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </a>
+            )}
             <span class="changeset-mode">{changeset.mode === 'revise' ? 'Revise' : 'Create'}</span>
             <code>{subject}</code>
             <span class="draft-file-version">
@@ -461,7 +470,7 @@ export default function ChangesetReview() {
                 originHref={originHref}
               />
             ) : undefined}
-            replyFooter={upstreamNotice || undefined}
+            replyFooter={upstreamNotice || (changesetNeedsCodingAgent(changeset) && <CodingAgentHatch changeset={changeset} />) || undefined}
             emptyHint="The author is working. Its steps appear here as it goes."
           />
             ),

@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import type { ApprovalRow } from '../lib/api';
+import { openInPanelOnClick } from '../lib/side-panel';
 import { displayAgentName, formatApprovalTime } from '../lib/format';
 import { EXPIRES_SOON_MS, EXPIRES_URGENT_MS, formatCompactAge } from '../lib/approval-stats';
 import { changesetReviewName, type ChangesetEntry } from '../lib/changeset-entry';
@@ -127,7 +128,12 @@ export function PendingChangesetRow(props: { row: ChangesetEntry; now: number })
   const { row, now } = props;
   const waited = Math.max(0, now - row.updatedAt);
   return (
-    <a class="pending-row" href={row.href} title={row.detail}>
+    <a
+      class="pending-row"
+      href={row.href}
+      title={row.detail}
+      onClick={row.mode === 'revise' ? openInPanelOnClick(row.href) : undefined}
+    >
       <span class="pending-row-agent">{changesetReviewName(row)}</span>
       <span class="pending-row-text">
         <span class="pending-row-tag revised">{row.status === 'no-change' ? 'diagnosis' : 'changes'}</span>

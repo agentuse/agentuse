@@ -1,31 +1,23 @@
 import { agentRevisionHref } from '../lib/links';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { ReasoningLevel } from '../../../../model-compatibility';
 import type { AgentRevisionRecord } from '../../../../agents/revision';
 import {
-  fetchAgentCreationOptions,
   fetchAgentRevision,
   fetchAgentRevisions,
   fetchProjectChangesets,
   fetchSessionRevisions,
   postAgentRevisionAction,
-  ApiRequestError,
   type AgentRevisionSummary,
 } from '../lib/api';
 import {
   changesetCountLine,
   changesetEntries,
-  rememberChangesetToken,
-  startReviseChangeset,
   type ChangesetEntry,
 } from '../lib/changeset-entry';
-import { changesetReviewHref } from '../lib/changeset-view';
-import { buildDebugPrompt, type DebugPromptContext } from './debug-prompt-button';
-import { writeClipboardText } from '../lib/clipboard';
-import { Modal } from './modal';
+import type { DebugPromptContext } from './debug-prompt-button';
+import { openInPanelOnClick, openRevisePanel } from '../lib/side-panel';
 
 const ACTIVE_REVISION_STATUSES = new Set(['running', 'proposed', 'no-change']);
-const AUTHORING_PREFS_KEY = 'agentuse:revision-authoring';
 
 /** Finished revisions read alike, so the list needs a time to tell them apart. */
 function relativeTime(updatedAt: number): string {
@@ -36,21 +28,6 @@ function relativeTime(updatedAt: number): string {
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
   return `${Math.round(hours / 24)}d ago`;
-}
-
-function readStoredAuthoring(): { model?: string; reasoning?: ReasoningLevel } {
-  try {
-    const raw = localStorage.getItem(AUTHORING_PREFS_KEY);
-    return raw ? JSON.parse(raw) as { model?: string; reasoning?: ReasoningLevel } : {};
-  } catch {
-    return {};
-  }
-}
-
-function storeAuthoring(patch: { model?: string; reasoning?: ReasoningLevel }): void {
-  try {
-    localStorage.setItem(AUTHORING_PREFS_KEY, JSON.stringify({ ...readStoredAuthoring(), ...patch }));
-  } catch { /* remembering the last choice is a convenience only */ }
 }
 
 export function revisionLabel(revision: Pick<AgentRevisionSummary, 'status'>): string {
@@ -85,8 +62,12 @@ function revisionHref(revision: AgentRevisionSummary & { href?: string }, token?
  *  an agent with no finished run is revised from its current source. */
 export type AgentRevisionTarget =
   | { kind: 'run' }
-  | { kind: 'agent'; project: string; path: string; handoffPrompt: (instruction: string) => string };
+  | { kind: 'agent'; project: string; path: string };
 
+/**
+ * The Revise button and what this agent or run already has open. The reviser
+ * itself opens in the side panel, so the page underneath stays where it is.
+ */
 export function AgentRevisionLauncher(props: {
   context: DebugPromptContext;
   ended: boolean;
@@ -101,31 +82,12 @@ export function AgentRevisionLauncher(props: {
   buttonTitle?: string | undefined;
   /** Render no trigger of its own: something else (the session menu) opens it. */
   hideTrigger?: boolean | undefined;
-  /** Bump to open the form from outside, e.g. a menu item. */
+  /** Bump to open the reviser from outside, e.g. a menu item. */
   openRequest?: number | undefined;
-  /** `dialog`: the form opens as a modal over the page (the session view's
-   *  ⋯ menu opens it from the top of the page, far from the inline row).
-   *  Default `inline`: the form expands in place under its trigger. */
-  presentation?: 'inline' | 'dialog' | undefined;
 }) {
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
-  const [handoffCopied, setHandoffCopied] = useState(false);
-  const [instruction, setInstruction] = useState('');
-  const [model, setModel] = useState('');
-  const [reasoning, setReasoning] = useState<ReasoningLevel>('medium');
-  const [models, setModels] = useState<Array<{ value: string; label: string }>>([]);
   const [revisions, setRevisions] = useState<Array<AgentRevisionSummary & { href?: string }>>([]);
   const [changesets, setChangesets] = useState<ChangesetEntry[]>([]);
   const [historySessionId, setHistorySessionId] = useState<string | null>(null);
-  const [loadingOptions, setLoadingOptions] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorHref, setErrorHref] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -195,9 +157,6 @@ export function AgentRevisionLauncher(props: {
   }, [historyKey, props.context.projectId]);
 
   useEffect(() => {
-    setInstruction('');
-    setOpen(false);
-    setHandoffCopied(false);
     setError(null);
     setErrorHref(null);
     setShowHistory(false);
@@ -209,128 +168,63 @@ export function AgentRevisionLauncher(props: {
     return () => clearInterval(timer);
   }, [latest?.revisionSessionId, latest?.status]);
 
+  // The reviser runs in the panel, so this card follows its status there,
+  // including an Apply or Discard pressed in the panel.
   useEffect(() => {
-    if (!activeChangeset || activeChangeset.status !== 'running') return;
-    const timer = setInterval(() => void refreshChangesets(), 1500);
+    if (!activeChangeset) return;
+    const timer = setInterval(() => void refreshChangesets(), 3000);
     return () => clearInterval(timer);
   }, [activeChangeset?.sessionId, activeChangeset?.status]);
-
-  const beginRef = useRef<() => Promise<void>>(async () => undefined);
-  useEffect(() => {
-    if (!props.openRequest) return;
-    if (!open) void beginRef.current();
-    // Only a new request opens the form; a re-render while open must not.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.openRequest]);
 
   const begin = async () => {
     setError(null);
     setErrorHref(null);
-    // The list in hand can be stale, so confirm against the server before
-    // opening a form the server would reject on submit.
-    const [fresh, freshChangesets] = await Promise.all([refresh(), refreshChangesets()]);
-    const openChangeset = freshChangesets.find((entry) => entry.active);
-    if (openChangeset) {
-      setError(`This ${agentTarget ? 'agent' : 'run'} already has changes open. Finish or discard them before starting another revision.`);
-      setErrorHref(openChangeset.href);
+    if (!changesetProjectId || !changesetTarget) {
+      setError('This agent has no project path to revise.');
       return;
     }
+    // A single-file revision from before change sets still blocks a new one
+    // on the server, and the panel cannot show it, so it is named here.
+    const fresh = await refresh();
     const blocking = fresh.find((revision) => ACTIVE_REVISION_STATUSES.has(revision.status));
     if (blocking) {
       setError(`This ${agentTarget ? 'agent' : 'run'} already has a revision open. Finish or discard it before starting another.`);
       setErrorHref(revisionHref(blocking, undefined, props.context.projectId));
       return;
     }
-    setOpen(true);
-    if (models.length > 0 || loadingOptions) return;
-    setLoadingOptions(true);
-    try {
-      const payload = await fetchAgentCreationOptions();
-      const next = payload.providers.flatMap((provider) => provider.models.map((value) => ({
-        value,
-        label: `${provider.name} · ${value.startsWith(`${provider.id}:`) ? value.slice(provider.id.length + 1) : value}`,
-      })));
-      setModels(next);
-      const remembered = readStoredAuthoring();
-      setModel(remembered.model && next.some((option) => option.value === remembered.model)
-        ? remembered.model
-        : next[0]?.value ?? '');
-      if (remembered.reasoning) setReasoning(remembered.reasoning);
-    } catch (caught) {
-      setError((caught as Error).message || 'Could not load authoring models.');
-    } finally {
-      setLoadingOptions(false);
-    }
+    // The panel goes straight to changes already open for this agent.
+    openRevisePanel({
+      projectId: changesetProjectId,
+      agentPath: changesetTarget,
+      agentName: props.context.agentName,
+      originSessionId: agentTarget ? undefined : props.context.sessionId,
+    });
   };
+
+  const beginRef = useRef<() => Promise<void>>(async () => undefined);
   beginRef.current = begin;
+  useEffect(() => {
+    if (!props.openRequest) return;
+    void beginRef.current();
+    // Only a new request opens the reviser; a re-render must not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.openRequest]);
 
-  const submit = async () => {
-    if (!instruction.trim() || !model || busy) return;
-    if (!changesetProjectId || !changesetTarget) {
-      setError('This agent has no project path to revise.');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      /* Both branches now start a changeset: revising an agent can touch the
-         scripts beside it, so the review page has to be the multi-file one. */
-      const payload = await startReviseChangeset({
-        projectId: changesetProjectId,
-        target: changesetTarget,
-        instruction: instruction.trim(),
-        model,
-        reasoning,
-        ...(agentTarget ? {} : { originSessionId: props.context.sessionId }),
-      });
-      rememberChangesetToken(payload.changeset.sessionId, payload.sessionToken);
-      window.location.assign(changesetReviewHref(
-        payload.changeset.projectId,
-        payload.changeset.sessionId,
-        payload.sessionToken,
-      ));
-    } catch (caught) {
-      setError((caught as Error).message || 'Could not start the revision session.');
-      const href = caught instanceof ApiRequestError && typeof caught.details.href === 'string'
-        ? caught.details.href
-        : null;
-      setErrorHref(href);
-      if (href) void refresh();
-      setBusy(false);
-    }
-  };
-
-  const formTitle = `Revise ${props.context.agentName ?? 'this agent'}`;
-  const instructionRef = useRef<HTMLTextAreaElement>(null);
   const active = Boolean(activeRevision);
   // A finished revision is history, not a task: it collapses to a quiet line so
   // the agent header keeps reading as a row of actions.
   const showCard = Boolean(latest) && (active || latest!.status === 'no-change' || latest!.status === 'accepted');
   if (!agentTarget && ((!props.ended && !props.atGate) || !props.context.agentFilePath)) return null;
 
-  const formBody = (
-    <div class="agent-revision-form-body">
-      <div class="agent-revision-intro"><span>{agentTarget
-        ? 'Start one internal session to review this agent\'s source and propose a safe change. Nothing changes until you review and apply it.'
-        : 'Start one internal session to diagnose this run and propose a safe source change. Nothing changes until you review and apply it.'}</span></div>
-      {!agentTarget && <p class="agent-revision-gate-note">This changes the agent file for future runs, not this run.{props.atGate ? ' Approve or reject the pending step to continue this one.' : ''}</p>}
-      <label class="agent-revision-field"><span>What should change?</span><textarea ref={instructionRef} value={instruction} disabled={busy} placeholder="e.g. exclude refunded orders, or make results shorter without missing urgent tickets" onInput={(event) => setInstruction((event.target as HTMLTextAreaElement).value)} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); if (!busy && !loadingOptions && instruction.trim() && model) void submit(); } }} /></label>
-      <div class="agent-revision-models">
-        <label class="agent-revision-field"><span>Authoring model</span><select value={model} disabled={busy || loadingOptions} onChange={(event) => { const value = (event.target as HTMLSelectElement).value; setModel(value); storeAuthoring({ model: value }); }}>{models.map((option) => <option value={option.value}>{option.label}</option>)}</select></label>
-        <label class="agent-revision-field"><span>Thinking effort</span><select value={reasoning} disabled={busy} onChange={(event) => { const value = (event.target as HTMLSelectElement).value as ReasoningLevel; setReasoning(value); storeAuthoring({ reasoning: value }); }}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
-      </div>
-      {error && <p class="agent-revision-error" role="alert">{error}{errorHref && <> <a href={errorHref}>Open it</a></>}</p>}
-      <div class="agent-revision-actions"><span class="hint"><span class="kbd">⌘⏎</span> start</span><button type="button" class="agent-revision-cancel" disabled={busy} onClick={() => setOpen(false)}>Cancel</button><button type="button" class="agent-revision-primary" disabled={busy || loadingOptions || !instruction.trim() || !model} onClick={() => void submit()}>{busy ? 'Starting revision…' : 'Start revision session'}</button></div>
-      <div class="agent-revision-handoff">
-        <span><strong>Need project code or a custom integration?</strong><small>Use your coding agent when the change is larger than this AgentUse file.</small></span>
-        <button type="button" disabled={busy} onClick={() => { void writeClipboardText(agentTarget ? agentTarget.handoffPrompt(instruction) : buildDebugPrompt(props.context, instruction)).then((ok) => { if (!ok) return; setHandoffCopied(true); setTimeout(() => setHandoffCopied(false), 2000); }); }}>{handoffCopied ? 'Prompt copied — paste it into your coding agent' : 'Copy prompt for Coding Agent'}</button>
-      </div>
-    </div>
+  const errorLine = error && (
+    <p class="agent-revision-error" role="alert">
+      {error}{errorHref && <> <a href={errorHref}>Open it</a></>}
+    </p>
   );
 
   return (
     <>
-      {activeChangeset && !open && (
+      {activeChangeset && (
         <div class="agent-revision-history">
           <div class={`agent-revision-link is-${activeChangeset.status}`}>
             <span class="agent-revision-link-copy">
@@ -338,19 +232,19 @@ export function AgentRevisionLauncher(props: {
               <span>{activeChangeset.detail}</span>
             </span>
             <span class="agent-revision-link-actions">
-              <a class="agent-revision-open" href={activeChangeset.href}>
-                {activeChangeset.status === 'running' ? 'Open changeset session' : 'Review the changes'}
+              <a
+                class="agent-revision-open"
+                href={activeChangeset.href}
+                onClick={openInPanelOnClick(activeChangeset.href)}
+              >
+                {activeChangeset.status === 'running' ? 'Open the reviser' : 'Review the changes'}
               </a>
             </span>
           </div>
-          {error && (
-            <p class="agent-revision-error" role="alert">
-              {error}{errorHref && <> <a href={errorHref}>Open it</a></>}
-            </p>
-          )}
+          {errorLine}
         </div>
       )}
-      {latest && showCard && !open && !activeChangeset && (
+      {latest && showCard && !activeChangeset && (
         <div class="agent-revision-history">
           <div class={`agent-revision-link is-${latest.status}`}>
             <span class="agent-revision-link-copy">
@@ -378,20 +272,15 @@ export function AgentRevisionLauncher(props: {
               <a class="agent-revision-open" href={revisionHref(revision, undefined, props.context.projectId)}>View revision</a>
             </div>
           ))}
-          {error && (
-            <p class="agent-revision-error" role="alert">
-              {error}{errorHref && <> <a href={errorHref}>Open it</a></>}
-            </p>
-          )}
+          {errorLine}
         </div>
       )}
       {historyLoaded && !showCard && !activeChangeset && !props.hideTrigger && (
         <button
           type="button"
-          class={`${props.buttonClassName ?? `debug-prompt-button${props.atGate ? '' : ' is-primary'}`}${open ? ' is-open' : ''}`}
+          class={props.buttonClassName ?? `debug-prompt-button${props.atGate ? '' : ' is-primary'}`}
           title={props.buttonTitle ?? (agentTarget ? "Propose a change to this agent's source" : "Diagnose this run and propose a change to this agent's source")}
-          aria-expanded={open}
-          onClick={() => { if (open) { if (!busy) setOpen(false); return; } void begin(); }}
+          onClick={() => void begin()}
         >
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
@@ -399,22 +288,7 @@ export function AgentRevisionLauncher(props: {
           <span>{props.buttonLabel ?? 'Revise agent file'}</span>
         </button>
       )}
-      {open && (props.presentation === 'dialog'
-        ? (
-          <Modal
-            class="agent-revision-dialog"
-            open={open}
-            onClose={() => setOpen(false)}
-            title={formTitle}
-            onOpened={() => requestAnimationFrame(() => instructionRef.current?.focus())}
-          >
-            {formBody}
-          </Modal>
-        )
-        : <section class="agent-revision-form" aria-labelledby="agent-revision-title">
-          <div class="agent-revision-form-head"><span id="agent-revision-title">{formTitle}</span><button type="button" aria-label="Close revision form" disabled={busy} onClick={() => setOpen(false)}>×</button></div>
-          {formBody}
-        </section>)}
+      {!showCard && !activeChangeset && errorLine}
     </>
   );
 }
@@ -612,7 +486,12 @@ export function AgentRevisionsPanel(props: { project: string; path: string }) {
       {changesets.length > 0 && (
         <div class="agent-revision-list">
           {changesets.map((entry) => (
-            <a class={`agent-revision-link is-${entry.status}`} key={entry.sessionId} href={entry.href}>
+            <a
+              class={`agent-revision-link is-${entry.status}`}
+              key={entry.sessionId}
+              href={entry.href}
+              onClick={entry.mode === 'revise' ? openInPanelOnClick(entry.href) : undefined}
+            >
               <span class="agent-revision-link-copy">
                 <strong>
                   {entry.status === 'running' && <span class="agent-revision-pulse" aria-hidden="true" />}

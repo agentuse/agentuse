@@ -25,6 +25,7 @@ import { WORDMARK_SVG } from '../../brand';
 import { isCloudMode } from '../lib/cloud';
 import { MachineSwitcher } from './cloud-gate';
 import type { DesktopBrowserPaneState } from './debug-prompt-button';
+import { isPanelHref, onOpenInMainRequest, onSidePanelRequest, openInMain } from '../lib/side-panel';
 
 const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 const SIDEBAR_PREF_KEY = 'agentuse-sidebar-collapsed';
@@ -135,7 +136,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
   const pending = approvals.data?.buckets.pending.length ?? 0;
   // Capability-scoped deep links must not open operator-wide streams.
   const scoped = location.query.token !== undefined;
-  const shellSessions = useShellSessions(!scoped);
+  const shellSessions = useShellSessions(!scoped && location.query.panel !== '1');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarPreferenceCollapsed, setSidebarCollapsed] = useState(readSidebarPreference);
   const [narrowSidebarOpen, setNarrowSidebarOpen] = useState(false);
@@ -143,6 +144,10 @@ export function AppShell({ children }: { children: ComponentChildren }) {
   const [sidebarWidth, setSidebarWidth] = useState(readSidebarWidth);
   const [navigationState, setNavigationState] = useState({ canGoBack: false, canGoForward: false });
   const [browserPane, setBrowserPane] = useState<DesktopBrowserPaneState>({ available: false, visible: false });
+  // A page shown inside the side panel (the Mac pane's tab, or the browser
+  // drawer's frame) renders bare, and sends the pages it links to back here.
+  const inPanel = location.query.panel === '1';
+  const [sidePanelHref, setSidePanelHref] = useState<string | null>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
@@ -233,7 +238,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
   }, [drawerOpen]);
 
   useEffect(() => {
-    if (!isDesktop || !window.agentuseDesktop?.getNavigationState) return;
+    if (!isDesktop || inPanel || !window.agentuseDesktop?.getNavigationState) return;
     let active = true;
     void window.agentuseDesktop.getNavigationState().then((state) => {
       if (active) setNavigationState(state);
@@ -247,7 +252,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
 
   useEffect(() => {
     const desktop = window.agentuseDesktop;
-    if (!isDesktop || !desktop?.getBrowserPaneState) return;
+    if (!isDesktop || inPanel || !desktop?.getBrowserPaneState) return;
     let active = true;
     void desktop.getBrowserPaneState().then((state) => {
       if (active) setBrowserPane(state);
@@ -258,6 +263,40 @@ export function AppShell({ children }: { children: ComponentChildren }) {
       unsubscribe?.();
     };
   }, [isDesktop]);
+
+  useEffect(() => {
+    if (inPanel) return;
+    const unsubscribers = [
+      onSidePanelRequest((href) => setSidePanelHref(href)),
+      onOpenInMainRequest((href) => location.route(href)),
+      window.agentuseDesktop?.onOpenInDashboard?.((href) => location.route(href)),
+    ];
+    return () => { for (const unsubscribe of unsubscribers) unsubscribe?.(); };
+  }, [inPanel]);
+
+  useEffect(() => {
+    if (!sidePanelHref) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setSidePanelHref(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sidePanelHref]);
+
+  useEffect(() => {
+    if (!inPanel) return;
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = (event.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      const href = `${url.pathname}${url.search}${url.hash}`;
+      if (isPanelHref(href)) return;
+      event.preventDefault();
+      openInMain(href);
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [inPanel]);
 
   const closeDrawer = (restoreMenuFocus = false) => {
     setDrawerOpen(false);
@@ -344,6 +383,10 @@ export function AppShell({ children }: { children: ComponentChildren }) {
   };
 
   const recentSessions = sidebarCollapsed && !isMobile ? [] : shellSessions.recent;
+
+  if (inPanel) {
+    return <div class="app-shell app-panel" data-desktop={isDesktop ? 'true' : 'false'}><div class="app-route">{children}</div></div>;
+  }
 
   return (
     <div
@@ -471,6 +514,16 @@ export function AppShell({ children }: { children: ComponentChildren }) {
       </aside>
 
       <div class="app-route">{children}</div>
+
+      {sidePanelHref && (
+        <aside class="side-panel" aria-label="Reviser">
+          <div class="side-panel-head">
+            <span class="side-panel-title">Reviser</span>
+            <button type="button" class="toolbar-button" aria-label="Close reviser" title="Close (Esc)" onClick={() => setSidePanelHref(null)}>×</button>
+          </div>
+          <iframe class="side-panel-frame" src={sidePanelHref} title="Reviser" />
+        </aside>
+      )}
     </div>
   );
 }

@@ -3501,7 +3501,6 @@ dialog#decision-dialog .dialog-foot .hint .kbd {
 dialog#decision-dialog::backdrop,
 .push-bell-dialog::backdrop,
 .run-dialog::backdrop,
-.agent-revision-dialog::backdrop,
 .cca-dialog::backdrop,
 .provider-setup-dialog::backdrop,
 .agent-create-dialog::backdrop,
@@ -3513,7 +3512,6 @@ dialog#decision-dialog::backdrop,
 :root[data-theme="light"] dialog#decision-dialog::backdrop,
 :root[data-theme="light"] .push-bell-dialog::backdrop,
 :root[data-theme="light"] .run-dialog::backdrop,
-:root[data-theme="light"] .agent-revision-dialog::backdrop,
 :root[data-theme="light"] .cca-dialog::backdrop,
 :root[data-theme="light"] .provider-setup-dialog::backdrop,
 :root[data-theme="light"] .agent-create-dialog::backdrop,
@@ -6667,38 +6665,35 @@ a.lastrun.waiting { color: var(--cyan); }
 .page-agent-detail .run-cta-alt:hover { color: var(--cyan); border-color: var(--cyan-border); background: var(--cyan-soft); }
 .page-agent-detail .run-cta-alt:disabled { opacity: 0.5; cursor: not-allowed; }
 .page-agent-detail .agent-revise-row { display: contents; }
-.page-agent-detail .agent-revise-row:has(.agent-revision-form),
 .page-agent-detail .agent-revise-row:has(.agent-revision-history) {
-  /* The trigger stays rendered while its form is open, so the row must wrap:
-     button on its own line, the full-width form beneath it. */
+  /* The trigger stays rendered beside its in-progress card, so the row must
+     wrap: button on its own line, the full-width card beneath it. */
   display: flex; flex-wrap: wrap; flex: 1 0 100%; justify-content: flex-end; min-width: 0; row-gap: 12px;
 }
 .page-agent-detail .agent-revise-cta { display: inline-flex; align-items: center; gap: 7px; }
 .page-agent-detail .agent-revise-cta svg { flex: none; color: var(--cyan); }
-.page-agent-detail .agent-revise-row .agent-revision-form { width: 100%; }
 .page-agent-detail .agent-revise-row .agent-revision-history { width: 100%; }
 @media (min-width: 641px) {
-  .page-agent-detail .hero:has(.agent-revision-form, .agent-revision-history) {
+  .page-agent-detail .hero:has(.agent-revision-history) {
     display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto;
     column-gap: 8px; row-gap: 16px;
   }
-  .page-agent-detail .hero:has(.agent-revision-form, .agent-revision-history) .hero-text { grid-column: 1; grid-row: 1; padding-right: 16px; }
-  .page-agent-detail .hero:has(.agent-revision-form, .agent-revision-history) .hero-actions,
-  .page-agent-detail .hero:has(.agent-revision-form, .agent-revision-history) .run-cta-row { display: contents; }
-  .page-agent-detail .hero:has(.agent-revision-form, .agent-revision-history) .run-spotlight-anchor { grid-column: 2; grid-row: 1; }
-  .page-agent-detail .hero:has(.agent-revision-form, .agent-revision-history) .run-cta-row > .run-cta-alt:not(.agent-revise-cta) { grid-column: 3; grid-row: 1; }
+  .page-agent-detail .hero:has(.agent-revision-history) .hero-text { grid-column: 1; grid-row: 1; padding-right: 16px; }
+  .page-agent-detail .hero:has(.agent-revision-history) .hero-actions,
+  .page-agent-detail .hero:has(.agent-revision-history) .run-cta-row { display: contents; }
+  .page-agent-detail .hero:has(.agent-revision-history) .run-spotlight-anchor { grid-column: 2; grid-row: 1; }
+  .page-agent-detail .hero:has(.agent-revision-history) .run-cta-row > .run-cta-alt:not(.agent-revise-cta) { grid-column: 3; grid-row: 1; }
   /* The trigger keeps its seat in the action row; only the form (or the
      in-progress card) takes the full-width line beneath. */
-  .page-agent-detail .hero:has(.agent-revision-form, .agent-revision-history) .agent-revise-row { display: contents; }
-  .page-agent-detail .hero:has(.agent-revision-form, .agent-revision-history) .agent-revise-cta { grid-column: 4; grid-row: 1; }
-  .page-agent-detail .hero:has(.agent-revision-form, .agent-revision-history) .agent-revision-form,
-  .page-agent-detail .hero:has(.agent-revision-form, .agent-revision-history) .agent-revision-history {
+  .page-agent-detail .hero:has(.agent-revision-history) .agent-revise-row { display: contents; }
+  .page-agent-detail .hero:has(.agent-revision-history) .agent-revise-cta { grid-column: 4; grid-row: 1; }
+  .page-agent-detail .hero:has(.agent-revision-history) .agent-revision-history {
     grid-column: 1 / -1; grid-row: 2; width: 100%;
   }
-  .page-agent-detail .hero:has(.agent-revision-form, .agent-revision-history) .schedule-spotlight-anchor {
+  .page-agent-detail .hero:has(.agent-revision-history) .schedule-spotlight-anchor {
     grid-column: 2 / -1; grid-row: 3; justify-self: end; width: min(448px, 100%);
   }
-  .page-agent-detail .hero:has(.agent-revision-form, .agent-revision-history) .run-err { grid-column: 2 / -1; justify-self: end; }
+  .page-agent-detail .hero:has(.agent-revision-history) .run-err { grid-column: 2 / -1; justify-self: end; }
 }
 .page-agent-detail .agent-schedule-control {
   display: flex; align-items: center; justify-content: space-between; gap: 14px;
@@ -7386,7 +7381,6 @@ a.lastrun.waiting { color: var(--cyan); }
   .page-agent-detail .hero-actions { align-items: flex-start; }
   .page-agent-detail .agent-schedule-control { min-width: 0; width: min(100%, 360px); }
   .page-agent-detail .run-cta-row { justify-content: flex-start; }
-  .page-agent-detail .agent-revise-row:has(.agent-revision-form),
   .page-agent-detail .agent-revise-row:has(.agent-revision-history) { justify-content: flex-start; }
   .page-agent-detail .first-agent-spotlight-card {
     right: auto;
@@ -8582,44 +8576,6 @@ a.lastrun.waiting { color: var(--cyan); }
 @keyframes agent-revision-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .agent-revision-pulse { animation: none; } }
 
-.agent-revision-form {
-  width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--fg);
-  background: var(--panel);
-  overflow: hidden;
-  animation: agent-revision-form-in 0.12s ease-out both;
-}
-@keyframes agent-revision-form-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .agent-revision-form { animation: none; }
-}
-
-.agent-revision-form-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 42px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--line);
-}
-.agent-revision-form-head span { font-size: var(--font-size-caption); font-weight: var(--weight-bold); }
-.agent-revision-form-head button {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  color: var(--muted);
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  font-size: var(--font-size-subtitle);
-}
-.agent-revision-form-head button:hover { color: var(--fg); background: var(--panel-hover); }
-
 .agent-revision-form-body {
   display: grid;
   gap: 17px;
@@ -8685,32 +8641,6 @@ a.lastrun.waiting { color: var(--cyan); }
   color: var(--primary-fg);
 }
 .page-approval-detail .agent-revision-primary:hover:not(:disabled) { background: var(--primary-bg-hover); }
-/* The session view opens the revision form as a modal from its ⋯ menu (the
-   menu sits at the top of the page, the inline row at the foot of the card).
-   Same shell as .run-dialog, which the same menu opens. */
-.agent-revision-dialog {
-  width: min(560px, calc(100vw - 32px));
-  max-width: 100%;
-  padding: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  background: var(--bg);
-  color: var(--fg);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
-}
-.agent-revision-dialog .agent-revision-form-body { padding: 16px 18px 18px; }
-.agent-revision-handoff {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-}
-.agent-revision-handoff span { display: grid; gap: 2px; }
-.agent-revision-handoff strong { font-size: var(--font-size-micro); }
-.agent-revision-handoff small { color: var(--muted); font-size: var(--font-size-micro); }
-.agent-revision-handoff button,
 .agent-revision-review-actions button {
   min-height: 34px;
   padding: 0 10px;
@@ -8780,7 +8710,6 @@ a.lastrun.waiting { color: var(--cyan); }
 
 @media (max-width: 620px) {
   .agent-revision-models { grid-template-columns: 1fr; }
-  .agent-revision-handoff,
   .agent-revision-link,
   .agent-revision-session-head { align-items: stretch; flex-direction: column; }
   .agent-revision-link-actions { align-items: flex-start; flex-direction: column; }
@@ -11303,6 +11232,106 @@ html[data-page="draft-panel"] .app-route {
   .changeset-upstream-link { text-align: center; }
 }
 
+/* The reviser's escape hatch: the reviser stopped because the fix belongs
+   outside the agent's files, so its reply ends with a way to the person's own
+   coding agent. It closes out the reply bubble like the AgentUse report does. */
+.changeset-hatch { display: grid; gap: 10px; }
+.changeset-hatch-copy { display: grid; gap: 3px; min-width: 0; }
+.changeset-hatch-copy strong { color: var(--fg); font-size: var(--font-size-caption); font-weight: var(--weight-bold); }
+.changeset-hatch-copy span { color: var(--muted); font-size: var(--font-size-caption); line-height: var(--lh-snug); }
+.changeset-hatch-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.changeset-hatch-split { position: relative; display: inline-flex; }
+.changeset-hatch-split > .draft-primary:first-child:not(:only-of-type) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.changeset-hatch-more {
+  padding: 7px 9px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid color-mix(in srgb, var(--primary-fg) 25%, transparent);
+}
+.changeset-hatch-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+.changeset-hatch-menu button {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--font-size-caption);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.changeset-hatch-menu button:hover,
+.changeset-hatch-menu button:focus-visible { background: var(--panel-hover); }
+.changeset-hatch-status { margin: 0; color: var(--muted); font-size: var(--font-size-micro); }
+.changeset-hatch-status.is-error { color: var(--red); }
+
+/* ── Side panel ───────────────────────────────────────────────────────────────
+   The reviser opens beside the page. In the Mac app it is a tab in the side
+   pane; in a browser it is this drawer, framing the same panel page. The page
+   inside (?panel=1) renders without the sidebar and toolbar. */
+.app-shell.app-panel { grid-template-columns: minmax(0, 1fr); }
+.app-shell.app-panel .app-route { grid-column: 1; }
+.side-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  /* Above the route, toolbar and nav drawer on phones (100-130); below dialogs (1000). */
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 100vw);
+  border-left: 1px solid var(--line);
+  background: var(--bg);
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.14);
+  animation: side-panel-in 180ms ease-out both;
+}
+@keyframes side-panel-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .side-panel { animation: none; } }
+.side-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px 6px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.side-panel-title { font-size: var(--font-size-caption); font-weight: var(--weight-bold); }
+.side-panel-head .toolbar-button { font-size: 18px; line-height: 1; }
+.side-panel-frame { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--bg); }
+
+.page-revise-start main { display: grid; gap: 14px; max-width: none; padding: 18px 16px; }
+.revise-start-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.revise-start-head code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The Fix button leads a broken agent's actions: it is the one that ends the problem. */
+.broken-fix-button {
+  padding: 4px 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary-bg);
+  color: var(--primary-fg);
+  font: inherit;
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.broken-fix-button:hover { background: var(--primary-bg-hover); }
+
 .changeset-summary {
   margin: 0 0 12px;
   color: var(--fg);
@@ -11442,6 +11471,9 @@ html[data-page="draft-panel"] .app-route {
   .changeset-actions { padding-left: 0; }
   .changeset-body { flex-direction: column; gap: 16px; }
   .changeset-rail { position: static; flex: 0 0 auto; width: 100%; }
+  /* A column of flex-start items sizes each to its content, so a long diff
+     line would widen the file view past the edge instead of scrolling in it. */
+  .changeset-main { width: 100%; }
   .changeset-files { flex-direction: row; flex-wrap: wrap; gap: 12px 24px; }
   .changeset-file-group { flex: 1 1 240px; min-width: 0; }
   .changeset-file-scroll { max-height: none; }

@@ -38,6 +38,7 @@ const LearningsTidy = lazy(reloadOnChunkError(() => import('./routes/learnings-t
 const AgentDraft = lazy(reloadOnChunkError(() => import('./routes/agent-draft')));
 const AgentRevision = lazy(reloadOnChunkError(() => import('./routes/agent-revision')));
 const ChangesetReview = lazy(reloadOnChunkError(() => import('./routes/changeset-review')));
+const ReviseStart = lazy(reloadOnChunkError(() => import('./routes/revise-start')));
 
 // Pages addressed by an id remount when the id changes, so nothing from the
 // page you left (an open dialog, a pending submit, a late response) can act
@@ -111,6 +112,8 @@ function AppRoutes() {
       {/* The multi-file successor to /agents/draft and /agents/revision. Both
           ids are opaque, so this one is addressed by path. */}
       <Route path="/projects/:projectId/changesets/:sessionId" component={ChangesetReviewRoute} />
+      {/* The reviser's first screen, opened in the side panel (?panel=1). */}
+      <Route path="/revise" component={ReviseStart} />
       <Route path="/schedules" component={Schedules} />
       <Route path="/sessions" component={SessionsList} />
       <Route path="/sessions/:sessionId" component={SessionDetailRoute} />

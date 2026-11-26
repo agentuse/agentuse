@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { buildCodingAgentPrompt } from '../src/cli/serve/web/routes/agent-detail';
+import { changesetHandoffPrompt } from '../src/agents/changeset-handoff';
 import {
   buildDebugPrompt,
   buildOnboardingPrompt,
@@ -19,18 +19,22 @@ describe('coding-agent handoff prompts', () => {
     expect(creationModelLabel('pi:openai-codex/gpt-5.6-luna', 'pi')).toBe('openai-codex/gpt-5.6-luna');
   });
 
-  it('requires the creator skill before reviewing or editing agent source', () => {
-    const prompt = buildCodingAgentPrompt({
-      project: 'demo',
-      path: 'agents/reporter.agentuse',
-      source: '---\nmodel: demo:test\n---\n\nReport.',
-      detail: '',
+  it('requires the creator skill before the escape hatch edits agent source', () => {
+    const prompt = changesetHandoffPrompt({
+      status: 'no-change',
+      mode: 'revise',
+      target: { path: 'agents/reporter.agentuse', name: 'reporter' },
+      originSessionId: '01TESTSESSION',
+      instruction: 'Fix the failure.',
+      projectRoot: '/workspace/demo',
+      proposals: [{ index: 1, submittedAt: 0, reply: 'Update the fetch script.', diagnosis: 'The script parses the old label format.', cause: 'project', files: [] }],
     });
 
     expect(prompt).toContain('agentuse skills get core --full');
     expect(prompt).toContain('agentuse skills get creator --full');
-    expect(prompt).toContain('compressed, not crammed');
     expect(prompt).toContain('agentuse doctor agents/reporter.agentuse');
+    expect(prompt).toContain('agentuse sessions show 01TESTSESSION');
+    expect(prompt).toContain('The script parses the old label format.');
   });
 
   it('loads creator conditionally before a debug handoff edits an agent', () => {

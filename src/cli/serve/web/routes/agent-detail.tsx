@@ -358,41 +358,6 @@ function LearningsGroup(props: {
   );
 }
 
-/**
- * Builds a self-contained prompt that hands this agent off to a coding agent
- * (Claude Code, etc.). The full source is embedded between heredoc-style markers
- * so the prompt works even where the coding agent can't read the file directly;
- * `detail` is the operator's optional "what to implement" note.
- */
-export function buildCodingAgentPrompt(opts: { project: string; path: string; source: string; detail: string }): string {
-  const task = opts.detail.trim() || 'Review this agent and help me improve it.';
-  return [
-    'You are working on an AgentUse agent: a `.agentuse` file (Markdown with YAML',
-    "frontmatter that defines the model, tools, skills, schedule, and the agent's",
-    'instructions).',
-    '',
-    `Project: ${opts.project}`,
-    `File:    ${opts.path}`,
-    '',
-    'Before reviewing or editing:',
-    '1. Load the `/agentuse` skill if available.',
-    '2. Run `agentuse skills get core --full`.',
-    '3. Run `agentuse skills get creator --full`.',
-    '4. Follow the creator guidance; keep the agent body compressed, not crammed.',
-    '',
-    `After editing, run \`agentuse doctor ${opts.path}\`. If AgentUse is unavailable,`,
-    'use https://docs.agentuse.io.',
-    '',
-    `Task: ${task}`,
-    '',
-    `Current source of ${opts.path} (between the markers):`,
-    '',
-    '<<<<<<< AGENTUSE',
-    opts.source.replace(/\s+$/, ''),
-    '======= AGENTUSE',
-  ].join('\n');
-}
-
 function SourcePanel(props: { source: string; runPath: string }) {
   const [rendered, setRendered] = useState(true);
   const { frontmatter, body } = splitFrontmatter(props.source);
@@ -611,7 +576,6 @@ export default function AgentDetail() {
                             kind: 'agent',
                             project: data.projectId,
                             path: data.runPath,
-                            handoffPrompt: (detail) => buildCodingAgentPrompt({ project: data.projectId, path: data.path, source: data.source!, detail }),
                           }}
                           context={{
                             sessionId: '',

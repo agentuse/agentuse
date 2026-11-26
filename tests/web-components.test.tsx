@@ -126,24 +126,16 @@ describe('agent revision entry', () => {
     expect(html).not.toContain('Agent revision');
   });
 
-  it('renders the revision form as an opaque inline surface', async () => {
+  it('styles the reviser form fields for the side panel', async () => {
     const css = await Bun.file(new URL('../src/cli/serve/web/styles/app.css', import.meta.url)).text();
-    const formRules = css.slice(
-      css.indexOf('.agent-revision-form {'),
-      css.indexOf('.agent-revision-intro {'),
-    );
     const fieldRules = css.slice(
       css.indexOf('.agent-revision-field textarea,'),
       css.indexOf('.agent-revision-models {'),
     );
-
-    expect(formRules).toContain('width: 100%;');
-    expect(formRules).toContain('background: var(--panel);');
-    expect(formRules).toContain('overflow: hidden;');
     expect(fieldRules).toContain('font-weight: var(--weight-normal);');
   });
 
-  it('opens as a modal when asked to, with the same form body', () => {
+  it('opens the reviser in the side panel, not a form or popup on the page', async () => {
     const context = {
       sessionId: 'session-1',
       projectId: 'support',
@@ -154,22 +146,12 @@ describe('agent revision entry', () => {
       sessionStatus: 'error' as const,
       errorCode: 'INCOMPLETE',
     };
-    // Neither surface renders the form until it is opened, so the shells are
-    // checked in CSS: the session view's ⋯ menu opens the dialog skin, which
-    // shares the .run-dialog backdrop recipe.
-    const inline = renderToString(<AgentRevisionLauncher ended context={context} />);
-    const dialog = renderToString(<AgentRevisionLauncher ended hideTrigger presentation="dialog" context={context} />);
-    expect(inline).not.toContain('agent-revision-dialog');
-    expect(dialog).not.toContain('agent-revision-form-head');
-  });
-
-  it('skins the revision dialog like the run dialog it shares a menu with', async () => {
-    const css = await Bun.file(new URL('../src/cli/serve/web/styles/app.css', import.meta.url)).text();
-    const shell = css.slice(css.indexOf('.agent-revision-dialog {'), css.indexOf('.agent-revision-dialog .agent-revision-form-body'));
-    expect(shell).toContain('box-shadow: 0 20px 60px');
-    expect(css).toContain('.agent-revision-dialog::backdrop,');
+    const html = renderToString(<AgentRevisionLauncher ended hideTrigger context={context} />);
+    expect(html).not.toContain('agent-revision-form-body');
+    const launcher = await Bun.file(new URL('../src/cli/serve/web/components/agent-revision.tsx', import.meta.url)).text();
+    expect(launcher).toContain('openRevisePanel(');
     const sessionDetail = await Bun.file(new URL('../src/cli/serve/web/routes/session-detail.tsx', import.meta.url)).text();
-    expect(sessionDetail).toContain('presentation="dialog"');
+    expect(sessionDetail).not.toContain('presentation="dialog"');
   });
 
   it('gives a running internal revision an explicit stop control', () => {
