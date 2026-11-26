@@ -679,13 +679,23 @@ export interface CodingAgentCliOption {
   name: string;
 }
 
-/** The coding agent programs this computer has. A remote dashboard gets a 403 and offers the prompt to copy instead. */
-export function fetchCodingAgentClis(): Promise<{ success: true; canLaunch: boolean; clis: CodingAgentCliOption[] }> {
+export interface TerminalAppOption {
+  id: string;
+  name: string;
+}
+
+/** The coding agent programs and terminal apps this computer has. A remote dashboard gets a 403 and offers the prompt to copy instead. */
+export function fetchCodingAgentClis(): Promise<{ success: true; canLaunch: boolean; clis: CodingAgentCliOption[]; terminals?: TerminalAppOption[]; terminal?: string }> {
   return getJson('/api/coding-agents/clis');
 }
 
+/** Saves the terminal app a hand-off opens in. */
+export function saveHandoffTerminal(terminal: string): Promise<{ success: true; terminal: string }> {
+  return postJson('/api/coding-agents/terminal', { terminal });
+}
+
 /** Opens the coding agent in Terminal on this computer with the reviser's findings for one change set. */
-export function handOffChangeset(projectId: string, changesetId: string, cli: CodingAgentId): Promise<{ success: true; cli: CodingAgentCliOption }> {
+export function handOffChangeset(projectId: string, changesetId: string, cli: CodingAgentId): Promise<{ success: true; cli: CodingAgentCliOption; terminal?: TerminalAppOption }> {
   return postJson('/api/coding-agents/handoff', { projectId, changesetId, cli });
 }
 

@@ -90,6 +90,13 @@ export interface GlobalConfig {
   env?: Record<string, string>;
   /** Model default + named aliases (see GlobalModelsConfig). */
   models?: GlobalModelsConfig;
+  /** How the dashboard hands work to a coding agent on this computer. */
+  codingAgents?: GlobalCodingAgentsConfig;
+}
+
+export interface GlobalCodingAgentsConfig {
+  /** The terminal app a hand-off opens in, by id (see onboarding/coding-agent-cli). */
+  terminal?: string;
 }
 
 /**
@@ -247,6 +254,24 @@ export function persistServeProject(
   serve.projects = projects;
   root.serve = serve;
 
+  atomicWriteFileSync(configPath, `${JSON.stringify(root, null, 2)}\n`, { mkdir: true, mode: 0o600 });
+}
+
+/** Save the terminal app hand-offs open in, keeping every other config field as it is. */
+export function persistCodingAgentTerminal(terminal: string, configPath = getGlobalConfigPath()): void {
+  let root: Record<string, unknown> = {};
+  if (existsSync(configPath)) {
+    const raw = JSON.parse(readFileSync(configPath, 'utf8')) as unknown;
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+      fail(configPath, 'root must be a JSON object');
+    }
+    root = raw as Record<string, unknown>;
+  }
+  const existing = root.codingAgents;
+  if (existing !== undefined && (existing === null || typeof existing !== 'object' || Array.isArray(existing))) {
+    fail(configPath, '`codingAgents` must be an object');
+  }
+  root.codingAgents = { ...((existing as Record<string, unknown> | undefined) ?? {}), terminal };
   atomicWriteFileSync(configPath, `${JSON.stringify(root, null, 2)}\n`, { mkdir: true, mode: 0o600 });
 }
 
@@ -423,6 +448,16 @@ function validate(input: unknown, configPath: string): GlobalConfig {
 
   if (root.models !== undefined) {
     out.models = validateModels(root.models, configPath);
+  }
+
+  if (root.codingAgents !== undefined) {
+    const section = root.codingAgents;
+    if (section === null || typeof section !== 'object' || Array.isArray(section)) {
+      fail(configPath, '`codingAgents` must be an object');
+    }
+    const terminal = (section as Record<string, unknown>).terminal;
+    if (terminal !== undefined && typeof terminal !== 'string') fail(configPath, '`codingAgents.terminal` must be a string');
+    out.codingAgents = terminal === undefined ? {} : { terminal };
   }
 
   if (root.serve === undefined) return out;

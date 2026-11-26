@@ -3,7 +3,8 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { cliDetectScript, parseCliDetectOutput, terminalLaunchScript } from '../src/onboarding/coding-agent-cli';
+import { mkdir } from 'node:fs/promises';
+import { cliDetectScript, installedTerminalApps, isTerminalAppId, parseCliDetectOutput, terminalLaunchScript, terminalOpenArgs } from '../src/onboarding/coding-agent-cli';
 
 describe('coding agent CLI detection', () => {
   it('asks the shell for both CLIs', () => {
@@ -59,5 +60,37 @@ describe('terminal launch script', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('terminal apps for a hand-off', () => {
+  it('offers only the terminal apps installed, in a fixed order', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'agentuse-terminals-'));
+    try {
+      const apps = path.join(root, 'Applications');
+      await mkdir(path.join(apps, 'Ghostty.app'), { recursive: true });
+      await mkdir(path.join(apps, 'Warp.app'), { recursive: true });
+      const utilities = path.join(root, 'Utilities');
+      await mkdir(path.join(utilities, 'Terminal.app'), { recursive: true });
+      expect(installedTerminalApps([apps, utilities])).toEqual([
+        { id: 'terminal', name: 'Terminal' },
+        { id: 'ghostty', name: 'Ghostty' },
+      ]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('opens the script as a file in Terminal and iTerm, and as the window command in Ghostty', () => {
+    expect(terminalOpenArgs('terminal', '/t/open.command')).toEqual(['-a', 'Terminal', '/t/open.command']);
+    expect(terminalOpenArgs('iterm', '/t/open.command')).toEqual(['-a', 'iTerm', '/t/open.command']);
+    // A running Ghostty drops --args, so the command gets a new instance.
+    expect(terminalOpenArgs('ghostty', '/t/open.command')).toEqual(['-na', 'Ghostty', '--args', '-e', '/bin/sh', '/t/open.command']);
+  });
+
+  it('accepts only known terminal ids', () => {
+    expect(isTerminalAppId('ghostty')).toBe(true);
+    expect(isTerminalAppId('warp')).toBe(false);
+    expect(isTerminalAppId('toString')).toBe(false);
   });
 });

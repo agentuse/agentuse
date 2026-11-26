@@ -1,8 +1,8 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useFetch } from '../hooks/use-fetch';
-import { fetchCloudState } from '../lib/api';
+import { fetchCloudState, fetchCodingAgentClis, saveHandoffTerminal, type TerminalAppOption } from '../lib/api';
 import { CodingAgentList, useCodingAgents } from './coding-agent-list';
-import { SettingsGroup as Group } from './settings-layout';
+import { SettingsGroup as Group, SettingsRow as Row } from './settings-layout';
 
 export function CopyField(props: { value: string }) {
   const [copied, setCopied] = useState(false);
@@ -16,6 +16,45 @@ export function CopyField(props: { value: string }) {
     <div class="no-agents-copy">
       <code>{props.value}</code>
       <button type="button" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+    </div>
+  );
+}
+
+/** Which terminal app "Continue in Claude Code" or Codex opens in. Only this computer can start one, so only it shows the row. */
+function HandoffTerminalRow() {
+  const [terminals, setTerminals] = useState<TerminalAppOption[]>([]);
+  const [terminal, setTerminal] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void fetchCodingAgentClis()
+      .then((payload) => {
+        if (cancelled || !payload.canLaunch) return;
+        setTerminals(payload.terminals ?? []);
+        setTerminal(payload.terminal ?? '');
+      })
+      .catch(() => { /* another device: nothing to choose here */ });
+    return () => { cancelled = true; };
+  }, []);
+  if (terminals.length < 2) return null;
+
+  const choose = (next: string) => {
+    const previous = terminal;
+    setTerminal(next);
+    setError(null);
+    saveHandoffTerminal(next).catch((caught: Error) => {
+      setTerminal(previous);
+      setError(caught.message || 'Could not save the terminal app.');
+    });
+  };
+
+  return (
+    <div class="handoff-terminal">
+    <Row label="Open in" hint={error ?? 'Where Continue in Claude Code or Codex opens when the reviser can’t fix an agent itself.'}>
+      <select class="settings-select" aria-label="Terminal app" value={terminal} onChange={(event) => choose(event.currentTarget.value)}>
+        {terminals.map((app) => <option key={app.id} value={app.id}>{app.name}</option>)}
+      </select>
+    </Row>
     </div>
   );
 }
@@ -39,6 +78,7 @@ export function ConnectAppsSettingsGroup() {
         <Group title="Claude Code and Codex">
           <p class="settings-group-hint">Set up once, then say “Use AgentUse to…” in either one. Works in their apps and in the terminal. {agents.via === 'cloud' ? 'They use AgentUse Cloud, like your chat apps.' : 'They use this Mac directly.'}</p>
           <CodingAgentList agents={agents} />
+          <HandoffTerminalRow />
         </Group>
       )}
 

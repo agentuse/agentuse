@@ -1,5 +1,6 @@
 import { codingAgentStatuses, codingAgentTarget, isCodingAgentId, setUpCodingAgent } from "../../../onboarding/coding-agents";
-import { detectCodingAgentClis, launchCodingAgentInTerminal } from "../../../onboarding/coding-agent-cli";
+import { DEFAULT_TERMINAL_APP, detectCodingAgentClis, installedTerminalApps, isTerminalAppId, launchCodingAgentInTerminal, type TerminalAppId } from "../../../onboarding/coding-agent-cli";
+import { loadGlobalConfig, persistCodingAgentTerminal } from "../../../utils/global-config";
 import { readChangesetRecord } from "../../../agents/changeset";
 import { changesetHandoffPrompt, changesetNeedsCodingAgent } from "../../../agents/changeset-handoff";
 import { CHANGESET_ID_PATTERN } from "../changesets";
@@ -10,7 +11,14 @@ import { canUseHostFolderPicker } from "../../../utils/local-request";
 import { parseJSONBody, sendError, sendJSON, sendRequestParseError } from "../http";
 import type { ServeContext, ServeRequest } from "../context";
 
-const CODING_AGENT_PATHS = new Set(["/coding-agents", "/coding-agents/setup", "/coding-agents/clis", "/coding-agents/handoff"]);
+const CODING_AGENT_PATHS = new Set(["/coding-agents", "/coding-agents/setup", "/coding-agents/clis", "/coding-agents/handoff", "/coding-agents/terminal"]);
+
+/** The saved terminal when it is still installed, else Terminal, else whatever is there. */
+function chosenTerminal(installed: { id: TerminalAppId }[]): TerminalAppId {
+  const saved = loadGlobalConfig()?.codingAgents?.terminal;
+  const pick = installed.find((app) => app.id === saved) ?? installed.find((app) => app.id === DEFAULT_TERMINAL_APP) ?? installed[0];
+  return pick?.id ?? DEFAULT_TERMINAL_APP;
+}
 
 /**
  * `/api/coding-agents`: which coding agents on this computer have AgentUse,
@@ -30,11 +38,18 @@ export async function codingAgentRoutes(ctx: ServeContext, rq: ServeRequest): Pr
     return true;
   }
   if (req.method === "GET" && routePath === "/coding-agents/clis") {
+    const terminals = installedTerminalApps();
     sendJSON(res, 200, {
       success: true,
       canLaunch: process.platform === "darwin",
       clis: (await detectCodingAgentClis()).map(({ id, name }) => ({ id, name })),
+      terminals,
+      terminal: chosenTerminal(terminals),
     });
+    return true;
+  }
+  if (req.method === "POST" && routePath === "/coding-agents/terminal") {
+    await saveTerminal(ctx, rq);
     return true;
   }
   if (req.method === "POST" && routePath === "/coding-agents/handoff") {
@@ -76,16 +91,42 @@ export async function codingAgentRoutes(ctx: ServeContext, rq: ServeRequest): Pr
   return false;
 }
 
-async function handOffChangeset(ctx: ServeContext, rq: ServeRequest): Promise<void> {
+/** Operator only, and a same-origin JSON request, since both routes act on this computer. */
+function refuseUnlessOperatorJson(ctx: ServeContext, rq: ServeRequest): boolean {
   const { req, res } = rq;
   if (!isOperatorRequest(req.headers.authorization, ctx.apiKey)) {
-    sendError(res, 403, "OPERATOR_REQUIRED", "Only an authenticated operator can open a coding agent");
-    return;
+    sendError(res, 403, "OPERATOR_REQUIRED", "Only an authenticated operator can change how coding agents open");
+    return true;
   }
   if (!req.headers["content-type"]?.startsWith("application/json")) {
-    sendError(res, 415, "JSON_REQUIRED", "Opening a coding agent requires a same-origin JSON request");
+    sendError(res, 415, "JSON_REQUIRED", "This requires a same-origin JSON request");
+    return true;
+  }
+  return false;
+}
+
+async function saveTerminal(ctx: ServeContext, rq: ServeRequest): Promise<void> {
+  const { req, res } = rq;
+  if (refuseUnlessOperatorJson(ctx, rq)) return;
+  let body: { terminal?: unknown };
+  try {
+    body = await parseJSONBody(req);
+  } catch (err) {
+    sendRequestParseError(res, err);
     return;
   }
+  const terminals = installedTerminalApps();
+  if (!isTerminalAppId(body.terminal) || !terminals.some((app) => app.id === body.terminal)) {
+    sendError(res, 400, "TERMINAL_NOT_INSTALLED", "That terminal app is not installed on this computer");
+    return;
+  }
+  persistCodingAgentTerminal(body.terminal);
+  sendJSON(res, 200, { success: true, terminal: body.terminal });
+}
+
+async function handOffChangeset(ctx: ServeContext, rq: ServeRequest): Promise<void> {
+  const { req, res } = rq;
+  if (refuseUnlessOperatorJson(ctx, rq)) return;
   let body: { cli?: unknown; projectId?: unknown; changesetId?: unknown };
   try {
     body = await parseJSONBody(req);
@@ -117,8 +158,10 @@ async function handOffChangeset(ctx: ServeContext, rq: ServeRequest): Promise<vo
     return;
   }
   try {
-    await launchCodingAgentInTerminal(cli, project.root, changesetHandoffPrompt(record));
-    sendJSON(res, 200, { success: true, cli: { id: cli.id, name: cli.name } });
+    const terminals = installedTerminalApps();
+    const terminal = chosenTerminal(terminals);
+    await launchCodingAgentInTerminal(cli, project.root, changesetHandoffPrompt(record), terminal);
+    sendJSON(res, 200, { success: true, cli: { id: cli.id, name: cli.name }, terminal: { id: terminal, name: terminals.find((app) => app.id === terminal)?.name ?? "Terminal" } });
   } catch (err) {
     sendError(res, 500, "CODING_AGENT_LAUNCH_FAILED", toErrorMessage(err));
   }

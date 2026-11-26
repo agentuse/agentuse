@@ -8598,6 +8598,17 @@ a.lastrun.waiting { color: var(--cyan); }
 }
 .agent-revision-field textarea { min-height: 100px; padding: 10px; resize: vertical; }
 .agent-revision-field select { min-height: 38px; padding: 0 9px; }
+.handoff-terminal { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.settings-select {
+  min-height: 34px;
+  padding: 0 9px;
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  font-family: var(--sans);
+  font-size: var(--field-font-size);
+}
 .agent-revision-models { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 12px; }
 .debug-prompt-button.is-open, .session-action-button.is-open { border-color: var(--cyan-border); color: var(--cyan); }
 .agent-revision-actions { display: flex; justify-content: flex-end; gap: 8px; }

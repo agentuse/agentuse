@@ -71,8 +71,8 @@ export function CodingAgentHatch(props: { changeset: ChangesetRecord }) {
     setBusy(true);
     setStatus(null);
     try {
-      await handOffChangeset(props.changeset.projectId, props.changeset.sessionId, cli.id);
-      setStatus({ tone: 'done', text: `Opened ${cli.name} in Terminal with what the reviser found.` });
+      const opened = await handOffChangeset(props.changeset.projectId, props.changeset.sessionId, cli.id);
+      setStatus({ tone: 'done', text: `Opened ${cli.name} in ${opened.terminal?.name ?? 'Terminal'} with what the reviser found.` });
     } catch (caught) {
       setStatus({ tone: 'error', text: (caught as Error).message || `Could not open ${cli.name}.` });
     } finally {
