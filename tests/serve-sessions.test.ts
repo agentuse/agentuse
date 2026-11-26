@@ -331,6 +331,8 @@ describe('header-gate exemption (capability routes)', () => {
     expect(__testing.isSpaPageRoute('/learnings/tidy')).toBe(true);
     expect(__testing.isSpaPageRoute('/onboarding')).toBe(true);
     expect(__testing.isSpaPageRoute('/learnings')).toBe(false);
+    // The side panel loads the reviser's first screen as its own page.
+    expect(__testing.isSpaPageRoute('/revise')).toBe(true);
   });
 
   it('rejects an explicitly wrong project even when the session token is valid', () => {

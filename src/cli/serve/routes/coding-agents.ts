@@ -1,21 +1,44 @@
 import { codingAgentStatuses, codingAgentTarget, isCodingAgentId, setUpCodingAgent } from "../../../onboarding/coding-agents";
+import { detectCodingAgentClis, launchCodingAgentInTerminal } from "../../../onboarding/coding-agent-cli";
+import { readChangesetRecord } from "../../../agents/changeset";
+import { changesetHandoffPrompt, changesetNeedsCodingAgent } from "../../../agents/changeset-handoff";
+import { CHANGESET_ID_PATTERN } from "../changesets";
+import { isOperatorRequest } from "../auth";
 import { readCloudConnection } from "../../../cloud/config";
 import { toErrorMessage } from "../../../utils/error-message.js";
 import { canUseHostFolderPicker } from "../../../utils/local-request";
 import { parseJSONBody, sendError, sendJSON, sendRequestParseError } from "../http";
 import type { ServeContext, ServeRequest } from "../context";
 
+const CODING_AGENT_PATHS = new Set(["/coding-agents", "/coding-agents/setup", "/coding-agents/clis", "/coding-agents/handoff"]);
+
 /**
  * `/api/coding-agents`: which coding agents on this computer have AgentUse,
  * and adding it to one. They write the person's own config files, so only a
  * local server answers, and only for a request from this computer.
+ *
+ * `/clis` and `/handoff` are the reviser's escape hatch: which coding agent
+ * programs this computer has, and opening one in Terminal on a change set the
+ * reviser could not fix itself. Same rule: this computer only.
  */
 export async function codingAgentRoutes(ctx: ServeContext, rq: ServeRequest): Promise<boolean> {
   const { req, res, isApi, routePath } = rq;
-  if (!isApi || (routePath !== "/coding-agents" && routePath !== "/coding-agents/setup")) return false;
+  if (!isApi || !CODING_AGENT_PATHS.has(routePath)) return false;
 
   if (!canUseHostFolderPicker(ctx.effectiveHost, req.socket.remoteAddress, req.headers.host)) {
     sendError(res, 403, "CODING_AGENTS_LOCAL_ONLY", "Coding agents can only be set up from a local AgentUse server");
+    return true;
+  }
+  if (req.method === "GET" && routePath === "/coding-agents/clis") {
+    sendJSON(res, 200, {
+      success: true,
+      canLaunch: process.platform === "darwin",
+      clis: (await detectCodingAgentClis()).map(({ id, name }) => ({ id, name })),
+    });
+    return true;
+  }
+  if (req.method === "POST" && routePath === "/coding-agents/handoff") {
+    await handOffChangeset(ctx, rq);
     return true;
   }
   // An unreadable cloud.json counts as not connected, as on /api/cloud.
@@ -51,4 +74,52 @@ export async function codingAgentRoutes(ctx: ServeContext, rq: ServeRequest): Pr
     return true;
   }
   return false;
+}
+
+async function handOffChangeset(ctx: ServeContext, rq: ServeRequest): Promise<void> {
+  const { req, res } = rq;
+  if (!isOperatorRequest(req.headers.authorization, ctx.apiKey)) {
+    sendError(res, 403, "OPERATOR_REQUIRED", "Only an authenticated operator can open a coding agent");
+    return;
+  }
+  if (!req.headers["content-type"]?.startsWith("application/json")) {
+    sendError(res, 415, "JSON_REQUIRED", "Opening a coding agent requires a same-origin JSON request");
+    return;
+  }
+  let body: { cli?: unknown; projectId?: unknown; changesetId?: unknown };
+  try {
+    body = await parseJSONBody(req);
+  } catch (err) {
+    sendRequestParseError(res, err);
+    return;
+  }
+  const project = typeof body.projectId === "string" ? ctx.projectsById.get(body.projectId) : undefined;
+  if (!project) {
+    sendError(res, 404, "PROJECT_NOT_FOUND", "Project not found");
+    return;
+  }
+  if (typeof body.changesetId !== "string" || !CHANGESET_ID_PATTERN.test(body.changesetId)) {
+    sendError(res, 404, "CHANGESET_NOT_FOUND", "Change set not found");
+    return;
+  }
+  const record = await readChangesetRecord(project.root, body.changesetId);
+  if (!record) {
+    sendError(res, 404, "CHANGESET_NOT_FOUND", "Change set not found");
+    return;
+  }
+  if (!changesetNeedsCodingAgent(record)) {
+    sendError(res, 409, "HANDOFF_NOT_NEEDED", "The reviser did not hand this change set to a coding agent");
+    return;
+  }
+  const cli = (await detectCodingAgentClis()).find((candidate) => candidate.id === body.cli);
+  if (!cli) {
+    sendError(res, 404, "CODING_AGENT_CLI_NOT_FOUND", "That coding agent is not installed on this computer");
+    return;
+  }
+  try {
+    await launchCodingAgentInTerminal(cli, project.root, changesetHandoffPrompt(record));
+    sendJSON(res, 200, { success: true, cli: { id: cli.id, name: cli.name } });
+  } catch (err) {
+    sendError(res, 500, "CODING_AGENT_LAUNCH_FAILED", toErrorMessage(err));
+  }
 }

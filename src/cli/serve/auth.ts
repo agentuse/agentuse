@@ -65,6 +65,8 @@ export function isSpaPageRoute(routePath: string): boolean {
      *  rather than by path segments so an agent path containing slashes stays
      *  unambiguous against the `/agents/:project/:agent*` hub. */
     case '/learnings/tidy':
+    /** The reviser's first screen in the side panel, addressed by ?project=&agent=. */
+    case '/revise':
       return true;
   }
   if (/^\/stores\/[^/?#]+(?:\/[^/?#]+)?$/.test(routePath)) return true; // /stores/:s and /stores/:s/:item

@@ -37,7 +37,7 @@ import { WorkerApprovalInfoResult } from "../session-types";
 import { existsSync } from "fs";
 import { lstat, readFile, realpath } from "fs/promises";
 import { ServerResponse } from "http";
-import { relative } from "path";
+import { isAbsolute, relative } from "path";
 import { ulid } from "ulid";
 import type { ServeContext, ServeRequest } from "../context";
 
@@ -846,7 +846,11 @@ export async function revisionRoutes(ctx: ServeContext, rq: ServeRequest): Promi
         }
 
         if (req.method === 'GET' && !sessionId) {
-          const target = requestUrl.searchParams.get('target')?.trim();
+          // A run names its agent by absolute file path; records hold the
+          // project-relative one, so a path inside the project is matched as that.
+          const requestedTarget = requestUrl.searchParams.get('target')?.trim();
+          const relativeTarget = requestedTarget && isAbsolute(requestedTarget) ? relative(project.root, requestedTarget) : undefined;
+          const target = relativeTarget && !relativeTarget.startsWith('..') && !isAbsolute(relativeTarget) ? relativeTarget : requestedTarget;
           const records = await Promise.all((await listChangesetRecords(
             project.root,
             target ? { targetPath: target } : {},
