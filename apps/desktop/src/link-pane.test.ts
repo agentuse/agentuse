@@ -5,7 +5,9 @@ import {
   clampLinkPaneWidth,
   defaultLinkPaneWidth,
   easeOutCubic,
+  isDashboardPath,
   isLinkPaneUrl,
+  isPanelPath,
   isSessionArtifactPath,
   LINK_PANE_CHROME_HEIGHT,
   LINK_PANE_GUTTER,
@@ -130,5 +132,21 @@ describe("link pane commands", () => {
     expect(parseLinkPaneCommand({ type: "navigate" })).toBeUndefined();
     expect(parseLinkPaneCommand({ type: "resize", screenX: Number.NaN })).toBeUndefined();
     expect(parseLinkPaneCommand({ type: "eval", code: "x" })).toBeUndefined();
+  });
+});
+
+describe("dashboard tabs", () => {
+  it("only panel pages open as a signed-in tab", () => {
+    expect(isPanelPath("http://127.0.0.1:12233/revise?project=p&agent=a&panel=1")).toBe(true);
+    expect(isPanelPath("http://127.0.0.1:12233/sessions/01ABC?project=p")).toBe(false);
+    expect(isPanelPath("not a url")).toBe(false);
+  });
+
+  it("the dashboard may only name its own paths", () => {
+    expect(isDashboardPath("/projects/p/changesets/01ABC?panel=1")).toBe(true);
+    expect(isDashboardPath("//evil.example/x")).toBe(false);
+    expect(isDashboardPath("/\\evil.example")).toBe(false);
+    expect(isDashboardPath("https://evil.example/")).toBe(false);
+    expect(isDashboardPath(42)).toBe(false);
   });
 });

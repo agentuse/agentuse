@@ -10,8 +10,12 @@ export interface LinkPaneLayout {
   pane?: { chrome: Rect; page: Rect };
 }
 
+/** `web` tabs browse the web walled off from the dashboard; a `dashboard` tab is a signed-in dashboard page, such as the reviser. */
+export type LinkPaneTabKind = "web" | "dashboard";
+
 export interface LinkPaneTabState {
   id: number;
+  kind: LinkPaneTabKind;
   title: string;
   url: string;
   favicon?: string;
@@ -144,7 +148,21 @@ export function parseLinkPaneCommand(value: unknown): LinkPaneCommand | undefine
   }
 }
 
-/** A file a run produced, served by the dashboard; the only dashboard address the pane may open signed in. */
+/** A dashboard page meant for a pane tab: it renders without the app's sidebar (`?panel=1`). */
+export function isPanelPath(target: string): boolean {
+  try {
+    return new URL(target).searchParams.get("panel") === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** A dashboard path the dashboard may ask the app to show: same-origin and absolute, never `//host`. */
+export function isDashboardPath(value: unknown): value is string {
+  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") && value.length < 4096;
+}
+
+/** A file a run produced, served by the dashboard; the only dashboard address a web tab may open signed in. */
 export function isSessionArtifactPath(pathname: string): boolean {
   return /\/sessions\/[^/]+\/(tool-)?artifacts\/./.test(pathname);
 }

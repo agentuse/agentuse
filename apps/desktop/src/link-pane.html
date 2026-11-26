@@ -132,6 +132,9 @@
     .address:focus { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent); }
     .rule { grid-column: 2; background: var(--line); }
     .empty { grid-column: 2; display: grid; place-items: center; color: var(--muted); background: var(--tab-active); }
+    /* A dashboard tab is AgentUse itself, signed in: no address to edit or open elsewhere. */
+    .address[readonly] { border-color: transparent; background: transparent; color: var(--muted); cursor: default; user-select: none; }
+    .address[readonly]:focus { border-color: transparent; box-shadow: none; }
   </style>
 </head>
 <body>
@@ -236,14 +239,16 @@
       const tab = activeTab();
       buttons.back.disabled = !tab?.canGoBack;
       buttons.forward.disabled = !tab?.canGoForward;
+      const dashboard = tab?.kind === "dashboard";
       buttons.reload.disabled = !tab?.url;
-      buttons.external.disabled = !tab?.url;
+      buttons.external.disabled = !tab?.url || dashboard;
+      address.readOnly = dashboard;
       const loading = Boolean(tab?.loading);
       reloadIcon.hidden = loading;
       stopIcon.hidden = !loading;
       buttons.reload.title = loading ? "Stop" : "Reload (⌘R)";
       buttons.reload.setAttribute("aria-label", loading ? "Stop" : "Reload");
-      if (!editing) address.value = tab?.url ?? "";
+      if (!editing) address.value = dashboard ? "AgentUse · signed in" : tab?.url ?? "";
       empty.hidden = Boolean(tab?.url);
     }
 
@@ -265,6 +270,7 @@
     buttons.external.addEventListener("click", () => pane.send({ type: "openExternal" }));
 
     address.addEventListener("focus", () => {
+      if (address.readOnly) return;
       editing = true;
       requestAnimationFrame(() => address.select());
     });

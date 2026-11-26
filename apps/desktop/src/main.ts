@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { pendingApprovalCount, pendingApprovalTitle, pendingApprovalTooltip, type ApprovalBucketsPayload } from "./approval-status";
 import { bundledCliCommand } from "./bundled-cli";
 import { createEditMenu, createNavigationMenu, createTrayMenu, createViewMenu, type BrowserPaneCommands, type FindCommands, type NavigationCommands, type ShareCommands, type ViewCommands } from "./menus";
-import { isLinkPaneUrl, isSessionArtifactPath } from "./link-pane";
+import { isDashboardPath, isLinkPaneUrl, isSessionArtifactPath } from "./link-pane";
 import { LinkPane } from "./link-pane-view";
 import { notificationTargetUrl, parseNotificationFrames, type NativeNotificationEvent } from "./notification-stream";
 import { encodeNativeSettingsMessage, isNativeSettingsPipeClosure, parseNativeSettingsCommand, type NativeSettingsMessage } from "./native-settings";
@@ -317,9 +317,24 @@ function assertDashboardSender(event: IpcMainInvokeEvent): void {
   }
 }
 
+/** The main dashboard, or a signed-in dashboard tab in the side pane. */
+function isDashboardPageSender(sender: WebContents): boolean {
+  return sender.id === dashboardContents()?.id || Boolean(linkPane?.ownsDashboardTab(sender));
+}
+
+/** Shows a dashboard page in the main window, as an in-app route so the dashboard keeps its state. */
+function openInDashboard(url: string): void {
+  const contents = dashboardContents();
+  if (!contents || !dashboardUrl || !isDashboardNavigation(url, dashboardUrl)) return;
+  const target = new URL(url);
+  contents.send("agentuse:desktop:open-in-dashboard", `${target.pathname}${target.search}${target.hash}`);
+  if (window && !window.isDestroyed()) window.show();
+  contents.focus();
+}
+
 function registerDesktopIpc(): void {
   ipcMain.on("agentuse:desktop-context", (event) => {
-    if (event.sender.id !== dashboardContents()?.id) {
+    if (!isDashboardPageSender(event.sender)) {
       event.returnValue = undefined;
       return;
     }
@@ -366,6 +381,16 @@ function registerDesktopIpc(): void {
   ipcMain.handle("agentuse:desktop:go-forward", (event) => {
     assertDashboardSender(event);
     dashboardGoForward();
+  });
+  ipcMain.handle("agentuse:desktop:open-panel", (event, href: unknown) => {
+    if (!isDashboardPageSender(event.sender)) throw new Error("This request did not come from the AgentUse dashboard.");
+    if (!dashboardUrl || !isDashboardPath(href)) return;
+    withLinkPane((pane) => pane.openDashboard(new URL(href, dashboardUrl).toString()));
+  });
+  ipcMain.handle("agentuse:desktop:open-in-dashboard", (event, href: unknown) => {
+    if (!isDashboardPageSender(event.sender)) throw new Error("This request did not come from the AgentUse dashboard.");
+    if (!dashboardUrl || !isDashboardPath(href)) return;
+    openInDashboard(new URL(href, dashboardUrl).toString());
   });
   ipcMain.handle("agentuse:setup:get-state", async (event) => {
     assertSetupSender(event);
@@ -926,6 +951,9 @@ function createWindow(): BaseWindow {
       });
     },
     requestHeaders: linkPaneRequestHeaders,
+    isDashboardUrl: (url) => Boolean(dashboardUrl && isDashboardNavigation(url, dashboardUrl)),
+    openInDashboard,
+    dashboardPreload: join(__dirname, "preload.cjs"),
     onChange: () => {
       refreshApplicationMenu();
       broadcastBrowserPaneState();

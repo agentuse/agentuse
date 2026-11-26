@@ -7,10 +7,12 @@ import {
   defaultLinkPaneWidth,
   easeOutCubic,
   isLinkPaneUrl,
+  isPanelPath,
   linkPaneLayout,
   parseLinkPaneCommand,
   type LinkPaneCommand,
   type LinkPaneState,
+  type LinkPaneTabKind,
 } from "./link-pane";
 
 const LINK_PANE_PARTITION = "persist:agentuse-links";
@@ -21,6 +23,9 @@ const FRAME_MS = 16;
 
 interface Tab {
   id: number;
+  kind: LinkPaneTabKind;
+  /** The address a dashboard tab was opened for, so opening it again finds it after the page routes on. */
+  openedFor?: string;
   view: WebContentsView;
   favicon?: string;
   /** False for a new tab until an address is entered, so its empty page stays hidden. */
@@ -52,6 +57,12 @@ export interface LinkPaneOptions {
   requestHeaders(request: { url: string; method: string; resourceType: string }): Record<string, string> | undefined;
   /** Called when the pane opens, closes, or its tabs or focus change, so menus can follow. */
   onChange(): void;
+  /** Whether an address is this app's dashboard. */
+  isDashboardUrl(url: string): boolean;
+  /** Shows a dashboard page in the main window. */
+  openInDashboard(url: string): void;
+  /** The dashboard's own preload, which a dashboard tab needs for the app bridge. */
+  dashboardPreload: string;
 }
 
 /** A small browser docked to the right of the dashboard: tabs, history, an address field. */
@@ -108,6 +119,11 @@ export class LinkPane {
     return this.tabs.length > 0;
   }
 
+  /** True for a signed-in dashboard tab's page, which may use the dashboard's app bridge. */
+  ownsDashboardTab(contents: WebContents): boolean {
+    return this.tabs.some((tab) => tab.kind === "dashboard" && tab.view.webContents.id === contents.id);
+  }
+
   /** The pane tab that has keyboard focus, so menu shortcuts can act on it. */
   focusedTab(): WebContents | undefined {
     if (!this.visible) return undefined;
@@ -116,7 +132,7 @@ export class LinkPane {
 
   open(url: string, options: { background?: boolean } = {}): void {
     if (!isLinkPaneUrl(url)) return;
-    const existing = this.tabs.find((tab) => tab.view.webContents.getURL() === url);
+    const existing = this.tabs.find((tab) => tab.kind === "web" && tab.view.webContents.getURL() === url);
     if (existing) {
       if (!options.background) this.activate(existing.id);
     } else {
@@ -124,6 +140,23 @@ export class LinkPane {
       const tab = !options.background && blank && !blank.hasPage ? blank : this.createTab();
       this.load(tab, url);
       if (!options.background || this.activeTabId === undefined) this.activate(tab.id);
+    }
+    this.show();
+  }
+
+  /**
+   * A signed-in dashboard page in its own tab. It runs in the dashboard's
+   * session, not the web tabs' walled one, and only ever shows panel pages:
+   * anything else it links to opens in the main window or as a web tab.
+   */
+  openDashboard(url: string): void {
+    if (!this.options.isDashboardUrl(url) || !isPanelPath(url)) return;
+    const existing = this.tabs.find((tab) => tab.kind === "dashboard" && tab.openedFor === url);
+    if (existing) this.activate(existing.id);
+    else {
+      const tab = this.createDashboardTab(url);
+      this.load(tab, url);
+      this.activate(tab.id);
     }
     this.show();
   }
@@ -254,7 +287,7 @@ export class LinkPane {
         webSecurity: true,
       },
     });
-    const tab: Tab = { id: this.nextTabId++, view, hasPage: false };
+    const tab: Tab = { id: this.nextTabId++, kind: "web", view, hasPage: false };
     const contents = view.webContents;
     contents.setWindowOpenHandler(({ url, disposition }) => {
       if (isLinkPaneUrl(url)) this.open(url, { background: disposition === "background-tab" });
@@ -268,6 +301,49 @@ export class LinkPane {
     };
     contents.on("will-navigate", keepWebPagesInPane);
     contents.on("will-redirect", keepWebPagesInPane);
+    this.watchTab(tab);
+    this.tabs.push(tab);
+    return tab;
+  }
+
+  private createDashboardTab(url: string): Tab {
+    const view = new WebContentsView({
+      webPreferences: {
+        preload: this.options.dashboardPreload,
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        webSecurity: true,
+      },
+    });
+    const tab: Tab = { id: this.nextTabId++, kind: "dashboard", openedFor: url, view, hasPage: false };
+    const contents = view.webContents;
+    /* What a panel page opens leaves the tab: dashboard pages go to the main
+       window, web pages to a walled web tab. The tab itself stays on panel pages. */
+    const route = (target: string, options: { background?: boolean } = {}) => {
+      if (this.options.isDashboardUrl(target)) this.options.openInDashboard(target);
+      else if (isLinkPaneUrl(target)) this.open(target, options);
+      else this.options.openExternal(target);
+    };
+    contents.setWindowOpenHandler(({ url: target, disposition }) => {
+      route(target, { background: disposition === "background-tab" });
+      return { action: "deny" };
+    });
+    const stayOnPanelPages = (event: Electron.Event, target: string) => {
+      if (this.options.isDashboardUrl(target) && isPanelPath(target)) return;
+      event.preventDefault();
+      route(target);
+    };
+    contents.on("will-navigate", stayOnPanelPages);
+    contents.on("will-redirect", stayOnPanelPages);
+    this.watchTab(tab);
+    this.tabs.push(tab);
+    return tab;
+  }
+
+  /** What every tab reports to the chrome, whichever kind it is. */
+  private watchTab(tab: Tab): void {
+    const contents = tab.view.webContents;
     contents.on("will-attach-webview", (event) => event.preventDefault());
     contents.on("page-favicon-updated", (_event, favicons) => {
       tab.favicon = favicons.find(isLinkPaneUrl);
@@ -282,8 +358,6 @@ export class LinkPane {
     }
     contents.on("focus", () => this.options.onChange());
     contents.on("context-menu", (_event, params) => this.showContextMenu(contents, params));
-    this.tabs.push(tab);
-    return tab;
   }
 
   private discardTab(tab: Tab): void {
@@ -337,7 +411,7 @@ export class LinkPane {
       case "navigate": {
         const url = addressToUrl(command.input);
         const tab = this.activeTab();
-        if (!url) break;
+        if (!url || tab?.kind === "dashboard") break;
         if (tab) {
           this.load(tab, url);
           tab.view.webContents.focus();
@@ -358,7 +432,7 @@ export class LinkPane {
         break;
       case "openExternal": {
         const url = active?.getURL();
-        if (url && isLinkPaneUrl(url)) this.options.openExternal(url);
+        if (url && isLinkPaneUrl(url) && this.activeTab()?.kind !== "dashboard") this.options.openExternal(url);
         break;
       }
       case "hide":
@@ -378,11 +452,12 @@ export class LinkPane {
 
   private state(): LinkPaneState {
     return {
-      tabs: this.tabs.map(({ id, view, favicon }) => {
+      tabs: this.tabs.map(({ id, kind, view, favicon }) => {
         const contents = view.webContents;
         const url = contents.getURL();
         return {
           id,
+          kind,
           url,
           title: contents.getTitle() || url || "New Tab",
           ...(favicon && { favicon }),

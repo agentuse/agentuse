@@ -25,9 +25,12 @@ export interface AgentUseDesktopContext {
   getBrowserPaneState: () => Promise<DesktopBrowserPaneState>;
   toggleBrowserPane: () => Promise<void>;
   onBrowserPaneStateChange: (listener: (state: DesktopBrowserPaneState) => void) => () => void;
+  openPanel: (href: string) => Promise<void>;
+  openInDashboard: (href: string) => Promise<void>;
+  onOpenInDashboard: (listener: (href: string) => void) => () => void;
 }
 
-const context = ipcRenderer.sendSync("agentuse:desktop-context") as Omit<AgentUseDesktopContext, "getProviderStatus" | "openSettings" | "chooseProjectFolder" | "getNavigationState" | "goBack" | "goForward" | "onNavigationStateChange" | "getBrowserPaneState" | "toggleBrowserPane" | "onBrowserPaneStateChange">;
+const context = ipcRenderer.sendSync("agentuse:desktop-context") as Omit<AgentUseDesktopContext, "getProviderStatus" | "openSettings" | "chooseProjectFolder" | "getNavigationState" | "goBack" | "goForward" | "onNavigationStateChange" | "getBrowserPaneState" | "toggleBrowserPane" | "onBrowserPaneStateChange" | "openPanel" | "openInDashboard" | "onOpenInDashboard">;
 contextBridge.exposeInMainWorld("agentuseDesktop", Object.freeze({
   ...context,
   getProviderStatus: () => ipcRenderer.invoke("agentuse:desktop:get-provider-status") as Promise<ProviderStatus>,
@@ -47,5 +50,12 @@ contextBridge.exposeInMainWorld("agentuseDesktop", Object.freeze({
     const handler = (_event: Electron.IpcRendererEvent, state: DesktopBrowserPaneState) => listener(state);
     ipcRenderer.on("agentuse:desktop:browser-pane-state", handler);
     return () => ipcRenderer.removeListener("agentuse:desktop:browser-pane-state", handler);
+  },
+  openPanel: (href: string) => ipcRenderer.invoke("agentuse:desktop:open-panel", href) as Promise<void>,
+  openInDashboard: (href: string) => ipcRenderer.invoke("agentuse:desktop:open-in-dashboard", href) as Promise<void>,
+  onOpenInDashboard: (listener: (href: string) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, href: string) => listener(href);
+    ipcRenderer.on("agentuse:desktop:open-in-dashboard", handler);
+    return () => ipcRenderer.removeListener("agentuse:desktop:open-in-dashboard", handler);
   },
 } satisfies AgentUseDesktopContext));
