@@ -10,6 +10,7 @@ import {
   isPanelPath,
   isSessionArtifactPath,
   LINK_PANE_CHROME_HEIGHT,
+  LINK_PANE_TABS_ONLY_HEIGHT,
   LINK_PANE_GUTTER,
   linkPaneLayout,
   MIN_DASHBOARD_WIDTH,
@@ -41,6 +42,12 @@ describe("link pane layout", () => {
     expect(clampLinkPaneWidth(100, 1280)).toBe(MIN_LINK_PANE_WIDTH);
     expect(clampLinkPaneWidth(5000, 1280)).toBe(1280 - MIN_DASHBOARD_WIDTH);
     expect(linkPaneLayout({ width: 1280, height: 860 }, 5000).dashboard.width).toBe(MIN_DASHBOARD_WIDTH);
+  });
+
+  it("puts a dashboard tab's page right under the tab row, since it has no toolbar", () => {
+    const page = linkPaneLayout({ width: 1280, height: 860 }, 500, 1, false).pane?.page;
+    expect(page?.y).toBe(LINK_PANE_TABS_ONLY_HEIGHT);
+    expect(page?.height).toBe(860 - LINK_PANE_TABS_ONLY_HEIGHT);
   });
 
   it("starts at about two fifths of the window, leaving the dashboard its full layout", () => {

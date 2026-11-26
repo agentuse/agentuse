@@ -211,7 +211,8 @@ export class LinkPane {
     if (this.options.window.isDestroyed()) return;
     const [width, height] = this.options.window.getContentSize();
     const paneWidth = clampLinkPaneWidth(this.preferredWidth ?? defaultLinkPaneWidth(width), width);
-    const layout = linkPaneLayout({ width, height }, paneWidth, this.reveal);
+    const active = this.activeTab();
+    const layout = linkPaneLayout({ width, height }, paneWidth, this.reveal, active?.kind !== "dashboard");
     this.options.dashboard.setBounds(layout.dashboard);
     const content = this.options.window.contentView;
     if (Boolean(layout.pane) !== this.chromeAttached) {
@@ -219,7 +220,6 @@ export class LinkPane {
       else content.removeChildView(this.chrome);
       this.chromeAttached = Boolean(layout.pane);
     }
-    const active = this.activeTab();
     const page = layout.pane && active?.hasPage ? active.view : undefined;
     if (page !== this.attachedPage) {
       if (this.attachedPage) content.removeChildView(this.attachedPage);

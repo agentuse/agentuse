@@ -45,6 +45,8 @@ export type LinkPaneCommand =
 
 /** Kept in step with the tab row and toolbar heights in link-pane.html. */
 export const LINK_PANE_CHROME_HEIGHT = 77;
+/** A dashboard tab has no toolbar: only the tab row and its rule sit above the page. */
+export const LINK_PANE_TABS_ONLY_HEIGHT = 37;
 /** The strip left of the page that shows the divider and takes resize drags. */
 export const LINK_PANE_GUTTER = 5;
 export const MIN_LINK_PANE_WIDTH = 360;
@@ -79,22 +81,23 @@ export function clampLinkPaneWidth(width: number, windowWidth: number): number {
 
 /** reveal runs from 0 (pane off the right edge) to 1 (fully in); in between, the pane slides
  *  at its full width and the dashboard gives up only the part that shows. */
-export function linkPaneLayout(content: { width: number; height: number }, paneWidth: number | undefined, reveal = 1): LinkPaneLayout {
+export function linkPaneLayout(content: { width: number; height: number }, paneWidth: number | undefined, reveal = 1, toolbar = true): LinkPaneLayout {
   const shownShare = Math.min(1, Math.max(0, reveal));
   if (paneWidth === undefined || shownShare === 0) {
     return { dashboard: { x: 0, y: 0, width: content.width, height: content.height } };
   }
   const width = clampLinkPaneWidth(paneWidth, content.width);
   const left = content.width - Math.round(width * shownShare);
+  const pageTop = toolbar ? LINK_PANE_CHROME_HEIGHT : LINK_PANE_TABS_ONLY_HEIGHT;
   return {
     dashboard: { x: 0, y: 0, width: left, height: content.height },
     pane: {
       chrome: { x: left, y: 0, width, height: content.height },
       page: {
         x: left + LINK_PANE_GUTTER,
-        y: LINK_PANE_CHROME_HEIGHT,
+        y: pageTop,
         width: width - LINK_PANE_GUTTER,
-        height: Math.max(0, content.height - LINK_PANE_CHROME_HEIGHT),
+        height: Math.max(0, content.height - pageTop),
       },
     },
   };
