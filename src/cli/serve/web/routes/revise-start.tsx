@@ -133,7 +133,7 @@ export default function ReviseStart() {
       <main>
         <header class="revise-start-head">
           <span class="changeset-mode">Revise</span>
-          <code>{agentPath}</code>
+          <strong title={agentPath}>{agentName}</strong>
         </header>
         <div class="agent-revision-form-body">
           <div class="agent-revision-intro"><span>{originSessionId

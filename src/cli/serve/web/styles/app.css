@@ -11315,7 +11315,7 @@ html[data-page="draft-panel"] .app-route {
 
 .page-revise-start main { display: grid; gap: 14px; max-width: none; padding: 18px 16px; }
 .revise-start-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.revise-start-head code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.revise-start-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The Fix button leads a broken agent's actions: it is the one that ends the problem. */
 .broken-fix-button {
