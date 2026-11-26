@@ -2,14 +2,14 @@ import { describe, expect, it } from 'bun:test';
 import { changesetHandoffPrompt, changesetNeedsCodingAgent } from '../src/agents/changeset-handoff';
 import type { ChangesetCause, ChangesetStatus } from '../src/agents/changeset-types';
 
-function record(status: ChangesetStatus, cause?: ChangesetCause) {
+function record(status: ChangesetStatus, cause?: ChangesetCause, files: { path: string }[] = []) {
   return {
     status,
     mode: 'revise' as const,
     target: { path: 'agents/mail.agentuse', name: 'mail' },
     instruction: 'Fix the failure.',
     projectRoot: '/workspace/demo',
-    proposals: [{ index: 1, submittedAt: 0, reply: 'Change scripts/fetch.ts.', files: [], ...(cause && { cause }) }],
+    proposals: [{ index: 1, submittedAt: 0, reply: 'Change scripts/fetch.ts.', files: files as never[], ...(cause && { cause }) }],
   };
 }
 
@@ -17,6 +17,11 @@ describe('reviser escape hatch', () => {
   it('opens only when the reviser stopped on code it cannot reach', () => {
     expect(changesetNeedsCodingAgent(record('no-change', 'project'))).toBe(true);
     expect(changesetNeedsCodingAgent(record('no-change', 'agent'))).toBe(true);
+  });
+
+  it('stays open after the diagnosis is accepted, since the fix is still to do', () => {
+    expect(changesetNeedsCodingAgent(record('discarded', 'project'))).toBe(true);
+    expect(changesetNeedsCodingAgent(record('discarded', 'project', [{ path: 'agents/mail.agentuse' }]))).toBe(false);
   });
 
   it('stays closed for setup, AgentUse bugs, and real proposals', () => {

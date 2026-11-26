@@ -12,10 +12,16 @@ const HANDOFF_CAUSES: ReadonlySet<ChangesetCause> = new Set<ChangesetCause>(['pr
 
 type HandoffRecord = Pick<ChangesetRecord, 'status' | 'mode' | 'target' | 'originSessionId' | 'instruction' | 'projectRoot' | 'proposals'>;
 
-/** True when the reviser stopped without a change and the cause is code a coding agent could fix. */
+/**
+ * True when the reviser stopped without a change and the cause is code a
+ * coding agent could fix. Accepting that diagnosis closes the change set as
+ * discarded, but the fix still has to happen, so the hand-off stays.
+ */
 export function changesetNeedsCodingAgent(record: Pick<ChangesetRecord, 'status' | 'proposals'>): boolean {
   const proposal = record.proposals.at(-1);
-  return record.status === 'no-change' && Boolean(proposal?.cause && HANDOFF_CAUSES.has(proposal.cause));
+  if (!proposal?.cause || !HANDOFF_CAUSES.has(proposal.cause)) return false;
+  if (record.status === 'no-change') return true;
+  return record.status === 'discarded' && proposal.files.length === 0;
 }
 
 export function changesetHandoffPrompt(record: HandoffRecord): string {
