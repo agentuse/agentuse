@@ -25,6 +25,11 @@ export function isPanelHref(href: string): boolean {
   }
 }
 
+/** A pane tab or drawer shows little of its title, so it leads with what the reviser is doing and to which agent. */
+export function panelTitle(action: string, agentName: string): string {
+  return `${action} ${agentName}`;
+}
+
 export function isPanelView(): boolean {
   return typeof window !== 'undefined' && isPanelHref(window.location.href);
 }

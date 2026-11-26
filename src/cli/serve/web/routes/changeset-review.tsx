@@ -30,7 +30,7 @@ import { pageTitle } from '../lib/brand';
 import { Tabs } from '../components/tabs';
 import { CodingAgentHatch } from '../components/coding-agent-hatch';
 import { changesetNeedsCodingAgent } from '../../../../agents/changeset-handoff';
-import { isPanelView, openInMain } from '../lib/side-panel';
+import { panelTitle, isPanelView, openInMain } from '../lib/side-panel';
 
 /**
  * Reviewing a changeset: one page for both create and revise.
@@ -86,7 +86,9 @@ export default function ChangesetReview() {
     return () => { cancelled = true; };
   }, []);
 
-  useTitle(pageTitle('Agents', changeset?.target?.name ?? 'Changes', 'Review'));
+  useTitle(inPanel
+    ? panelTitle('Revise', changeset?.target?.name ?? changeset?.target?.path?.split('/').pop()?.replace(/\.agentuse$/, '') ?? 'agent')
+    : pageTitle('Agents', changeset?.target?.name ?? 'Changes', 'Review'));
 
   const refresh = async () => {
     try {

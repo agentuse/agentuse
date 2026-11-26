@@ -11248,9 +11248,10 @@ html[data-page="draft-panel"] .app-route {
   border-bottom-left-radius: 0;
   border-left: 1px solid color-mix(in srgb, var(--primary-fg) 25%, transparent);
 }
+/* Opens upward: the decision bar always sits right under the hatch and would cover it. */
 .changeset-hatch-menu {
   position: absolute;
-  top: calc(100% + 4px);
+  bottom: calc(100% + 4px);
   left: 0;
   z-index: 5;
   display: grid;

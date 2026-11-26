@@ -5,9 +5,8 @@ import { ApiRequestError, fetchProjectChangesets } from '../lib/api';
 import { loadAuthoringModels, storeAuthoring, type AuthoringModelOption } from '../lib/authoring-prefs';
 import { changesetEntries, rememberChangesetToken, startReviseChangeset } from '../lib/changeset-entry';
 import { changesetReviewHref } from '../lib/changeset-view';
-import { withPanelQuery } from '../lib/side-panel';
+import { panelTitle, withPanelQuery } from '../lib/side-panel';
 import { useTitle } from '../hooks/use-title';
-import { pageTitle } from '../lib/brand';
 import { Loading } from '../components/loading';
 
 /**
@@ -40,7 +39,7 @@ export default function ReviseStart() {
   const instructionRef = useRef<HTMLTextAreaElement>(null);
   const started = useRef(false);
 
-  useTitle(pageTitle('Agents', agentName, autoFix ? 'Fix' : 'Revise'));
+  useTitle(panelTitle(autoFix ? 'Fix' : 'Revise', agentName));
 
   const openChangeset = (sessionId: string, token?: string) => {
     location.route(withPanelQuery(changesetReviewHref(projectId, sessionId, token)), true);
