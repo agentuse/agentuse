@@ -3,7 +3,7 @@ import { DEFAULT_TERMINAL_APP, detectCodingAgentClis, installedTerminalApps, isT
 import { loadGlobalConfig, persistCodingAgentTerminal } from "../../../utils/global-config";
 import { readChangesetRecord } from "../../../agents/changeset";
 import { changesetHandoffPrompt, changesetNeedsCodingAgent } from "../../../agents/changeset-handoff";
-import { CHANGESET_ID_PATTERN } from "../changesets";
+import { CHANGESET_ID_PATTERN, discardProjectChangeset } from "../changesets";
 import { isOperatorRequest } from "../auth";
 import { readCloudConnection } from "../../../cloud/config";
 import { toErrorMessage } from "../../../utils/error-message.js";
@@ -161,6 +161,9 @@ async function handOffChangeset(ctx: ServeContext, rq: ServeRequest): Promise<vo
     const terminals = installedTerminalApps();
     const terminal = chosenTerminal(terminals);
     await launchCodingAgentInTerminal(cli, project.root, changesetHandoffPrompt(record), terminal);
+    // Handing the fix on acts on the diagnosis, so it closes the change set the
+    // way Accept does instead of leaving it waiting on the person.
+    if (record.status === "no-change") await discardProjectChangeset(project.root, record.sessionId);
     sendJSON(res, 200, { success: true, cli: { id: cli.id, name: cli.name }, terminal: { id: terminal, name: terminals.find((app) => app.id === terminal)?.name ?? "Terminal" } });
   } catch (err) {
     sendError(res, 500, "CODING_AGENT_LAUNCH_FAILED", toErrorMessage(err));

@@ -378,7 +378,10 @@ export default function ChangesetReview() {
               {question ? 'awaiting answer' : proposal ? `proposal ${proposal.index}` : running ? 'working…' : '—'}
             </span>
             <DraftStatusPill
-              label={question ? 'Needs answer' : changeset.status}
+              label={question ? 'Needs answer'
+              // An accepted or handed-off diagnosis was closed, not thrown away.
+              : changeset.status === 'discarded' && files.length === 0 ? 'closed'
+              : changeset.status}
               tone={question ? 'draft'
                 : changeset.status === 'applied' || changeset.status === 'restored' ? 'done'
                 : changeset.status === 'error' ? 'error'
@@ -472,7 +475,7 @@ export default function ChangesetReview() {
                 originHref={originHref}
               />
             ) : undefined}
-            replyFooter={upstreamNotice || (changesetNeedsCodingAgent(changeset) && <CodingAgentHatch changeset={changeset} />) || undefined}
+            replyFooter={upstreamNotice || (changesetNeedsCodingAgent(changeset) && <CodingAgentHatch changeset={changeset} onHandedOff={() => void refresh()} />) || undefined}
             emptyHint="The author is working. Its steps appear here as it goes."
           />
             ),

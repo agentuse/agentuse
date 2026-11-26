@@ -26,7 +26,7 @@ function writePreferredCli(id: string): void {
  * programs this computer has. A dashboard opened from another device cannot
  * start a program here, so it offers the prompt to copy instead.
  */
-export function CodingAgentHatch(props: { changeset: ChangesetRecord }) {
+export function CodingAgentHatch(props: { changeset: ChangesetRecord; onHandedOff?: () => void }) {
   const [clis, setClis] = useState<CodingAgentCliOption[]>([]);
   const [canLaunch, setCanLaunch] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(readPreferredCli);
@@ -72,7 +72,8 @@ export function CodingAgentHatch(props: { changeset: ChangesetRecord }) {
     setStatus(null);
     try {
       const opened = await handOffChangeset(props.changeset.projectId, props.changeset.sessionId, cli.id);
-      setStatus({ tone: 'done', text: `Opened ${cli.name} in ${opened.terminal?.name ?? 'Terminal'} with what the reviser found.` });
+      setStatus({ tone: 'done', text: `Opened ${cli.name} in ${opened.terminal?.name ?? 'Terminal'} with what the reviser found. Nothing is left to accept here.` });
+      props.onHandedOff?.();
     } catch (caught) {
       setStatus({ tone: 'error', text: (caught as Error).message || `Could not open ${cli.name}.` });
     } finally {
