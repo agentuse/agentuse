@@ -92,9 +92,6 @@ importers:
       jq-wasm:
         specifier: 3.0.0-jq-1.8.2
         version: 3.0.0-jq-1.8.2
-      lucide-preact:
-        specifier: ^1.38.0
-        version: 1.38.0(preact@10.29.2)
       minimatch:
         specifier: ^10.1.1
         version: 10.1.1
@@ -135,6 +132,9 @@ importers:
       '@types/dockerode':
         specifier: ^4.0.1
         version: 4.0.1
+      lucide-preact:
+        specifier: ^1.38.0
+        version: 1.38.0(preact@10.29.2)
       preact:
         specifier: ^10.29.2
         version: 10.29.2

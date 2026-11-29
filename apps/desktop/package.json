@@ -36,7 +36,11 @@
     "asar": true,
     "asarUnpack": [
       "node_modules/esbuild/**",
-      "node_modules/@esbuild/**"
+      "node_modules/@esbuild/**",
+      "node_modules/tree-sitter-bash/**"
+    ],
+    "electronLanguages": [
+      "en"
     ],
     "npmRebuild": false,
     "forceCodeSigning": false,
@@ -81,7 +85,13 @@
       "!node_modules/agentuse/design-qa/**",
       "!node_modules/agentuse/design-qa.md",
       "!node_modules/agentuse/AGENTS.md",
-      "!node_modules/agentuse/CLAUDE.md"
+      "!node_modules/agentuse/CLAUDE.md",
+      "!**/*.map",
+      "!node_modules/typescript/lib/_tsc.js",
+      "!node_modules/typescript/lib/*/diagnosticMessages.generated.json",
+      "!node_modules/tree-sitter-bash/src/**",
+      "!node_modules/tree-sitter-bash/prebuilds/**",
+      "!node_modules/tree-sitter-bash/bindings/**"
     ],
     "extraFiles": [
       {

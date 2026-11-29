@@ -21,6 +21,18 @@ describe("desktop dependency packaging", () => {
     ]));
   });
 
+  it("keeps files the packaged runtime never loads out of the app", async () => {
+    const manifest = await Bun.file(join(desktopRoot, "package.json")).json();
+    expect(manifest.build.electronLanguages).toEqual(["en"]);
+    expect(manifest.build.asarUnpack).toContain("node_modules/tree-sitter-bash/**");
+    expect(manifest.build.files).toEqual(expect.arrayContaining([
+      "!**/*.map",
+      "!node_modules/typescript/lib/_tsc.js",
+      "!node_modules/tree-sitter-bash/src/**",
+      "!node_modules/tree-sitter-bash/prebuilds/**",
+    ]));
+  });
+
   it("force-includes only TypeScript standard-library declarations", () => {
     const typeScriptLib = dirname(require.resolve("typescript"));
     const standardLibraryDeclarations = readdirSync(typeScriptLib)

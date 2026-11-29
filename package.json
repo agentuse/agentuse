@@ -125,7 +125,6 @@
     "glob": "^11.0.3",
     "gray-matter": "^4.0.3",
     "jq-wasm": "3.0.0-jq-1.8.2",
-    "lucide-preact": "^1.38.0",
     "minimatch": "^10.1.1",
     "ora": "^9.0.0",
     "posthog-node": "^5.18.0",
@@ -144,6 +143,7 @@
     "@ai-sdk/devtools": "^0.0.1",
     "@types/bun": "^1.2.19",
     "@types/dockerode": "^4.0.1",
+    "lucide-preact": "^1.38.0",
     "preact": "^10.29.2",
     "preact-iso": "^2.12.0",
     "preact-render-to-string": "^6.7.0"
