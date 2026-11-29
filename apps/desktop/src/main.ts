@@ -809,6 +809,7 @@ async function acquireServer(allowReplacingExternal = false): Promise<void> {
       dashboardUrl = serverUrl(replacement);
       dashboardApiKey = inheritedApiKey;
       disconnectedExternalServer = replacement;
+      await writeExternalServerTarget(statePath, serverRegistryDirectory(), replacement);
       return;
     }
     throw new Error(`The external AgentUse backend at ${serverUrl(disconnectedExternalServer)} is not running. Desktop left its port available so the external server can restart. Use Start Server in Settings if you want Desktop to replace it.`);

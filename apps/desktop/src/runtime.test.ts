@@ -39,6 +39,18 @@ describe("desktop runtime helpers", () => {
     expect(candidates.map((candidate) => candidate.pid)).toEqual([1, 4]);
   });
 
+  it("reconnects after a restart moves the remembered project off the front of the list", () => {
+    const restarted = {
+      pid: 5, host: "127.0.0.1", port: 12233, projectRoot: "/new-first", startTime: 5, version: "1",
+      projects: [{ root: "/new-first" }, { root: "/a" }],
+    };
+    const otherDaemon = {
+      pid: 6, host: "127.0.0.1", port: 12233, projectRoot: "/z", startTime: 6, version: "1",
+      projects: [{ root: "/z" }],
+    };
+    expect(reconnectCandidates([restarted, otherDaemon], { port: 12233, projectRoot: "/a" })).toEqual([restarted]);
+  });
+
   it("does not replace a disconnected external server without an explicit request", () => {
     expect(serverAcquisitionMode({ port: 12233 })).toBe("reconnect-external");
     expect(serverAcquisitionMode({ port: 12233 }, true)).toBe("start-owned");

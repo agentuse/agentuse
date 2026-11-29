@@ -16,6 +16,7 @@ export interface RegisteredServer {
   logFile?: string;
   procStartedAt?: string;
   supervisor?: DesktopServerSupervisor;
+  projects?: { root: string }[];
 }
 
 export function serverRegistryDirectory(env: NodeJS.ProcessEnv = process.env): string {
@@ -69,6 +70,17 @@ export function sameServerEndpoint(left: ServerEndpoint, right: ServerEndpoint):
 }
 
 /**
+ * A daemon's registry projectRoot is only its first project, so a restart that
+ * reorders or adds projects changes it. The same daemon still serves the
+ * remembered project somewhere in its list.
+ */
+function servesRememberedEndpoint(candidate: RegisteredServer, previous: ServerEndpoint): boolean {
+  if (candidate.port !== previous.port) return false;
+  return candidate.projectRoot === previous.projectRoot
+    || (candidate.projects ?? []).some((project) => project.root === previous.projectRoot);
+}
+
+/**
  * Prefer a restarted daemon on the endpoint Desktop was already using. A
  * supervisor can leave the old registry entry visible while the replacement
  * is starting, so callers still need to probe every returned candidate.
@@ -78,7 +90,7 @@ export function reconnectCandidates(
   previous: ServerEndpoint,
 ): RegisteredServer[] {
   return servers
-    .filter((candidate) => isLocalServer(candidate) && sameServerEndpoint(candidate, previous))
+    .filter((candidate) => isLocalServer(candidate) && servesRememberedEndpoint(candidate, previous))
     .sort((left, right) => left.startTime - right.startTime);
 }
 
