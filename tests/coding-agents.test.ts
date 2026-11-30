@@ -110,6 +110,15 @@ describe('coding agents', () => {
     expect(statuses.map((s) => [s.command, s.state])).toEqual([['/agentuse', 'set-up'], [undefined, 'set-up']]);
   });
 
+  it('gives setup and Home one hint: what to type once set up, else where it runs', async () => {
+    writeFileSync(path.join(home, '.claude.json'), '{}');
+    mkdirSync(path.join(home, '.codex'));
+    expect((await codingAgentStatuses(target, home)).map((s) => s.hint)).toEqual(['App or terminal', 'App or terminal']);
+    await setUpCodingAgent('claude-code', target, home);
+    await setUpCodingAgent('codex', target, home);
+    expect((await codingAgentStatuses(target, home)).map((s) => s.hint)).toEqual(['Or type /agentuse, then pick automate from the menu', 'App or terminal']);
+  });
+
   it("never touches a person's own automate or triage skill", async () => {
     const skills = ['automate', 'triage'].map((name) => path.join(home, '.claude', 'skills', name, 'SKILL.md'));
     for (const skill of skills) {

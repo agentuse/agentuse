@@ -247,6 +247,16 @@ async function dashboardApi<T>(path: string, init: RequestInit = {}): Promise<T>
 type SetupProjectInfo = { id: string; path: string; agentCount?: number; about?: { name?: string } };
 const projectName = (project: SetupProjectInfo): string => project.about?.name ?? project.id;
 
+/** The folder of the project setup picked, or of the default one. */
+async function setupProjectPath(): Promise<string> {
+  const info = await dashboardApi<{ projects: SetupProjectInfo[]; default?: string }>("/api");
+  const project = info.projects.find((candidate) => candidate.id === setupProject?.id)
+    ?? info.projects.find((candidate) => candidate.id === info.default)
+    ?? info.projects[0];
+  if (!project) throw new Error("There's no project yet.");
+  return project.path;
+}
+
 /** The project new agents go in: the default one, or my-agents made now. */
 async function ensureSetupProject(): Promise<string> {
   const info = await dashboardApi<{ projects: SetupProjectInfo[]; default?: string }>("/api");
@@ -491,6 +501,11 @@ function registerDesktopIpc(): void {
     assertSetupSender(event);
     const project = await ensureSetupProject();
     return { project, dashboardUrl: dashboardUrl!, mcpUrl: `${dashboardUrl!.replace(/\/+$/u, "")}/mcp` };
+  });
+  ipcMain.handle("agentuse:setup:show-project", async (event) => {
+    assertSetupSender(event);
+    const failure = await shell.openPath(await setupProjectPath());
+    if (failure) throw new Error(failure);
   });
   // Through the local server: it owns the address
   // (read from the builtin skills, which this bundle cannot resolve).

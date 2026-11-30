@@ -37,6 +37,8 @@ contextBridge.exposeInMainWorld("agentuseSetup", Object.freeze({
   chooseProjectFolder: (): Promise<{ path: string; display: string } | null> => ipcRenderer.invoke("agentuse:setup:choose-project-folder"),
   useProject: (choice: { kind: "new" } | { kind: "existing"; path: string }): Promise<{ project: string }> => ipcRenderer.invoke("agentuse:setup:use-project", choice),
   prepareReady: (): Promise<DesktopSetupReady> => ipcRenderer.invoke("agentuse:setup:prepare-ready"),
+  /** Opens the project's folder in Finder; the managed one is hidden under ~/.agentuse. */
+  showProject: (): Promise<void> => ipcRenderer.invoke("agentuse:setup:show-project"),
   copyText: (text: string): Promise<void> => ipcRenderer.invoke("agentuse:setup:copy", text),
   codingAgents: (): Promise<CodingAgentStatus[]> => ipcRenderer.invoke("agentuse:setup:coding-agents"),
   setUpAgent: (id: string): Promise<CodingAgentStatus[]> => ipcRenderer.invoke("agentuse:setup:set-up-agent", id),

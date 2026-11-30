@@ -401,7 +401,7 @@
     </div>
     <ul class="checklist">
       <li><span class="mark" id="local-ai-mark" aria-hidden="true">✓</span><span id="local-ai">AI</span></li>
-      <li><span class="mark" aria-hidden="true">✓</span><span>Project: <span id="local-project">my-agents</span> · <button class="link" type="button" id="project-change">Change</button></span></li>
+      <li><span class="mark" aria-hidden="true">✓</span><span>Project: <span id="local-project">my-agents</span> · <button class="link" type="button" id="project-show">Show in Finder</button> · <button class="link" type="button" id="project-change">Change</button></span></li>
       <li><span class="mark" aria-hidden="true">✓</span><span>Runs in the background</span></li>
     </ul>
     <div class="agents" data-apps></div>
@@ -584,6 +584,7 @@
         const head = el("div", undefined, "agents-head");
         head.append(el("span", "Connect your AI assistant", "card-title"), el("span", "Then go back to a chat where it did a job for you and say: “Use AgentUse to automate this.”", "card-copy"));
         const list = el("ul", undefined, "apps");
+        if (agents.length === 0) list.append(el("li", "Looking for Claude Code and Codex on this Mac…", "footer-hint"));
         for (const agent of agents) {
           const installed = agent.state !== "not-installed";
           const action = el("span", undefined, "app-action");
@@ -610,7 +611,7 @@
             });
             action.append(button);
           }
-          list.append(appCard(agent.name, agent.state === "set-up" && agent.command ? `You can also type ${agent.command}, then pick automate` : agent.where, action, !installed));
+          list.append(appCard(agent.name, agent.hint, action, !installed));
         }
         for (const chat of state.cloudEnabled ? CHAT_APPS : []) {
           const action = el("span", undefined, "app-action");
@@ -790,6 +791,7 @@
       $("local-project").textContent = ready?.project ?? "my-agents";
       $("ready-local-cloud-hint").hidden = !state.cloudEnabled;
       $("project-change").disabled = !ready;
+      $("project-show").disabled = !ready;
       // The server starts in the background; say so instead of a greyed button.
       for (const button of document.querySelectorAll("[data-needs-ready]")) {
         button.dataset.label ??= button.textContent;
@@ -941,6 +943,7 @@
         renderProject();
       });
     }
+    $("project-show").addEventListener("click", () => bridge.showProject().catch(fail));
     $("project-change").addEventListener("click", () => {
       show("step-project");
       renderProject();

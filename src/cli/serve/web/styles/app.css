@@ -12049,8 +12049,6 @@ html[data-page="draft-panel"] .app-route {
 .tutorial-chat { display: flex; justify-content: flex-end; max-width: 520px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .tutorial-chat-bubble { padding: 8px 14px; border-radius: 16px 16px 4px 16px; background: var(--surface); border: 1px solid var(--line-strong); color: var(--fg); font-size: 14px; overflow-wrap: anywhere; }
 .no-agents button:focus-visible, .no-agents a:focus-visible, .connect-apps button:focus-visible { outline: 2px solid var(--cyan-border); outline-offset: 2px; }
-.no-agents-more { margin: 0; border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted-3); font-size: var(--font-size-caption); }
-.no-agents-more a { color: var(--fg); }
 .no-agents-copy { display: flex; gap: 8px; align-items: center; margin-top: auto; }
 .no-agents-copy code { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); overflow-wrap: anywhere; user-select: all; }
 .no-agents-copy button { padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: none; color: var(--fg); font: inherit; font-size: var(--font-size-caption); cursor: pointer; }

@@ -49,7 +49,7 @@ export function AssistantCards(props: { agents: ReturnType<typeof useCodingAgent
           <li key={agent.id} class={agent.state === 'not-installed' ? 'is-missing' : undefined}>
             <span class="coding-agents-name">
               <strong>{agent.name}</strong>
-              <span>{agent.where}</span>
+              <span>{agent.hint}</span>
             </span>
             <span class="assistant-cards-action">
               {agent.state === 'not-installed'

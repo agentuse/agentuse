@@ -30,6 +30,8 @@ export interface CodingAgentStatus {
   outdatedBecause?: 'address' | 'skills';
   /** Where people use it: its Mac app or the terminal, which share one config. */
   where: string;
+  /** The line under its name in setup and on Home: what to type once set up, else where it runs. */
+  hint: string;
 }
 
 /** The MCP server to add: this daemon's `/mcp`, and its operator key when it has one. */
@@ -194,6 +196,12 @@ export function appFolders(home = homedir()): string[] {
 }
 
 async function statusOf(agent: CodingAgent, target: McpTarget, home: string, appDirs: readonly string[]): Promise<CodingAgentStatus> {
+  const status = await stateOf(agent, target, home, appDirs);
+  const hint = status.state === 'set-up' && agent.command ? `Or type ${agent.command}, then pick automate from the menu` : agent.where;
+  return { ...status, hint };
+}
+
+async function stateOf(agent: CodingAgent, target: McpTarget, home: string, appDirs: readonly string[]): Promise<Omit<CodingAgentStatus, 'hint'>> {
   const file = agent.configFile(home);
   const base = {
     id: agent.id,

@@ -62,10 +62,6 @@ export function NoAgentsYet(props: { noProjects: boolean }) {
           </div>
         </li>
       </ol>
-
-      <p class="no-agents-more">
-        {chatApps ? 'Use Claude or ChatGPT on the web, or Cursor? ' : 'Use Cursor or another app? '}<a href="/settings?tab=apps">{chatApps ? 'Connect them in Settings' : 'Connect it in Settings'}</a>.
-      </p>
     </section>
   );
 }
