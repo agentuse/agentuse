@@ -20,4 +20,10 @@ describe('build-info', () => {
       version: '0.20.0-dev.22+cf0ce07', baseVersion: '0.20.0', dev: true, commit: 'cf0ce07', commitsSinceTag: 22, dirty: true,
     })).toBe('0.20.0-dev.22+cf0ce07 (local, 22 commits after v0.20.0, uncommitted changes)');
   });
+
+  test('--version line names a copied dev build', () => {
+    expect(formatVersionLine({
+      version: '0.25.0-dev.26+deb94f3', baseVersion: '0.25.0', dev: true, stamped: true, commit: 'deb94f3', commitsSinceTag: 26, dirty: false,
+    })).toBe('0.25.0-dev.26+deb94f3 (dev build, 26 commits after v0.25.0)');
+  });
 });

@@ -9,8 +9,10 @@ export interface BuildInfo {
   version: string;
   /** package.json version, always plain semver. */
   baseVersion: string;
-  /** True when running from a git checkout (npm link / local build), not a published package. */
+  /** True when running from a git checkout (npm link / local build) or a copy of an unreleased build (the Mac app), not a published package. */
   dev: boolean;
+  /** True when the dev details come from the build stamp, not a live git checkout. */
+  stamped?: boolean;
   /** Short commit hash of the checkout, when git could tell us. */
   commit?: string;
   /** Commits on top of the last release tag, when git could tell us. */
@@ -35,6 +37,9 @@ function findPackageRoot(): string | null {
   }
   return null;
 }
+
+/** Written into dist/ by scripts/stamp-build.ts for unreleased builds. */
+export const BUILD_STAMP_FILE = 'build-info.json';
 
 const DESCRIBE_RE = /^v?(\d+\.\d+\.\d+)-(\d+)-g([0-9a-f]+)(-dirty)?$/;
 
@@ -84,13 +89,30 @@ export function isDevCheckout(): boolean {
   return devCheckoutRoot() !== null;
 }
 
+function readBuildStamp(): ReturnType<typeof parseDescribe> {
+  const root = findPackageRoot();
+  if (!root) return null;
+  try {
+    const stamp: unknown = JSON.parse(readFileSync(join(root, 'dist', BUILD_STAMP_FILE), 'utf8'));
+    if (!stamp || typeof stamp !== 'object') return null;
+    const { commit, commitsSinceTag, dirty } = stamp as Record<string, unknown>;
+    if (typeof commit !== 'string' || typeof commitsSinceTag !== 'number') return null;
+    return { commit, commitsSinceTag, dirty: dirty === true };
+  } catch {
+    return null;
+  }
+}
+
 /** Version plus whether this is an unreleased checkout. Computed once per process. */
 export function getBuildInfo(): BuildInfo {
   if (cached) return cached;
   const root = devCheckoutRoot();
   const dev = root !== null;
   if (!dev) {
-    cached = { version: packageVersion, baseVersion: packageVersion, dev: false };
+    const stamp = readBuildStamp();
+    cached = stamp
+      ? { version: formatDevVersion(packageVersion, stamp), baseVersion: packageVersion, dev: true, stamped: true, ...stamp }
+      : { version: packageVersion, baseVersion: packageVersion, dev: false };
     return cached;
   }
   const git = describeCheckout(root);
@@ -101,7 +123,7 @@ export function getBuildInfo(): BuildInfo {
 /** Human line for `--version`: `0.20.0-dev.22+cf0ce07 (local, 22 commits after v0.20.0)`. */
 export function formatVersionLine(info: BuildInfo = getBuildInfo()): string {
   if (!info.dev) return info.version;
-  const parts = ['local'];
+  const parts = [info.stamped ? 'dev build' : 'local'];
   if (info.commitsSinceTag !== undefined) parts.push(`${info.commitsSinceTag} commits after v${info.baseVersion}`);
   if (info.dirty) parts.push('uncommitted changes');
   return `${info.version} (${parts.join(', ')})`;
