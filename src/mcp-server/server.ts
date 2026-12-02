@@ -51,6 +51,7 @@ const ALLOWED_DAEMON_ROUTES: ReadonlyArray<readonly ['GET' | 'POST', RegExp]> = 
   ['GET', /^\/projects\/[^/]+\/context$/u],
   ['GET', /^\/projects\/[^/]+\/files$/u],
   ['POST', /^\/run$/u],
+  ['GET', /^\/projects\/[^/]+\/changesets$/u],
   ['POST', /^\/projects\/[^/]+\/changesets$/u],
   // mock-test only: never test-run, which runs non-gated tools for real.
   ['POST', /^\/projects\/[^/]+\/changesets\/[^/]+\/mock-test$/u],
@@ -263,6 +264,18 @@ interface ChatChangesetResponse {
   reviewHref: string;
   applyBlockers?: string[];
 }
+
+interface ChangesetListResponse {
+  changesets: Array<ChatChangesetResponse['changeset'] & {
+    authoringModel: string;
+    createdAt: number;
+    updatedAt: number;
+    reviewHref: string;
+  }>;
+}
+
+/** Statuses a person can still review: the ones list_drafts shows. */
+const OPEN_DRAFT_STATUSES = new Set(['running', 'proposed', 'no-change']);
 
 const fileInput = z.array(z.object({
   path: z.string().min(1).max(400).describe('Project-relative, e.g. agents/weekly-digest.agentuse'),
@@ -617,7 +630,8 @@ export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: { link
     description: 'Save a new agent (its .agentuse file plus any helper files) as a draft for the user to review. '
       + 'Nothing runs and nothing goes live: the user opens review_url to test it and turn it on. '
       + 'Files are checked like any AgentUse agent; if they are rejected, fix them and call again. '
-      + 'To change a draft after the user comments, call again with its draft_id.',
+      + 'To change a draft after the user comments, call again with its draft_id. '
+      + 'Sending the same entry file again without draft_id updates its open draft instead of starting a second one.',
     inputSchema: {
       project: z.string().describe('Project id'),
       goal: z.string().min(1).max(12_000).describe('What the user wants automated, in their words'),
@@ -639,6 +653,42 @@ export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: { link
     });
     const { id, ...rest } = draft;
     return ok(`Draft saved. The user reviews it and turns it on here:\n${draft.review_url}`, { draft_id: id, ...rest });
+  }));
+
+  server.registerTool('list_drafts', {
+    title: 'List drafts',
+    description: 'Drafts and proposed fixes in a project still waiting for review, newest first, with their ids and review links. '
+      + 'Use it to find a draft_id or fix_id again, e.g. after draft_agent or propose_fix timed out.',
+    inputSchema: {
+      project: z.string().describe('Project id'),
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, guarded(async ({ project }) => {
+    const [{ changesets }, roots] = await Promise.all([
+      daemon.get<ChangesetListResponse>(`/projects/${encodeURIComponent(project)}/changesets`),
+      projectRoots(),
+    ]);
+    const base = getApprovalBaseUrl(roots.get(project)).replace(/\/$/u, '');
+    const drafts = changesets
+      .filter((changeset) => OPEN_DRAFT_STATUSES.has(changeset.status))
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .map((changeset) => {
+        const proposal = changeset.proposals.at(-1);
+        return {
+          id: changeset.sessionId,
+          kind: changeset.mode === 'create' ? 'draft' : 'fix',
+          ...(proposal?.entry && { entry: proposal.entry }),
+          ...(changeset.target?.name && { agent: changeset.target.name }),
+          ...(proposal?.reply && { summary: proposal.reply }),
+          status: changeset.status,
+          author: changeset.authoringModel,
+          created: new Date(changeset.createdAt).toISOString(),
+          updated: new Date(changeset.updatedAt).toISOString(),
+          review_url: link(`${base}${changeset.reviewHref}`),
+        };
+      });
+    const lines = drafts.map((draft) => `${draft.id} ${draft.kind} ${draft.entry ?? draft.agent ?? ''} (${draft.status}, ${draft.updated})`);
+    return ok(drafts.length ? lines.join('\n') : 'No drafts or fixes are waiting for review.', { project, drafts });
   }));
 
   server.registerTool('test_draft', {

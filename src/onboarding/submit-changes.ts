@@ -12,9 +12,8 @@
  */
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
-import { isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
+import { isAbsolute, join, posix, relative, resolve } from 'node:path';
 import type { Tool } from 'ai';
-import { glob } from 'glob';
 import { z } from 'zod';
 import { appendChangesetProposal, readChangesetRecord } from '../agents/changeset.js';
 import {
@@ -24,6 +23,7 @@ import {
   type ChangesetMode,
 } from '../agents/changeset-types.js';
 import { validateChangesetFiles, type ChangesetInputFile } from '../agents/changeset-validate.js';
+import { scanAgentFiles } from '../watcher/file-watcher.js';
 
 export const SUBMIT_CHANGES_TOOL = 'submit_changes';
 
@@ -108,10 +108,6 @@ function sha256(content: string): string {
   return createHash('sha256').update(content, 'utf8').digest('hex');
 }
 
-function toPosix(value: string): string {
-  return value.split(sep).join('/');
-}
-
 /** Every staged file under the edit folder, as project-relative posix paths. */
 async function listStagedFiles(editRoot: string): Promise<string[]> {
   const walk = async (dir: string, prefix: string): Promise<string[]> => {
@@ -166,15 +162,10 @@ export function projectFileReader(scopeRoot: string): (relPath: string) => Promi
   };
 }
 
-export async function listProjectAgents(scopeRoot: string): Promise<string[]> {
-  const matches = await glob('**/*.agentuse', {
-    cwd: scopeRoot,
-    nodir: true,
-    dot: true,
-    follow: false,
-    ignore: ['.agentuse/**', 'node_modules/**', '.git/**'],
-  });
-  return matches.map(toPosix).sort();
+/** The agents the dashboard lists: generated and git-ignored folders are
+ *  pruned, so a monorepo's nested node_modules are never walked. */
+export function listProjectAgents(scopeRoot: string): Promise<string[]> {
+  return scanAgentFiles(scopeRoot);
 }
 
 /**

@@ -156,6 +156,11 @@ export async function revisionRoutes(ctx: ServeContext, rq: ServeRequest): Promi
        client wrote, saved as a change set waiting for review. Validated like
        an authoring session's submit_changes; nothing goes live until a person
        applies it on the review page. */
+    const reviewHrefWithToken = (projectId: string, sessionId: string): string => {
+      const token = sessionViewToken(sessionId, apiKey);
+      return `${changesetReviewHref(projectId, sessionId)}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+    };
+
     const submitChangesetFromChat = async (
       res: ServerResponse,
       project: Project,
@@ -231,14 +236,13 @@ export async function revisionRoutes(ctx: ServeContext, rq: ServeRequest): Promi
           reconcile: (existing) => reconcileChangesetRecord(project, existing),
         });
         wakeListHubs();
-        const token = sessionViewToken(record.sessionId, apiKey);
         const latest = latestChangesetProposal(record);
         sendJSON(res, existingId ? 200 : 201, {
           success: true,
           changeset: changesetListSummary(record),
           // Whether a typed yes (or the chat card's Turn on) may apply it.
           applyBlockers: latest ? chatApplyBlockers(latest) : [],
-          reviewHref: `${changesetReviewHref(project.id, record.sessionId)}${token ? `?token=${encodeURIComponent(token)}` : ''}`,
+          reviewHref: reviewHrefWithToken(project.id, record.sessionId),
         });
       } catch (error) {
         if (!(error instanceof ChatChangesetError)) throw error;
@@ -855,7 +859,13 @@ export async function revisionRoutes(ctx: ServeContext, rq: ServeRequest): Promi
             project.root,
             target ? { targetPath: target } : {},
           )).map((record) => reconcileChangesetRecord(project, record)));
-          sendJSON(res, 200, { success: true, changesets: records.map(changesetListSummary) });
+          sendJSON(res, 200, {
+            success: true,
+            changesets: records.map((record) => ({
+              ...changesetListSummary(record),
+              reviewHref: reviewHrefWithToken(project.id, record.sessionId),
+            })),
+          });
           return;
         }
 

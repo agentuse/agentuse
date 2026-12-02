@@ -75,6 +75,14 @@ const passingSet: ChangesetInputFile[] = [
   file({ path: 'agents/collect.py', content: script }),
 ];
 
+describe('changeset project scan', () => {
+  it('lists the other project agents only when the set modifies a file', async () => {
+    let scans = 0;
+    await validateChangesetFiles(input({ files: passingSet, listProjectAgents: async () => { scans += 1; return []; } }));
+    expect(scans).toBe(0);
+  });
+});
+
 describe('changeset path policy', () => {
   it('accepts ordinary project-relative paths', () => {
     expect(isChangesetPathAllowed('agents/manager.agentuse').allowed).toBe(true);

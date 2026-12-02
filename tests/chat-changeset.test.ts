@@ -66,6 +66,18 @@ describe('chat change sets', () => {
     expect(await Bun.file(join(root, 'agents', 'daily.agentuse')).exists()).toBe(false);
   });
 
+  it('updates the open draft when a chat resends the same entry without its id', async () => {
+    const first = await submit();
+    const resent = await submit({ files: [{ path: 'agents/daily.agentuse', content: agent('Write two lines about today.') }] });
+    expect(resent.sessionId).toBe(first.sessionId);
+    expect(resent.proposals).toHaveLength(2);
+    const identical = await submit({ files: [{ path: 'agents/daily.agentuse', content: agent('Write two lines about today.') }] });
+    expect(identical.sessionId).toBe(first.sessionId);
+    expect(identical.proposals).toHaveLength(2);
+    const other = await submit({ entry: 'agents/weekly.agentuse', files: [{ path: 'agents/weekly.agentuse', content: agent('Write a weekly line.') }] });
+    expect(other.sessionId).not.toBe(first.sessionId);
+  });
+
   it('marks an existing file as a modify against its current content', async () => {
     const record = await submit({
       mode: 'revise',

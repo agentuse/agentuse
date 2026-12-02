@@ -347,7 +347,7 @@ export const MCP_TOOL_CATALOG = [
   {
     "name": "draft_agent",
     "title": "Draft agent",
-    "description": "Save a new agent (its .agentuse file plus any helper files) as a draft for the user to review. Nothing runs and nothing goes live: the user opens review_url to test it and turn it on. Files are checked like any AgentUse agent; if they are rejected, fix them and call again. To change a draft after the user comments, call again with its draft_id.",
+    "description": "Save a new agent (its .agentuse file plus any helper files) as a draft for the user to review. Nothing runs and nothing goes live: the user opens review_url to test it and turn it on. Files are checked like any AgentUse agent; if they are rejected, fix them and call again. To change a draft after the user comments, call again with its draft_id. Sending the same entry file again without draft_id updates its open draft instead of starting a second one.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -433,6 +433,34 @@ export const MCP_TOOL_CATALOG = [
         "resourceUri": "ui://agentuse/draft-card"
       },
       "ui/resourceUri": "ui://agentuse/draft-card"
+    }
+  },
+  {
+    "name": "list_drafts",
+    "title": "List drafts",
+    "description": "Drafts and proposed fixes in a project still waiting for review, newest first, with their ids and review links. Use it to find a draft_id or fix_id again, e.g. after draft_agent or propose_fix timed out.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string",
+          "description": "Project id"
+        }
+      },
+      "required": [
+        "project"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
     }
   },
   {

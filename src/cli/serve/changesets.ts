@@ -291,7 +291,16 @@ export async function submitChatChangeset(input: ChatChangesetInput): Promise<Ch
     if (existing.mode !== input.mode || existing.target?.path !== input.target?.path) {
       throw new ChatChangesetError('CHANGESET_MISMATCH', 'This change set is for a different agent');
     }
-  } else if (input.mode === 'revise') {
+  } else if (input.mode === 'create') {
+    // A chat that lost the answer (a timeout) resends without the id. The
+    // entry file names the draft: two open drafts of one new file could never
+    // both be applied, so the resend updates the open one.
+    existing = (await listChangesetRecords(input.projectRoot))
+      .filter((record) => record.origin === 'chat' && record.mode === 'create'
+        && (record.status === 'proposed' || record.status === 'no-change')
+        && record.proposals.at(-1)?.entry === entry)
+      .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  } else {
     if (!input.target) throw new ChatChangesetError('CHANGESET_TARGET_REQUIRED', 'Name the agent this fix changes');
     const records = await listChangesetRecords(input.projectRoot, { targetPath: input.target.path });
     const conflict = activeChangesetForTarget(

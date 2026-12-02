@@ -74,10 +74,34 @@ describe('agentuse MCP server', () => {
     client = await connect(fakeDaemon({}).daemon);
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual(
-      ['apply_draft', 'draft_agent', 'get_agent', 'get_project', 'get_run_step', 'get_session', 'get_workflow', 'list_agents', 'list_problems', 'list_projects', 'list_sessions', 'propose_fix', 'read_project_file', 'run_agent', 'test_draft'],
+      ['apply_draft', 'draft_agent', 'get_agent', 'get_project', 'get_run_step', 'get_session', 'get_workflow', 'list_agents', 'list_drafts', 'list_problems', 'list_projects', 'list_sessions', 'propose_fix', 'read_project_file', 'run_agent', 'test_draft'],
     );
     const readOnly = tools.filter((tool) => tool.annotations?.readOnlyHint).map((tool) => tool.name);
-    expect(readOnly.sort()).toEqual(['get_agent', 'get_project', 'get_run_step', 'get_session', 'get_workflow', 'list_agents', 'list_problems', 'list_projects', 'list_sessions', 'read_project_file']);
+    expect(readOnly.sort()).toEqual(['get_agent', 'get_project', 'get_run_step', 'get_session', 'get_workflow', 'list_agents', 'list_drafts', 'list_problems', 'list_projects', 'list_sessions', 'read_project_file']);
+  });
+
+  it('lists drafts still waiting for review, newest first, with review links', async () => {
+    const changeset = (sessionId: string, status: string, updatedAt: number, entry: string) => ({
+      sessionId, status, mode: 'create', authoringModel: 'Claude (chat)', createdAt: updatedAt, updatedAt,
+      proposals: [{ index: 1, entry, reply: `Drafts ${entry}`, files: [] }],
+      reviewHref: `/projects/eng/changesets/${sessionId}?token=t`,
+    });
+    client = await connect(fakeDaemon({
+      'GET ': serverInfo,
+      'GET /projects/eng/changesets': () => ({
+        changesets: [
+          changeset('OLD', 'proposed', Date.parse('2026-12-01T09:00:00Z'), 'agents/a.agentuse'),
+          changeset('DONE', 'applied', Date.parse('2026-12-02T08:00:00Z'), 'agents/b.agentuse'),
+          changeset('NEW', 'proposed', Date.parse('2026-12-02T09:00:00Z'), 'agents/c.agentuse'),
+        ],
+      }),
+    }).daemon);
+    const result = await call('list_drafts', { project: 'eng' });
+    expect(result.structuredContent?.drafts.map((draft: { id: string }) => draft.id)).toEqual(['NEW', 'OLD']);
+    expect(result.structuredContent?.drafts[0]).toMatchObject({
+      kind: 'draft', entry: 'agents/c.agentuse', status: 'proposed',
+      review_url: 'http://agentuse.test/projects/eng/changesets/NEW?token=t',
+    });
   });
 
   it('lists projects by name without their paths', async () => {

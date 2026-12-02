@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- **A chat saves agent drafts in a second or two, and a retry no longer adds a copy.** `draft_agent` and `propose_fix` used to search the whole project folder for other agents on every save, nested `node_modules` included, so in a large repository a save could take a minute and the chat gave up while AgentUse still saved the draft. They now find agents the way the dashboard does, and only when the change edits existing files. Sending the same new agent file again updates its open draft instead of starting another, and the new `list_drafts` tool gives a chat the ids and review links of drafts still waiting, so it can pick up one whose answer it lost.
 - **The Schedules page and Home load faster and AgentUse uses less CPU in the background.** Working out each schedule's runs for the next day no longer looks months ahead first, so the schedules list answers in about 20 ms instead of 300 ms, and an idle AgentUse with dozens of schedules is busy about 2% of the time instead of 12%.
 
 ## [0.25.0] - 2026-11-21

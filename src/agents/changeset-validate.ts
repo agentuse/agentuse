@@ -571,11 +571,11 @@ export async function validateChangesetFiles(input: ValidateChangesetFilesInput)
   //    outside the agent folder, and files other project agents also use.
   const anchor = normalizeRelative(input.target?.path ?? entry);
   const anchorDir = posix.dirname(anchor) === '.' ? '' : posix.dirname(anchor);
-  const projectAgents = (await input.listProjectAgents())
-    .map(normalizeRelative)
-    .filter((path) => !changesetPaths.has(path));
   const usersByPath = new Map<string, string[]>();
   if (files.some((file) => file.op === 'modify')) {
+    const projectAgents = (await input.listProjectAgents())
+      .map(normalizeRelative)
+      .filter((path) => !changesetPaths.has(path));
     for (const agentPath of projectAgents) {
       const source = await input.readProjectFile(agentPath);
       if (source === undefined) continue;
