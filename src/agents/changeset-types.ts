@@ -8,7 +8,8 @@
  * This file holds types and path helpers only, so the record, validator,
  * apply, mount, and tool modules can be built against one contract.
  */
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
 import { getProjectDirSync } from '../storage/paths.js';
 
 export type ChangesetMode = 'create' | 'revise';
@@ -171,6 +172,20 @@ export function changesetEditRoot(projectRoot: string, sessionId: string): strin
 export function changesetShadowRoot(projectRoot: string, sessionId: string): string {
   assertChangesetId(sessionId);
   return join(changesetDir(projectRoot), sessionId, 'shadow');
+}
+
+/**
+ * The project file a test run's shadow copy stands for, or undefined when
+ * `path` is not inside a change set's shadow root. The shadow mirrors the
+ * record's scope root, so `shadow/agents/x.agentuse` is `<scopeRoot>/agents/x.agentuse`.
+ * Ids derived from the file (a `store: true` store name) must use this path:
+ * the shadow lives in the AgentUse data dir, outside the project.
+ */
+export function changesetShadowSource(projectRoot: string, path: string): string | undefined {
+  const [sessionId, shadow, ...rest] = relative(changesetDir(projectRoot), resolve(path)).split(sep);
+  if (!sessionId || shadow !== 'shadow' || rest.length === 0 || !ULID.test(sessionId)) return undefined;
+  const record = JSON.parse(readFileSync(changesetRecordPath(projectRoot, sessionId), 'utf8')) as { scopeRoot?: string };
+  return join(record.scopeRoot ?? projectRoot, ...rest);
 }
 
 /** `<changesetDir>/<id>/base.json` — `{ [path]: baseHash }` recorded by the overlay on first write. */

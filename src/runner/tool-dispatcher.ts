@@ -30,7 +30,7 @@ import type {
   ToolResultEvent,
 } from '../plugin/types';
 import {
-  codeModeOverloads,
+  selectCodeModeOverload,
   hasTrustedOutputSchema,
   markToolDispatchExecution,
   readPrevalidatedTrustedOutput,
@@ -636,26 +636,20 @@ export class ToolDispatcher {
     // Select and validate the executable overload contract before the effect.
     // Declaration-only overloads may be printed for TypeScript, but they can
     // never choose a runtime result schema after a side effect has completed.
-    let selectedOverload: ReturnType<typeof codeModeOverloads>[number] | undefined;
+    const selectedOverload = outputContract
+      ? await awaitAbortable(selectCodeModeOverload(tool, validatedInput), signal)
+      : undefined;
     let selectedOverloadContract: ReturnType<typeof aiSdk.asSchema> | undefined;
-    if (outputContract) {
-      for (const overload of codeModeOverloads(tool)) {
-        const overloadInput = aiSdk.asSchema(overload.inputSchema);
-        if (!overloadInput.validate) continue;
-        const inputValidation = await awaitAbortable(overloadInput.validate(validatedInput), signal);
-        if (!inputValidation.success) continue;
-        selectedOverload = overload;
-        selectedOverloadContract = aiSdk.asSchema(overload.outputSchema);
-        try {
-          await awaitAbortable(selectedOverloadContract.jsonSchema, signal);
-        } catch (error) {
-          if (signal?.aborted) throw signal.reason ?? error;
-          throw new Error(`Invalid Code Mode overload output schema for tool '${toolName}': ${toErrorMessage(error)}`);
-        }
-        if (!selectedOverloadContract.validate) {
-          throw new Error(`Code Mode overload for tool '${toolName}' has no runtime validator`);
-        }
-        break;
+    if (selectedOverload) {
+      selectedOverloadContract = aiSdk.asSchema(selectedOverload.outputSchema);
+      try {
+        await awaitAbortable(selectedOverloadContract.jsonSchema, signal);
+      } catch (error) {
+        if (signal?.aborted) throw signal.reason ?? error;
+        throw new Error(`Invalid Code Mode overload output schema for tool '${toolName}': ${toErrorMessage(error)}`);
+      }
+      if (!selectedOverloadContract.validate) {
+        throw new Error(`Code Mode overload for tool '${toolName}' has no runtime validator`);
       }
     }
 

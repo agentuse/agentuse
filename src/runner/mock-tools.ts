@@ -9,6 +9,7 @@ import { logger } from '../utils/logger';
 import { OUTCOME_TOOL_NAMES } from '../tools/report-outcome';
 import {
   hasTrustedOutputSchema,
+  selectCodeModeOverload,
   isToolDispatchExecution,
   prevalidatedTrustedOutput,
 } from '../tools/tool-contract';
@@ -440,14 +441,18 @@ function llmMockExecute(name: string, tool: Tool, mockModel: string) {
     const outputContract = hasTrustedOutputSchema(tool)
       ? aiSdk.asSchema(tool.outputSchema)
       : undefined;
+    // The dispatcher also holds the result to the overload this input selects,
+    // so the mock is asked for that narrower shape and checked against both.
+    const overload = outputContract ? await selectCodeModeOverload(tool, input) : undefined;
+    const overloadContract = overload ? aiSdk.asSchema(overload.outputSchema) : undefined;
     let schema: unknown;
     if (outputContract) {
       try {
-        schema = await outputContract.jsonSchema;
+        schema = await (overloadContract ?? outputContract).jsonSchema;
       } catch (error) {
         throw new Error(`Mock cannot use invalid output schema for '${name}': ${error instanceof Error ? error.message : String(error)}`);
       }
-      if (!outputContract.validate) {
+      if (!outputContract.validate || (overloadContract && !overloadContract.validate)) {
         throw new Error(`Mock cannot use trusted output schema for '${name}' without a runtime validator`);
       }
     }
@@ -469,6 +474,11 @@ function llmMockExecute(name: string, tool: Tool, mockModel: string) {
       if (!outputContract?.validate) {
         logger.debug(`[Mock] ${name} -> LLM-generated result`);
         return result;
+      }
+      const overloadValidation = overloadContract?.validate ? await overloadContract.validate(result) : undefined;
+      if (overloadValidation && !overloadValidation.success) {
+        lastError = overloadValidation.error.message;
+        continue;
       }
       const validation = await outputContract.validate(result);
       if (validation.success) {

@@ -165,6 +165,32 @@ describe("wrapToolsWithLLMMock", () => {
     expect((completeTextMock.mock.calls[0] as any[])[1].prompt).toContain('output schema');
   });
 
+  it('asks for and checks the output the input selects, as the dispatcher does', async () => {
+    // The union accepts both shapes; the overload for {full: true} only the second.
+    completeTextMock
+      .mockImplementationOnce(async () => '{"success":true,"count":1}')
+      .mockImplementationOnce(async () => '{"success":true,"items":[]}');
+    const wrapped = mod.wrapToolsWithLLMMock({ list: trustedOutputTool({
+      inputSchema: z.object({ full: z.boolean().optional() }),
+      outputSchema: z.union([
+        z.object({ success: z.literal(true), count: z.number() }),
+        z.object({ success: z.literal(true), items: z.array(z.unknown()) }),
+      ]),
+      execute: async () => ({ success: true as const, count: 0 }),
+    }, {
+      overloads: [{
+        inputSchema: z.object({ full: z.literal(true) }),
+        outputSchema: z.object({ success: z.literal(true), items: z.array(z.unknown()) }),
+      }],
+    }) });
+    const { ToolDispatcher } = await import('../src/runner/tool-dispatcher');
+    const dispatcher = new ToolDispatcher(wrapped);
+    await expect(dispatcher.dispatch('list', { full: true }, { toolCallId: 'mock-overload' }))
+      .resolves.toEqual({ success: true, items: [] });
+    expect(completeTextMock).toHaveBeenCalledTimes(2);
+    expect((completeTextMock.mock.calls[0] as any[])[1].prompt).not.toContain('"count"');
+  });
+
   it('does not reapply trusted output transforms through the dispatcher', async () => {
     let transforms = 0;
     const outputSchema = z.object({ value: z.number() })

@@ -89,6 +89,18 @@ export function codeModeOverloads(tool: Tool): readonly CodeModeOverload[] {
   return (tool as ToolWithTrustedOutput)[CODE_MODE_OVERLOADS] ?? [];
 }
 
+/**
+ * The overload a validated input selects: its output schema is the one the
+ * dispatcher holds the result to. The mock answers to the same one.
+ */
+export async function selectCodeModeOverload(tool: Tool, input: unknown): Promise<CodeModeOverload | undefined> {
+  for (const overload of codeModeOverloads(tool)) {
+    const validate = asSchema(overload.inputSchema).validate;
+    if (validate && (await validate(input)).success) return overload;
+  }
+  return undefined;
+}
+
 const APPROVAL_SCHEMA_MAX_CHARS = 128 * 1024;
 const APPROVAL_SCHEMA_MAX_NODES = 10_000;
 

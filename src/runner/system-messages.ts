@@ -1,5 +1,6 @@
 import { dirname, resolve } from 'path';
-import { computeAgentId, subagentToolName } from '../utils/agent-id';
+import { subagentToolName } from '../utils/agent-id';
+import { configuredStoreName } from '../store/index.js';
 import {
   buildAutonomousAgentPrompt,
   isAutonomousAgentPrompt,
@@ -234,9 +235,7 @@ async function buildManagerSystemPrompt(agent: ParsedAgent, agentFilePath?: stri
   // Uses agentId (file-path-based) for consistency with actual store naming
   let storeName: string | undefined;
   if (agent.config.store) {
-    storeName = agent.config.store === true
-      ? computeAgentId(agentFilePath, projectRoot, agent.name)
-      : agent.config.store;
+    storeName = configuredStoreName(agent.config.store, agentFilePath, projectRoot, agent.name);
   }
 
   // Determine schedule info for the manager prompt

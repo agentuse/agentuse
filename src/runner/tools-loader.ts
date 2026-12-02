@@ -13,7 +13,7 @@ import {
   getTrustedSkillNames,
 } from '../skill/index.js';
 import { discoverSkills } from '../skill/discovery.js';
-import { createStore, createStoreTools, type Store } from '../store/index.js';
+import { configuredStoreName, createStore, createStoreTools, type Store } from '../store/index.js';
 import {
   createReportCompleteTool,
   createReportIncompleteTool,
@@ -336,17 +336,19 @@ export async function loadAgentTools(options: LoadAgentToolsOptions): Promise<Lo
   let storeTools: Record<string, Tool> = {};
   let store: Store | undefined;
   if (agent.config.store && projectContext) {
+    let storeName: string | undefined;
     try {
-      store = createStore(projectContext.projectRoot, agent.config.store, agentId);
+      const name = configuredStoreName(agent.config.store, agentFilePath, projectContext.stateRoot, agent.name);
+      storeName = name;
+      store = createStore(projectContext.projectRoot, name, agentId);
       storeTools = createStoreTools(store);
-      const storeName = store.getStoreName();
       logger.debug(`${logPrefix}Loaded store tools for "${storeName}"`);
     } catch (error) {
       // A configured store is a declared dependency, not an optional extra.
       // Continuing without store tools makes the agent silently lose every
       // read and write it was written against, so fail the run instead.
       throw new Error(
-        `Agent "${agentId}" configures store "${agent.config.store === true ? agentId : agent.config.store}" but it could not be created: ${(error as Error).message}`,
+        `Agent "${agentId}" configures store "${storeName ?? agent.config.store}" but it could not be created: ${(error as Error).message}`,
         { cause: error },
       );
     }

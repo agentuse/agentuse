@@ -11,6 +11,8 @@ import { logger } from '../utils/logger';
 import { withOwnershipLock } from '../utils/ownership-lock';
 import { isMockMode } from '../runner/mock-tools';
 import { StoreFileSchema, StoreItemSchema, isSafeStoreName } from './schema';
+import { changesetShadowSource } from '../agents/changeset-types';
+import { computeAgentId } from '../utils/agent-id';
 import type {
   StoreItem,
   StoreFile,
@@ -833,6 +835,22 @@ export class Store {
  * @param storeConfig The store configuration (true for isolated, string for shared)
  * @param agentId The agent ID (file-path-based identifier, used when storeConfig is true)
  */
+/**
+ * The store an agent's `store:` setting names. `store: true` is the agent's
+ * file-path id, taken from the real project path even when a change set test
+ * run executes a shadow copy, so the test reads the store Apply will use.
+ */
+export function configuredStoreName(
+  storeConfig: true | string,
+  agentFilePath: string | undefined,
+  stateRoot: string | undefined,
+  agentName: string,
+): string {
+  if (storeConfig !== true) return storeConfig;
+  const source = agentFilePath && stateRoot ? changesetShadowSource(stateRoot, agentFilePath) : undefined;
+  return computeAgentId(source ?? agentFilePath, stateRoot, agentName);
+}
+
 export function createStore(
   projectRoot: string,
   storeConfig: true | string,

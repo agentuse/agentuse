@@ -10,6 +10,7 @@ import { estimateSkillCatalogTokens, loadSkillPromptOutputs } from '../skill/too
 import { expandTrustedSkills } from '../skill/capabilities.js';
 import { resolveProjectContext } from '../utils/project.js';
 import { computeAgentId } from '../utils/agent-id.js';
+import { configuredStoreName } from '../store/index.js';
 import { getSessionStorageDir } from '../storage/paths.js';
 import { parseBashCommand } from '../tools/bash-parser.js';
 import { PathValidator } from '../tools/path-validator.js';
@@ -645,9 +646,7 @@ export async function runDoctor(file: string, options: DoctorOptions = {}): Prom
 
   let grantsDirectStoreMutation = false;
   if (agent.config.store && agent.config.tools?.filesystem?.length) {
-    const storeName = agent.config.store === true
-      ? computeAgentId(agentFilePath, projectContext.projectRoot, agent.name)
-      : agent.config.store;
+    const storeName = configuredStoreName(agent.config.store, agentFilePath, projectContext.projectRoot, agent.name);
     const storeItems = path.join(projectContext.projectRoot, '.agentuse', 'store', storeName, 'items.json');
     const validator = new PathValidator(agent.config.tools.filesystem, {
       projectRoot: projectContext.projectRoot,

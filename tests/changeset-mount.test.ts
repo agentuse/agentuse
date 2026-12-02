@@ -4,7 +4,8 @@ import { lstat, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { mountChangesetShadow } from '../src/agents/changeset-mount';
-import { changesetShadowRoot } from '../src/agents/changeset-types';
+import { changesetRecordPath, changesetShadowRoot } from '../src/agents/changeset-types';
+import { Store, configuredStoreName } from '../src/store';
 
 const SESSION_ID = '01K4ABCDEFGHJKMNPQRSTVWXYZ';
 
@@ -192,5 +193,26 @@ describe('mountChangesetShadow', () => {
       .rejects.toThrow(/collides with a project directory/u);
     await expect(mount(projectRoot, [{ path: 'README.md/child.txt', content: 'x' }]))
       .rejects.toThrow(/collides with a project file/u);
+  });
+});
+
+describe('store names in a shadow test run', () => {
+  it('names a store: true store after the real agent path, not the shadow copy', async () => {
+    const { projectRoot } = await fixture();
+    const mount = await mountChangesetShadow({
+      projectRoot,
+      scopeRoot: projectRoot,
+      sessionId: SESSION_ID,
+      files: [{ path: 'agents/new.agentuse', content: 'new agent\n' }],
+    });
+    cleanups.push(mount.cleanup);
+    await writeFile(changesetRecordPath(projectRoot, SESSION_ID), JSON.stringify({ scopeRoot: projectRoot }), 'utf8');
+    const shadowEntry = mount.entryFor('agents/new.agentuse');
+
+    const name = configuredStoreName(true, shadowEntry, projectRoot, 'New');
+    expect(name).toBe('agents/new');
+    expect(new Store(projectRoot, name).getStoreName()).toBe('agents/new');
+    expect(configuredStoreName(true, join(projectRoot, 'agents', 'existing.agentuse'), projectRoot, 'Existing')).toBe('agents/existing');
+    expect(configuredStoreName('shared', shadowEntry, projectRoot, 'New')).toBe('shared');
   });
 });
