@@ -612,7 +612,8 @@ names like `data` instead of `values`):
 - **Skill scripts read via bash need explicit allowlists.** Grant
   `tools.filesystem` read on the skill dir (absolute path, `~` may not expand)
   and a narrow `bash.commands` like `cat /Users/<you>/.claude/skills/<name>/scripts/*`.
-  Not a blanket `cat *`.
+  Not a blanket `cat *`. List that skill under `skills:` too: a draft that runs a
+  script from a skill the agent does not list is rejected.
 
 - **Match channel prose to the frontmatter key.** `channels.slack` is the key.
   Don't describe Slack delivery as `notifications.routes`; the body must name
