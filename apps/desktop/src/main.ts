@@ -1713,7 +1713,9 @@ function requestFullQuit(): void {
   app.quit();
 }
 
-async function requestFullQuitFromMenuBar(): Promise<void> {
+/** Every quit (Command+Q, Dock, menu bar) lands here. It quits right away, unless this
+ *  app runs the agents itself: then it asks first, since quitting stops them. */
+async function confirmQuit(): Promise<void> {
   if (quitConfirmationInFlight) return;
   if (!shouldWarnBeforeFullQuit(ownedServer)) {
     requestFullQuit();
@@ -1724,9 +1726,9 @@ async function requestFullQuitFromMenuBar(): Promise<void> {
     const { response } = await dialog.showMessageBox({
       type: "warning",
       title: "Quit AgentUse?",
-      message: "Quit AgentUse and stop the local server?",
-      detail: "Quitting the menu-bar app also stops the server. Scheduled agents and approvals will be unavailable until AgentUse starts again. Active work will be given time to finish.\n\nTo close only the Dashboard, keep AgentUse running and hide the window instead.",
-      buttons: ["Keep AgentUse Running", "Quit and Stop Server"],
+      message: "Quit AgentUse? Your agents will stop.",
+      detail: "This app is what runs your agents on this Mac. Scheduled runs and approvals stop until you open AgentUse again. Work in progress gets time to finish.\n\nTo close only the window, press Command+W.",
+      buttons: ["Keep Running", "Quit"],
       defaultId: 0,
       cancelId: 0,
       noLink: true,
@@ -1938,14 +1940,12 @@ function refreshTrayMenu(): void {
   trayMenu = Menu.buildFromTemplate(createTrayMenu({
     showDashboard: () => void openPrimaryWindow(),
     showSettings,
-    quit: () => void requestFullQuitFromMenuBar(),
+    quit: () => void confirmQuit(),
   }));
 }
 
 function refreshApplicationMenu(): void {
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    // Command+Q and Dock Quit flow through before-quit without opting into a
-    // full termination. The menu-bar item's separate menu opts in explicitly.
     {
       label: APP_NAME,
       submenu: [
@@ -1959,7 +1959,7 @@ function refreshApplicationMenu(): void {
         { role: "hideOthers" },
         { role: "unhide" },
         { type: "separator" },
-        { label: "Quit AgentUse", accelerator: "Command+Q", click: () => app.quit() },
+        { label: "Quit AgentUse", accelerator: "Command+Q", click: () => void confirmQuit() },
       ],
     },
     createEditMenu(findCommands, shareCommands),
@@ -2012,11 +2012,10 @@ if (!app.requestSingleInstanceLock()) {
   app.on("will-quit", unregisterDashboardShortcut);
   app.on("before-quit", (event) => {
     if (!quitPolicy.shouldTerminate()) {
+      // Dock Quit and other system quits arrive here without going through
+      // confirmQuit, so send them through it.
       event.preventDefault();
-      window?.hide();
-      setupWindow?.hide();
-      sendNativeSettingsMessage({ type: "hide" });
-      if (process.platform === "darwin") app.dock?.hide();
+      void confirmQuit();
       return;
     }
     isQuitting = true;

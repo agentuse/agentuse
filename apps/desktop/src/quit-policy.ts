@@ -31,8 +31,8 @@ export async function deferDesktopQuitAfterDrain(
 
 /**
  * macOS sends the same before-quit event for Dock Quit, Command+Q, and an
- * application-initiated quit. Keep termination opt-in so only the menu-bar
- * item's Quit command can authorize tearing down the background agent.
+ * application-initiated quit. Termination stays opt-in so every quit goes
+ * through one place first, which asks before stopping a server this app runs.
  */
 export function createDesktopQuitPolicy(): DesktopQuitPolicy {
   let fullQuitRequested = false;
