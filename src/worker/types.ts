@@ -33,6 +33,9 @@ export interface ExecuteRequest {
   errorMessage?: string;
   toolResult?: unknown;
   resumeToken?: string;
+  /** resume / continue-session: which agent definition the run uses. Omitted
+   *  means the copy the run saved when it started. */
+  agentVersion?: import('../runner/agent-version').AgentVersionChoice;
   allowHistorical?: boolean;
   approvalCreatedAfter?: number;
   sessionsUpdatedAfter?: number;

@@ -1,4 +1,5 @@
 import { parseAgent } from '../parser';
+import { agentUpdateFor } from '../runner/agent-version';
 import { contextUsageFromSnapshot } from '../session/usage';
 import { summarizeSessionTiming } from '../session/timing';
 import { descendToLeafGate, findPendingSubagentWaitChildId, findRootSessionId, findStaleCascadeChild, describeStaleCascade, isRecoverableCascadeFailure, CASCADE_ORPHANED_CODE, CASCADE_RECOVERABLE_CODE } from '../runner/subagent-cascade';
@@ -16,12 +17,37 @@ import { sessionHierarchySummaries } from './cascade.js';
 import type { ExecuteRequest } from './types.js';
 
 export async function getApprovalInfo(req: ExecuteRequest) {
-  return withApprovalInfoCache(
+  const response = await withApprovalInfoCache(
     approvalInfoCacheKey(req),
     req.id,
     async () => getApprovalInfoUncached(req),
     req.sessionId ? () => approvalInfoChangeSignature(req.projectRoot, req.sessionId!) : undefined
   );
+  return withAgentUpdate(req.sessionId, response);
+}
+
+/** Each session's agent file and saved copy, remembered by the uncached read so
+ *  a cached response can still say whether the file changed since. */
+const sessionAgentCopies = new Map<string, Pick<SessionInfo['agent'], 'filePath' | 'snapshot'>>();
+const SESSION_AGENT_COPIES_MAX = 500;
+
+function rememberSessionAgent(sessionId: string, agent: SessionInfo['agent']): void {
+  if (!agent.snapshot || !agent.filePath) return;
+  sessionAgentCopies.delete(sessionId);
+  sessionAgentCopies.set(sessionId, { filePath: agent.filePath, snapshot: agent.snapshot });
+  if (sessionAgentCopies.size > SESSION_AGENT_COPIES_MAX) {
+    const oldest = sessionAgentCopies.keys().next().value;
+    if (oldest !== undefined) sessionAgentCopies.delete(oldest);
+  }
+}
+
+async function withAgentUpdate(sessionId: string | undefined, response: ApprovalInfoResponse): Promise<ApprovalInfoResponse> {
+  const copy = sessionId ? sessionAgentCopies.get(sessionId) : undefined;
+  const approval = (response as { approval?: Record<string, unknown> }).approval;
+  if (!copy || !response.success || !approval) return response;
+  const agentUpdate = await agentUpdateFor(copy);
+  if (!agentUpdate) return response;
+  return { ...response, approval: { ...approval, agentUpdate } } as ApprovalInfoResponse;
 }
 
 /**
@@ -70,6 +96,7 @@ export async function getApprovalInfoUncached(req: ExecuteRequest) {
     await initStorage(req.projectRoot);
     const sessionManager = new SessionManager();
     const found = await sessionManager.findSession(req.sessionId);
+    if (found) rememberSessionAgent(req.sessionId, found.session.agent);
     if (!found || !sessionBelongsToProject(found.session, req.projectRoot)) {
       return {
         id: req.id,

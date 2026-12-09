@@ -47,6 +47,12 @@ export interface SessionInfo {
     filePath?: string;               // Path to .agentuse file (if local)
     description?: string;            // Agent description from YAML
     isSubAgent: boolean;             // True if this is a subagent execution
+    /** The agent file as it was when this run started. Resumes use it unless
+     *  the reviewer chooses the new version. Absent on older runs. */
+    snapshot?: {
+      content: string;
+      hash: string;                  // sha256 of content
+    };
   };
 
   // Model and version

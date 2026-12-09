@@ -522,6 +522,8 @@ export function postSessionDecision(sessionId: string, token: string | undefined
   remember?: string;
   resumeToken: string;
   project?: string;
+  /** Which agent definition the resumed run uses; omitted keeps the one it started with. */
+  agentVersion?: 'saved' | 'latest';
 }): Promise<{ sessionId: string; status: string }> {
   return postJson(withToken(`/sessions/${encodeURIComponent(sessionId)}/decision`, token), body);
 }
@@ -529,6 +531,7 @@ export function postSessionDecision(sessionId: string, token: string | undefined
 export function postSessionContinue(sessionId: string, token: string | undefined, body: {
   prompt: string;
   project?: string;
+  agentVersion?: 'saved' | 'latest';
 }): Promise<{ sessionId: string; status: string }> {
   return postJson(withToken(`/sessions/${encodeURIComponent(sessionId)}/continue`, token), body);
 }

@@ -25,6 +25,8 @@ export interface WorkerExecuteOptions {
   preparedSession?: boolean | undefined;
   toolResult?: unknown;
   resumeToken?: string | undefined;
+  /** Resume only: which agent definition the run uses (default: its saved copy). */
+  agentVersion?: import("../../runner/agent-version").AgentVersionChoice | undefined;
   trigger?: SessionTrigger | undefined;
   signal?: AbortSignal | undefined;
 }

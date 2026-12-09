@@ -16,6 +16,7 @@ import { resolveProjectContext } from "../utils/project";
 import { loadGlobalDefaults } from "../utils/global-config";
 import { logger, LogLevel } from "../utils/logger";
 import { parseAgent } from "../parser";
+import { loadAgentForSession } from "../runner/agent-version";
 import { connectMCP } from "../mcp";
 import { applyResumeToolResult, restoreResumeToolResult, runAgent, prepareAgentExecution, describeErrorPart, classifyRunResult } from "../runner";
 import { reconcileOrphanedSessions } from "../runner/resume";
@@ -1831,8 +1832,8 @@ async function resumeSession(
         throw new Error(`RESUME_HISTORY_INVALID: no resolved history was built for session ${summary.id}`);
       }
       const agentPath = resumed.agentFilePath ?? found.session.agent.filePath;
-      const agent = (rememberAgent && agentPath === found.session.agent.filePath)
-        ? rememberAgent
+      const agent = agentPath === found.session.agent.filePath
+        ? (await loadAgentForSession(found.session)).agent
         : await parseAgent(agentPath);
       const mcp = await connectMCP(
         agent.config.mcpServers,
@@ -1920,7 +1921,7 @@ async function resumeSession(
     throw new Error(`Session ${summary.id} is ${found.session.status}; approval and tool-result flags only apply to suspended sessions`);
   }
 
-  const agent = await parseAgent(found.session.agent.filePath);
+  const { agent } = await loadAgentForSession(found.session);
   const mcp = await connectMCP(
     agent.config.mcpServers,
     options.debug ?? false,

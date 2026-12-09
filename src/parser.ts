@@ -426,6 +426,13 @@ export interface ParsedAgent {
  * @param name The name of the agent
  * @returns Parsed agent configuration and instructions
  */
+const parsedAgentSources = new WeakMap<ParsedAgent, string>();
+
+/** The raw file text a parsed agent came from, when it was parsed here. */
+export function parsedAgentSource(agent: ParsedAgent): string | undefined {
+  return parsedAgentSources.get(agent);
+}
+
 export function parseAgentContent(content: string, name: string): ParsedAgent {
   try {
     // Parse YAML frontmatter (see utils/frontmatter for why every caller
@@ -456,13 +463,15 @@ export function parseAgentContent(content: string, name: string): ParsedAgent {
     }
 
     // Return parsed agent (prefer frontmatter name over filename)
-    return {
+    const parsed: ParsedAgent = {
       name: config.name || name,
       config,
       instructions: instructions.trim(),
       ...(config.description && { description: config.description }),
       ...(configNotices.length > 0 && { configNotices })
     };
+    parsedAgentSources.set(parsed, content);
+    return parsed;
   } catch (error) {
     if (error instanceof z.ZodError) {
       // Unwrap union failures to the branch that actually says something. A

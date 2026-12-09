@@ -209,13 +209,14 @@ export interface ServeContext {
       status: string;
       comment?: string | undefined;
       choice?: string | undefined;
+      agentVersion?: import('../../runner/agent-version').AgentVersionChoice | undefined;
       responseExtra?: Record<string, unknown> | undefined;
       onResumeFailure?: (() => void) | undefined;
     },
   ) => void;
   startSessionContinue: (
     res: ServerResponse,
-    params: { project: Project; sessionId: string; prompt: string },
+    params: { project: Project; sessionId: string; prompt: string; agentVersion?: import('../../runner/agent-version').AgentVersionChoice | undefined },
   ) => void;
   startCascadeRetry: (res: ServerResponse, params: { project: Project; sessionId: string }) => void;
 

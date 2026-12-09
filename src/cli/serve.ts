@@ -15,6 +15,7 @@ import { REVISION_SESSION_FAILURES, settleRunningAuthoringRecord } from "./serve
 import { reconcileChangesetSession } from "./serve/changesets";
 import { importantDescendantTree, logsWithChildSessions } from "./serve/session-log";
 import { serveSessionArtifact, serveSessionToolOutputArtifact } from "./serve/artifacts";
+import type { AgentVersionChoice } from "../runner/agent-version";
 import { isAllowedRequestHost, isExposedHost, isHeaderGateExemptRoute, isSessionCapabilityAuthorized, isSpaPageRoute, isOperatorRequest, validateApiKey, validateApiKeyHeader } from "./serve/auth";
 import { createServer, ServerResponse } from "http";
 import { spawn, type ChildProcess } from "child_process";
@@ -747,6 +748,7 @@ export class AgentWorker {
       newSessionId: options.newSessionId,
       toolResult: options.toolResult,
       resumeToken: options.resumeToken,
+      ...(options.agentVersion && { agentVersion: options.agentVersion }),
       trigger: options.trigger,
       preparedSession: options.preparedSession,
     }, { signal: options.signal }) as Promise<WorkerExecuteResult | WorkerExecuteError>;
@@ -841,6 +843,7 @@ export class AgentWorker {
     projectRoot: string;
     sessionId: string;
     prompt?: string | undefined;
+    agentVersion?: AgentVersionChoice | undefined;
     debug?: boolean | undefined;
     runChannelHandles?: Array<{ channel: string; ts: string; channelId?: string; events: Array<'approval' | 'completion' | 'failure'> }>;
   }): Promise<WorkerExecuteResult | WorkerExecuteError> {
@@ -849,6 +852,7 @@ export class AgentWorker {
       projectRoot: options.projectRoot,
       sessionId: options.sessionId,
       prompt: options.prompt,
+      ...(options.agentVersion && { agentVersion: options.agentVersion }),
       debug: options.debug,
       runChannelHandles: options.runChannelHandles,
     }) as Promise<WorkerExecuteResult | WorkerExecuteError>;
@@ -3552,6 +3556,8 @@ export function createServeCommand(): Command {
           // Option id selected on a pick-among-options gate; validated by the
           // route handler against the gate's published options.
           choice?: string | undefined;
+          // Which agent definition the resumed run uses (default: its saved copy).
+          agentVersion?: AgentVersionChoice | undefined;
           // Extra fields merged into the 202 body, so alternate entry points
           // (the stop endpoint's reject reroute) can mark how they resolved.
           responseExtra?: Record<string, unknown> | undefined;
@@ -3561,7 +3567,7 @@ export function createServeCommand(): Command {
           onResumeFailure?: (() => void) | undefined;
         }
       ): void => {
-        const { project, sessionId, info, resumeToken, status, comment, choice } = params;
+        const { project, sessionId, info, resumeToken, status, comment, choice, agentVersion } = params;
         const projectWorker = workers.get(project.id)!;
         const targetSessionId = approvalActionSessionId(info, sessionId);
         // The resumed run will reach a fresh terminal state; drop any push-dedup
@@ -3612,6 +3618,7 @@ export function createServeCommand(): Command {
             reviewer: { username: 'web' }
           },
           resumeToken,
+          ...(agentVersion && { agentVersion }),
           debug: options.debug,
         })).then(async result => {
           await settleAgentRevisionExecution(project, targetSessionId, result).catch((err) => {
@@ -3696,9 +3703,9 @@ export function createServeCommand(): Command {
       // /sessions/:id/continue.
       const startSessionContinue = (
         res: ServerResponse,
-        params: { project: Project; sessionId: string; prompt: string }
+        params: { project: Project; sessionId: string; prompt: string; agentVersion?: AgentVersionChoice | undefined }
       ): void => {
-        const { project, sessionId, prompt } = params;
+        const { project, sessionId, prompt, agentVersion } = params;
         const projectWorker = workers.get(project.id)!;
         // A continued session finishes again; clear the push dedup from its
         // first completion or the continuation's terminal state sends no push.
@@ -3712,6 +3719,7 @@ export function createServeCommand(): Command {
             projectRoot: project.root,
             sessionId,
             prompt,
+            ...(agentVersion && { agentVersion }),
             debug: options.debug,
           }))
           .then(async result => {

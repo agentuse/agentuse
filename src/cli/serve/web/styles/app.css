@@ -11082,6 +11082,7 @@ html[data-page="draft-panel"] .app-route {
 .approval-failure-actions button { min-height: 40px; padding: 0 14px; }
 .approval-failure-link { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; min-height: 40px; display: inline-flex; align-items: center; }
 .approval-failure-standalone { margin-top: 16px; }
+.agent-update-standalone:not(:empty) { margin-top: 16px; display: flex; }
 @media (max-width: 560px) {
   .approval-failure-actions { width: 100%; }
   .approval-failure-actions button { flex: 1 1 auto; }

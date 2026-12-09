@@ -11,6 +11,7 @@ import { DecisionDialog, type DecisionDialogMode } from '../components/comment-d
 import { ApprovalFailurePanel, approvalFailureCopy, decisionRequestFailure, decisionStillPending } from '../components/approval-failure';
 import type { ApprovalActionFailure, ApprovalDecisionAction } from '../../../../session/approval-action-failure';
 import { ContinuePanel } from '../components/continue-panel';
+import { AgentUpdateNotice, USE_NEW_VERSION_COMMENT } from '../components/agent-update-notice';
 import { LearningsPanel } from '../components/learnings-panel';
 import { DebugPromptButton } from '../components/debug-prompt-button';
 import { AgentRevisionLauncher, AgentRevisionSessionPanel, type AgentRevisionSessionIdentity } from '../components/agent-revision';
@@ -1041,6 +1042,10 @@ export default function SessionDetail() {
   const [isRevisionSession, setIsRevisionSession] = useState(false);
   const [revisionIdentity, setRevisionIdentity] = useState<AgentRevisionSessionIdentity | null>(null);
   const [decisionDialog, setDecisionDialog] = useState<DecisionDialogMode | null>(null);
+  // Which agent version a follow-up on an ended run uses, and which update the
+  // reviewer chose to ignore on a waiting gate (so the notice stays closed).
+  const [followUpVersion, setFollowUpVersion] = useState<'saved' | 'latest'>('saved');
+  const [keptAgentVersion, setKeptAgentVersion] = useState<string | null>(null);
   // The decision request the server refused or never answered. Background
   // resume failures arrive on the session header instead (approval.actionFailure).
   const [requestFailure, setRequestFailure] = useState<ApprovalActionFailure | null>(null);
@@ -1854,7 +1859,7 @@ export default function SessionDetail() {
   // an approve carrying none is the ambiguity the comment branch exists to avoid.
   const awaitingPick = Boolean(gateOptions && gateOptions.length > 0 && !effectiveChoice);
 
-  const submitDecision = useCallback(async (action: ApprovalDecisionAction, comment?: string, remember?: string, text?: string) => {
+  const submitDecision = useCallback(async (action: ApprovalDecisionAction, comment?: string, remember?: string, text?: string, agentVersion?: 'latest') => {
     if (submittingDecision || !currentResumeTokenRef.current) return;
     setSubmittingDecision(action);
     setRequestFailure(null);
@@ -1867,6 +1872,7 @@ export default function SessionDetail() {
         ...(comment ? { comment } : {}),
         ...(action === 'approve' && effectiveChoiceRef.current ? { choice: effectiveChoiceRef.current } : {}),
         ...(remember ? { remember } : {}),
+        ...(agentVersion ? { agentVersion } : {}),
         resumeToken: currentResumeTokenRef.current,
         ...(projectId ? { project: projectId } : {}),
       });
@@ -1913,6 +1919,25 @@ export default function SessionDetail() {
       void submitDecision(lastDecision.action, lastDecision.comment, undefined, lastDecision.text);
     }
     : undefined;
+  const agentUpdate = approval?.agentUpdate;
+  const agentUpdateKey = agentUpdate ? agentUpdate.changes.join('|') : null;
+  const showAgentUpdate = Boolean(agentUpdate && agentUpdateKey !== keptAgentVersion);
+  const agentUpdateNotice = (mode: 'waiting' | 'ended') => agentUpdate && showAgentUpdate ? (
+    <AgentUpdateNotice
+      changes={agentUpdate.changes}
+      mode={mode}
+      followUpVersion={followUpVersion}
+      busy={mode === 'waiting' ? submittingDecision !== null : submittingContinue}
+      onUseNew={() => {
+        if (mode === 'ended') setFollowUpVersion('latest');
+        else void submitDecision('comment', USE_NEW_VERSION_COMMENT, undefined, USE_NEW_VERSION_COMMENT, 'latest');
+      }}
+      onKeepOld={() => {
+        setFollowUpVersion('saved');
+        if (mode === 'waiting') setKeptAgentVersion(agentUpdateKey);
+      }}
+    />
+  ) : null;
   const failurePanel = actionFailure && (
     <ApprovalFailurePanel
       key={`${actionFailure.action}:${actionFailure.code}:${actionFailure.message}`}
@@ -1933,6 +1958,7 @@ export default function SessionDetail() {
     try {
       const payload = await postSessionContinue(sessionId, token, {
         prompt,
+        ...(followUpVersion === 'latest' ? { agentVersion: 'latest' as const } : {}),
         ...(projectId ? { project: projectId } : {}),
       });
       setResult({ text: '✓ follow-up recorded — agentuse is continuing the session.', error: false });
@@ -1946,7 +1972,7 @@ export default function SessionDetail() {
       setResult({ text: (err as Error).message || String(err), error: true });
       setSubmittingContinue(false);
     }
-  }, [sessionId, token, projectId, approval?.project, submittingContinue, continueActionable, globalApprovals]);
+  }, [sessionId, token, projectId, approval?.project, submittingContinue, continueActionable, globalApprovals, followUpVersion]);
 
   const submitCascadeRetry = useCallback(async () => {
     if (submittingContinue || !cascadeRetryActionable) return;
@@ -2483,7 +2509,7 @@ export default function SessionDetail() {
         parentApproveLabel={parentLabel}
         actionsDisabled={submittingDecision !== null}
         pendingAction={submittingDecision}
-        actionNotice={entryActionable ? failurePanel || undefined : undefined}
+        actionNotice={entryActionable ? (failurePanel || agentUpdateNotice('waiting') || undefined) : undefined}
         decisionLocked={entryActionable && decisionLocked}
         projectId={projectId}
         sessionId={sessionId}
@@ -2574,6 +2600,7 @@ export default function SessionDetail() {
           ) : null}
         </div>
 
+        {continueActionable && <div class="agent-update-standalone">{agentUpdateNotice('ended')}</div>}
         <ContinuePanel
           hidden={!continueActionable || !showResume}
           disabled={submittingContinue || !continueActionable}

@@ -451,6 +451,10 @@ export interface ApprovalPageInfo {
   additionalInstruction?: string;
   /** The model the run was explicitly started on, when it overrode the agent's. */
   runModel?: string;
+  /** The agent file changed after this run saved its copy. Computed on every
+   *  read, outside the approval-info cache, since the file can change while the
+   *  session does not. */
+  agentUpdate?: { changes: string[] };
   summary?: string;
   draft?: string;
   changes?: ApprovalChange[];

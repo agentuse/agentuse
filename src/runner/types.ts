@@ -48,6 +48,13 @@ export interface PrepareAgentOptions {
    */
   rebuildMissingToolsSnapshot?: boolean | undefined;
   prebuiltMessages?: ModelMessage[] | undefined;
+  /**
+   * Resume only: the reviewer chose the new version of a changed agent. The
+   * run is told what changed, gets the new instructions, and its tools are
+   * rebound to the current definition. The session's saved copy moves to the
+   * new version so later resumes stay on it.
+   */
+  adoptAgentVersion?: import('./agent-version').AgentVersionChange | undefined;
   /** How this run was triggered. Only the fresh-session path records it. */
   trigger?: SessionTrigger | undefined;
   /**

@@ -2,7 +2,7 @@ import { activeTimingForTree, sessionTimingRow } from '../session/timing';
 import { classifyFailure } from '../runner/failure';
 import { ExecutionBudget } from '../runner/execution-budget';
 import { dirname, join } from 'path';
-import { parseAgent } from '../parser';
+import { loadAgentForSession } from '../runner/agent-version';
 import { connectMCP } from '../mcp';
 import { closeMCPConnections } from '../mcp-cleanup';
 import { runAgent, prepareAgentExecution, applyResumeToolResult, restoreOrSettleResumeToolResult, restoreClaimedResumeToolResult, workerRunResponse } from '../runner';
@@ -121,7 +121,7 @@ export async function runExistingSession(opts: {
     }
     const agentPath = found.session.agent.filePath;
     const runCwd = found.session.project.cwd || projectRoot;
-    const agent = await parseAgent(agentPath);
+    const { agent } = await loadAgentForSession(found.session);
     mcp = await connectMCP(agent.config.mcpServers, debug ?? false, dirname(agentPath), runCwd);
     const projectContext = { projectRoot, stateRoot: projectRoot, cwd: runCwd };
     let pluginManager: PluginManager | null = null;

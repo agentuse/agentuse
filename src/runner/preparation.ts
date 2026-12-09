@@ -37,6 +37,7 @@ import { rehydrateMessages, ensureTrailingUserTurn, type SessionManager } from '
 import type { AssistantTokens } from '../session/usage';
 import { resolveVerifyPlacements, withGateVerify } from '../verify/gate.js';
 import { applyProviderSystemMessages } from '../plugin/provider-behavior';
+import { agentUpdateNote } from './agent-version';
 
 /** What a preparation has allocated but not yet handed to its caller. */
 interface PreparationOwnership {
@@ -108,7 +109,8 @@ async function prepareOwnedAgentExecution(
     prebuiltMessages,
     trigger,
     newSessionId,
-    preparedSession
+    preparedSession,
+    adoptAgentVersion,
   } = options;
 
   // Resolve safe variables in instructions (${root}, ${agentDir}, ${tmpDir} - NOT ${env:*})
@@ -263,6 +265,27 @@ async function prepareOwnedAgentExecution(
       resumedMessages = ensurePersistentStoreBoundary(resumedMessages ?? []);
     }
     resumedMessages = await applyProviderSystemMessages(resumedMessages ?? [], agent.config.model) as any;
+    if (adoptAgentVersion) {
+      // The history keeps the old instructions (signed reasoning turns must
+      // replay byte for byte), so the switch is a new user turn that says what
+      // changed and carries the new instructions. It is stored as a part so
+      // later resumes replay it too.
+      const adopted = await buildFreshInstructions({ agent, agentFilePath, projectContext, recordLearningUsage: false });
+      const note = agentUpdateNote(adoptAgentVersion.changes, adopted.instructions);
+      resumedMessages = [...(resumedMessages ?? []), { role: 'user', content: note } as any];
+      userMessage = note;
+      const now = Date.now();
+      await sessionManager.addPart(existingSessionId, found.agentId, message.id, {
+        type: 'text',
+        role: 'user',
+        synthetic: true,
+        text: note,
+        time: { start: now, end: now },
+      } as any);
+      await sessionManager.updateSession(existingSessionId, found.agentId, {
+        agent: { ...found.session.agent, snapshot: adoptAgentVersion.snapshot },
+      });
+    }
     if (userPrompt?.trim()) {
       resumedMessages = [
         ...(resumedMessages ?? []),
@@ -420,6 +443,14 @@ async function prepareOwnedAgentExecution(
         logger.warn(
           `Session ${sessionID} had no tools snapshot; rebuilt it from the current agent definition for this continuation`
         );
+      }
+      if (adoptAgentVersion) {
+        // The new version's tools, plus stubs for any the run already knew
+        // that the new version dropped: its history may still call them.
+        const current = createToolsSnapshot(tools);
+        const dropped = snapshot.tools.filter((tool) => !(tool.name in tools));
+        snapshot = { ...snapshot, tools: [...current.tools, ...dropped] };
+        await sessionManager.writeToolsSnapshot(sessionID, agentId, snapshot);
       }
       tools = bindToolsToSnapshot({ ...tools, ...loadedTools.legacyOutcomeTools }, snapshot);
       // A session suspended before `report_outcome` existed resumes with the

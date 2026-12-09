@@ -456,6 +456,41 @@ export function buildSessionFixtures(): SessionFixture[] {
       ],
     },
     {
+      id: 'agent-updated',
+      label: 'Waiting, agent updated since',
+      hint: 'Gate card with an info notice above the buttons: what changed, Keep old and Use new version.',
+      status: 'waiting',
+      approval: header('agent-updated', 'suspended', 25 * MINUTE, {
+        approvalKind: 'await_human',
+        currentResumeToken: RESUME_TOKEN,
+        expiresAt: Date.now() + 3 * 60 * MINUTE,
+        suspendedAt: Date.now() - 12 * MINUTE,
+        agentUpdate: { changes: ['the instructions', 'judge rules'] },
+      }),
+      logs: [
+        ...warmup(25 * MINUTE),
+        text('a1', 14 * MINUTE, 'Draft ready. Asking for approval before posting.'),
+        gate(12 * MINUTE),
+      ],
+    },
+    {
+      id: 'agent-updated-ended',
+      label: 'Ended, agent updated since',
+      hint: 'Ended run: notice above the follow-up box says the next run uses the new version, with a button to use it for follow-ups here.',
+      status: 'completed',
+      approval: header('agent-updated-ended', 'completed', 30 * MINUTE, {
+        // A file path makes the ended run continuable, which is where the
+        // notice sits. The learnings panel's fetch for it fails quietly.
+        agent: { ...agent('weekly-digest', 'Weekly Digest', 'Collects the week\'s notable changes and drafts one digest post.'), filePath: '/fixtures/agents/weekly-digest.agentuse' },
+        agentUpdate: { changes: ['the instructions'] },
+        timing: { running: false, calculatedAt: Date.now(), wallMs: 4 * MINUTE, activeMs: 4 * MINUTE, approvalMs: 0, approvalCount: 0 },
+      }),
+      logs: [
+        ...warmup(30 * MINUTE),
+        text('a2', 26 * MINUTE, DRAFT),
+      ],
+    },
+    {
       id: 'expired',
       label: 'Expired gate',
       hint: 'Idle card labelled Paused with the expiry note; the old gate stays in the transcript without buttons.',

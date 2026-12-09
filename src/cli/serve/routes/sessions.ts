@@ -1,4 +1,5 @@
 import { SessionsPayload } from "../list-payloads";
+import { isAgentVersionChoice } from "../../../runner/agent-version";
 import { getManifestPath, readArtifactManifest } from "../../../tools/artifact-manifest";
 import { toErrorMessage } from "../../../utils/error-message.js";
 import { sessionViewToken, validateSessionToken } from "../../../utils/session-token";
@@ -476,6 +477,7 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
         const comment = typeof body.comment === 'string' && body.comment.length > 0 ? body.comment : undefined;
         const choice = typeof body.choice === 'string' && body.choice.length > 0 ? body.choice : undefined;
         const remember = readRememberField(body);
+        const agentVersion = isAgentVersionChoice(body.agentVersion) ? body.agentVersion : undefined;
         const projectId = typeof body.project === 'string' ? body.project : requestUrl.searchParams.get('project') ?? undefined;
 
         if (!sessionAuthorized(sessionId, token)) {
@@ -525,7 +527,7 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
         }
 
         const rememberTarget = await resolveRememberedLearning(info, remember, targetSessionId);
-        startApprovalResume(res, { project, sessionId, info, resumeToken, status, comment, choice });
+        startApprovalResume(res, { project, sessionId, info, resumeToken, status, comment, choice, agentVersion });
         persistRememberedLearning(rememberTarget);
       } catch (err) {
         if (sendRequestParseError(res, err)) return;
@@ -581,6 +583,7 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
         const token = requestUrl.searchParams.get('token') ?? undefined;
         const body = await parseJSONBody(req);
         const prompt = typeof body.prompt === 'string' && body.prompt.trim().length > 0 ? body.prompt.trim() : undefined;
+        const agentVersion = isAgentVersionChoice(body.agentVersion) ? body.agentVersion : undefined;
         const projectId = typeof body.project === 'string' ? body.project : requestUrl.searchParams.get('project') ?? undefined;
 
         if (!sessionAuthorized(sessionId, token)) {
@@ -623,7 +626,7 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
           return;
         }
 
-        startSessionContinue(res, { project, sessionId, prompt });
+        startSessionContinue(res, { project, sessionId, prompt, agentVersion });
       } catch (err) {
         if (sendRequestParseError(res, err)) return;
         sendError(res, 400, "INVALID_REQUEST", toErrorMessage(err));

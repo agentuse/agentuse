@@ -17,6 +17,7 @@ import { initStorage } from '../storage/index.js';
 import { invalidateListCaches } from './cache.js';
 import { finishCascadeFromStorage, resumeApprovalCascade, retryFailedCascade } from './cascade.js';
 import { buildContinuationPrompt } from './helpers.js';
+import { loadAgentForSession, type LoadedSessionAgent } from '../runner/agent-version';
 import { acquireOwnershipLock, OwnershipLockHeldError, type OwnershipLockHandle } from '../utils/ownership-lock';
 import { SCHEDULED_RUN_ACTIVE, scheduledRunLockPath } from '../utils/scheduler-lock';
 import { normalizeScheduleAgentPath } from '../scheduler/state';
@@ -77,6 +78,7 @@ async function executeAgentRequest(ctx: WorkerContext, req: ExecuteRequest) {
   let resumeRollback: Awaited<ReturnType<typeof applyResumeToolResult>>['rollback'] | undefined;
   let prebuiltResumeMessages: Awaited<ReturnType<typeof applyResumeToolResult>>['resumedMessages'] | undefined;
   let continuationSession: { sessionId: string; agentId: string } | undefined;
+  let sessionAgent: LoadedSessionAgent | undefined;
   let activeSessionId: string | undefined;
   let executionBudget: ExecutionBudget | undefined;
   // A fresh run's session exists from the moment its agent is known, as a
@@ -269,6 +271,8 @@ async function executeAgentRequest(ctx: WorkerContext, req: ExecuteRequest) {
       }
       agentPath = resumed.agentFilePath;
       existingSessionId = req.sessionId;
+      const resumedSession = await sessionManager.findSession(req.sessionId);
+      if (resumedSession) sessionAgent = await loadAgentForSession(resumedSession.session, req.agentVersion);
     } else if (req.type === 'continue-session') {
       if (!req.sessionId) {
         return {
@@ -313,6 +317,7 @@ async function executeAgentRequest(ctx: WorkerContext, req: ExecuteRequest) {
 
       agentPath = found.session.agent.filePath;
       existingSessionId = req.sessionId;
+      sessionAgent = await loadAgentForSession(found.session, req.agentVersion);
       runCwd = found.session.project.cwd || req.projectRoot;
       continuationSession = { sessionId: req.sessionId, agentId: found.agentId };
       runPrompt = await buildContinuationPrompt(
@@ -326,7 +331,7 @@ async function executeAgentRequest(ctx: WorkerContext, req: ExecuteRequest) {
 
     const agent = inMemoryAgent
       ? parseAgentContent(req.agentContent!, req.agentName ?? 'in-memory-agent')
-      : await parseAgent(agentPath);
+      : sessionAgent?.agent ?? await parseAgent(agentPath);
 
     let runModelOverride: RunModelOverride | undefined;
     if (req.model) {
@@ -409,6 +414,7 @@ async function executeAgentRequest(ctx: WorkerContext, req: ExecuteRequest) {
       verbose: req.debug ?? false,
       existingSessionId,
       ...(prebuiltResumeMessages && { prebuiltMessages: prebuiltResumeMessages }),
+      ...(sessionAgent?.adopted && { adoptAgentVersion: sessionAgent.adopted }),
       // A continuation adds a new user turn to an ended run, so it can repair
       // an older missing snapshot from today's agent definition. Approval
       // resumes deliberately keep the strict historical-snapshot requirement.
