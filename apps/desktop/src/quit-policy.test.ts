@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createDesktopQuitPolicy, deferDesktopQuitAfterDrain, shouldWarnBeforeFullQuit } from "./quit-policy";
+import { createDesktopQuitPolicy, deferDesktopQuitAfterDrain, quitWarning, shouldWarnBeforeFullQuit } from "./quit-policy";
 
 describe("desktop quit policy", () => {
   it("keeps Dock and application-menu quit requests in the background", () => {
@@ -43,5 +43,24 @@ describe("desktop quit policy", () => {
     expect(actions).toEqual(["drain", "defer"]);
     deferredQuit?.();
     expect(actions).toEqual(["drain", "defer", "quit"]);
+  });
+});
+
+describe("quitWarning", () => {
+  it("just quits when nothing would stop", () => {
+    expect(quitWarning({ ownsServer: false, busyClaudeChats: 0 })).toBeUndefined();
+  });
+
+  it("asks before stopping a Claude chat mid-task, and says how to keep it", () => {
+    const warning = quitWarning({ ownsServer: false, busyClaudeChats: 1 });
+    expect(warning?.message).toBe("Quit AgentUse? Claude is still working.");
+    expect(warning?.detail).toContain("A Claude chat is still working");
+    expect(warning?.detail).toContain("move it to Terminal");
+    expect(quitWarning({ ownsServer: false, busyClaudeChats: 2 })?.detail).toContain("2 Claude chats are still working");
+  });
+
+  it("names both when the app also runs the agents", () => {
+    expect(quitWarning({ ownsServer: true, busyClaudeChats: 0 })?.message).toBe("Quit AgentUse? Your agents will stop.");
+    expect(quitWarning({ ownsServer: true, busyClaudeChats: 1 })?.message).toBe("Quit AgentUse? Your agents and Claude will stop.");
   });
 });

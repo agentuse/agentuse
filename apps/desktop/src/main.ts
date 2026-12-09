@@ -22,7 +22,7 @@ import {
   isDesktopOnboardingComplete,
   markDesktopOnboardingComplete,
 } from "./onboarding-state";
-import { createDesktopQuitPolicy, deferDesktopQuitAfterDrain, shouldWarnBeforeFullQuit } from "./quit-policy";
+import { createDesktopQuitPolicy, deferDesktopQuitAfterDrain, quitWarning, shouldWarnBeforeFullQuit } from "./quit-policy";
 import { shouldHideDashboardWindow } from "./dashboard-presentation";
 import { isAbandonedDesktopServer, isDashboardNavigation, isSafeExternalUrl, listRegisteredServers, selectServer, serverAcquisitionMode, serverRegistryDirectory, serverUrl, type RegisteredServer, type ServerEndpoint } from "./runtime";
 import { readExternalServerTarget, writeExternalServerTarget, type ExternalServerTarget } from "./external-server-state";
@@ -1717,7 +1717,8 @@ function requestFullQuit(): void {
  *  app runs the agents itself: then it asks first, since quitting stops them. */
 async function confirmQuit(): Promise<void> {
   if (quitConfirmationInFlight) return;
-  if (!shouldWarnBeforeFullQuit(ownedServer)) {
+  const warning = quitWarning({ ownsServer: shouldWarnBeforeFullQuit(ownedServer), busyClaudeChats: linkPane?.busyClaudeChats() ?? 0 });
+  if (!warning) {
     requestFullQuit();
     return;
   }
@@ -1726,8 +1727,8 @@ async function confirmQuit(): Promise<void> {
     const { response } = await dialog.showMessageBox({
       type: "warning",
       title: "Quit AgentUse?",
-      message: "Quit AgentUse? Your agents will stop.",
-      detail: "This app is what runs your agents on this Mac. Scheduled runs and approvals stop until you open AgentUse again. Work in progress gets time to finish.\n\nTo close only the window, press Command+W.",
+      message: warning.message,
+      detail: warning.detail,
       buttons: ["Keep Running", "Quit"],
       defaultId: 0,
       cancelId: 0,

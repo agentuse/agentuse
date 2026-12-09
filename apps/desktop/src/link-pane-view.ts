@@ -307,6 +307,11 @@ export class LinkPane {
     this.show();
   }
 
+  /** Claude chats in the middle of a task, in every tab set, so quitting can ask first. */
+  busyClaudeChats(): number {
+    return this.tabs.filter((tab) => tab.terminal && !tab.terminal.exited && (tab.terminal.chat === "working" || tab.terminal.chat === "needs-you")).length;
+  }
+
   /** Shows where a run's Claude chat stands on its tab, in whichever tab set it is. */
   setTerminalChat(key: string, chat: "working" | "done" | "needs-you"): void {
     const terminal = this.tabs.find((tab) => tab.terminal?.spec.key === key && !tab.terminal.exited)?.terminal;
