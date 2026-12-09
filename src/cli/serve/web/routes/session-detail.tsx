@@ -46,6 +46,7 @@ import {
   logEntrySignature,
   sessionErrorText,
   splitOutcomeHeadline,
+  gateDecisionText,
 } from '../lib/format';
 import { pageTitle } from '../lib/brand';
 import { term } from '../lib/terms';
@@ -2228,7 +2229,7 @@ export default function SessionDetail() {
   const decidedGate = [...orderedLogs].reverse().find((e) => e.details?.decisionStatus);
   const runFacts: string[] = [
     decidedGate?.details
-      ? `${decidedGate.details.decisionStatus}${decidedGate.details.decisionReviewer ? ` by ${decidedGate.details.decisionReviewer}` : ''} at ${formatLogTime(decidedGate.time)}`
+      ? `${gateDecisionText(decidedGate.details)} at ${formatLogTime(decidedGate.time)}`
       : undefined,
     lastJudge
       ? lastJudge.verdict === 'pass'

@@ -276,6 +276,9 @@ describe('withGateVerify', () => {
     expect(shouldDeferGateReviewToHuman([
       { status: 'commented' },
     ])).toBe(false);
+    expect(shouldDeferGateReviewToHuman([
+      { status: 'commented', comment: 'make it shorter', fromChat: true },
+    ])).toBe(false);
   });
 
   it('suspends normally on a pass verdict', async () => {

@@ -491,6 +491,31 @@ export function buildSessionFixtures(): SessionFixture[] {
       ],
     },
     {
+      id: 'chat-message',
+      label: 'Waiting again after a message from Claude Code',
+      hint: 'Round-two gate. The earlier gate reads "Message from Claude Code" instead of a reviewer decision.',
+      status: 'waiting',
+      approval: header('chat-message', 'suspended', 25 * MINUTE, {
+        approvalKind: 'await_human',
+        currentResumeToken: RESUME_TOKEN,
+        expiresAt: Date.now() + 3 * 60 * MINUTE,
+        suspendedAt: Date.now() - 2 * MINUTE,
+      }),
+      logs: [
+        ...warmup(25 * MINUTE),
+        {
+          ...gate(12 * MINUTE),
+          id: 'gate-1',
+          callId: 'call_gate_1',
+          status: 'completed',
+          title: 'await_human commented',
+          details: { prompt: 'Publish this digest to the team channel?', draft: DRAFT, decisionStatus: 'comment', decisionComment: 'Cut it to the incident only. Leon wants one item this week.', decisionReviewer: 'Claude Code', decisionFromChat: true },
+        },
+        text('a3', 4 * MINUTE, 'Cut the digest to the incident only, as asked.'),
+        gate(2 * MINUTE),
+      ],
+    },
+    {
       id: 'expired',
       label: 'Expired gate',
       hint: 'Idle card labelled Paused with the expiry note; the old gate stays in the transcript without buttons.',

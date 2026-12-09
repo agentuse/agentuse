@@ -74,7 +74,7 @@ describe('agentuse MCP server', () => {
     client = await connect(fakeDaemon({}).daemon);
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual(
-      ['apply_draft', 'draft_agent', 'get_agent', 'get_project', 'get_run_step', 'get_session', 'get_workflow', 'list_agents', 'list_drafts', 'list_problems', 'list_projects', 'list_sessions', 'propose_fix', 'read_project_file', 'run_agent', 'test_draft'],
+      ['apply_draft', 'draft_agent', 'get_agent', 'get_project', 'get_run_step', 'get_session', 'get_workflow', 'list_agents', 'list_drafts', 'list_problems', 'list_projects', 'list_sessions', 'message_run', 'propose_fix', 'read_project_file', 'run_agent', 'test_draft'],
     );
     const readOnly = tools.filter((tool) => tool.annotations?.readOnlyHint).map((tool) => tool.name);
     expect(readOnly.sort()).toEqual(['get_agent', 'get_project', 'get_run_step', 'get_session', 'get_workflow', 'list_agents', 'list_drafts', 'list_problems', 'list_projects', 'list_sessions', 'read_project_file']);
@@ -278,6 +278,25 @@ describe('agentuse MCP server', () => {
     const result = await call('run_agent', { project: 'eng', agent: 'agents/digest.agentuse' });
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ project: 'eng', agent: 'agents/digest.agentuse', detach: true });
     expect(result.structuredContent).toMatchObject({ session_id: 'run1', url: 'http://agentuse.test/sessions/run1' });
+  });
+
+  it('messages a run as the coding agent and reports what it did next', async () => {
+    const statuses = ['resuming', 'waiting'];
+    const { daemon, calls } = fakeDaemon({
+      'GET ': serverInfo,
+      'POST /sessions/run1/message': () => ({ success: true }),
+      'GET /sessions/run1': () => ({ session: { project: 'eng', status: statuses.shift() ?? 'waiting', logs: [{ id: 'l1', type: 'text', message: 'Shorter draft ready.' }] } }),
+    });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await createAgentUseMcpServer(daemon).connect(serverTransport);
+    client = new Client({ name: 'claude-code', version: '2.0.0' });
+    await client.connect(clientTransport);
+    const result = await call('message_run', { session_id: 'run1', message: 'Make it shorter' });
+    expect(calls.find((c) => c.method === 'POST')).toEqual({
+      method: 'POST', path: '/sessions/run1/message', body: { message: 'Make it shorter', from: 'Claude Code' },
+    });
+    expect(result.structuredContent).toMatchObject({ session_id: 'run1', status: 'waiting', latest: 'Shorter draft ready.' });
+    expect(result.content[0]!.text).toContain('Only they can approve');
   });
 
   it('runs an agent by the name a person would use, or by what list_agents prints', async () => {

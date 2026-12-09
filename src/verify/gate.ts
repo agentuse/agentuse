@@ -46,13 +46,19 @@ const MAX_TOTAL_ARTIFACT_BYTES = 24_000;
 function renderHumanReviewHistory(decisions: HumanApprovalDecision[]): string | undefined {
   if (decisions.length === 0) return undefined;
   return decisions.map((decision, index) => {
-    const metadata = [
-      `Decision: ${decision.status}`,
-      decision.choice && `Selected option: ${decision.choice}`,
-      decision.reviewer && `Reviewer: ${decision.reviewer}`,
-      decision.comment && `Reviewer comment: ${decision.comment}`,
-    ].filter(Boolean).join('\n');
-    return `### Human decision ${index + 1}\n${metadata}${decision.work ? `\n\nWork reviewed:\n${decision.work}` : ''}`;
+    const metadata = decision.fromChat
+      ? [
+        `From: ${decision.reviewer ?? 'a coding agent'} (a coding agent, not the human reviewer)`,
+        decision.comment && `Message: ${decision.comment}`,
+      ].filter(Boolean).join('\n')
+      : [
+        `Decision: ${decision.status}`,
+        decision.choice && `Selected option: ${decision.choice}`,
+        decision.reviewer && `Reviewer: ${decision.reviewer}`,
+        decision.comment && `Reviewer comment: ${decision.comment}`,
+      ].filter(Boolean).join('\n');
+    const heading = decision.fromChat ? 'Coding-agent message' : 'Human decision';
+    return `### ${heading} ${index + 1}\n${metadata}${decision.work ? `\n\nWork reviewed:\n${decision.work}` : ''}`;
   }).join('\n\n');
 }
 
@@ -63,13 +69,15 @@ function renderHumanReviewHistory(decisions: HumanApprovalDecision[]): string | 
  *
  * This is naturally one-cycle scoped: once that next gate resolves, its newer
  * human decision becomes the latest history entry. Machine pre-review bounces
- * never enter this history, so they cannot bypass their own retry.
+ * never enter this history, so they cannot bypass their own retry. A coding
+ * agent's message is not the person's instruction, so the judge still checks
+ * the redo it asked for.
  */
 export function shouldDeferGateReviewToHuman(
   decisions: HumanApprovalDecision[],
 ): boolean {
   const latest = decisions[decisions.length - 1];
-  return latest?.status === 'commented' && Boolean(latest.comment?.trim());
+  return latest?.status === 'commented' && !latest.fromChat && Boolean(latest.comment?.trim());
 }
 
 async function renderLocalArtifacts(

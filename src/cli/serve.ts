@@ -16,6 +16,7 @@ import { reconcileChangesetSession } from "./serve/changesets";
 import { importantDescendantTree, logsWithChildSessions } from "./serve/session-log";
 import { serveSessionArtifact, serveSessionToolOutputArtifact } from "./serve/artifacts";
 import type { AgentVersionChoice } from "../runner/agent-version";
+import { CHAT_MESSAGE_SOURCE } from "../session/chat-message";
 import { isAllowedRequestHost, isExposedHost, isHeaderGateExemptRoute, isSessionCapabilityAuthorized, isSpaPageRoute, isOperatorRequest, validateApiKey, validateApiKeyHeader } from "./serve/auth";
 import { createServer, ServerResponse } from "http";
 import { spawn, type ChildProcess } from "child_process";
@@ -3558,6 +3559,9 @@ export function createServeCommand(): Command {
           choice?: string | undefined;
           // Which agent definition the resumed run uses (default: its saved copy).
           agentVersion?: AgentVersionChoice | undefined;
+          // Set when a coding agent sent this comment (Claude Code, Codex). The
+          // run records it as theirs, never as the reviewer's own words.
+          chatSender?: string | undefined;
           // Extra fields merged into the 202 body, so alternate entry points
           // (the stop endpoint's reject reroute) can mark how they resolved.
           responseExtra?: Record<string, unknown> | undefined;
@@ -3567,7 +3571,7 @@ export function createServeCommand(): Command {
           onResumeFailure?: (() => void) | undefined;
         }
       ): void => {
-        const { project, sessionId, info, resumeToken, status, comment, choice, agentVersion } = params;
+        const { project, sessionId, info, resumeToken, status, comment, choice, agentVersion, chatSender } = params;
         const projectWorker = workers.get(project.id)!;
         const targetSessionId = approvalActionSessionId(info, sessionId);
         // The resumed run will reach a fresh terminal state; drop any push-dedup
@@ -3577,7 +3581,7 @@ export function createServeCommand(): Command {
         const activeKey = `${project.id}:${targetSessionId}`;
         // Fresh decision: drop any error from a previous failed attempt on this gate.
         backgroundSessionFailures.delete(activeKey);
-        approvalLog.received('web', status, targetSessionId, 'web');
+        approvalLog.received('web', status, targetSessionId, chatSender ?? 'web');
         const resumeStart = Date.now();
         approvalLog.resumeStarted(targetSessionId);
         const slackChannelMessage = info.approval.channelMessage?.type === 'slack-message' &&
@@ -3615,7 +3619,8 @@ export function createServeCommand(): Command {
             status,
             ...(comment && { comment }),
             ...(choice && { choice }),
-            reviewer: { username: 'web' }
+            reviewer: { username: chatSender ?? 'web' },
+            ...(chatSender && { source: CHAT_MESSAGE_SOURCE }),
           },
           resumeToken,
           ...(agentVersion && { agentVersion }),

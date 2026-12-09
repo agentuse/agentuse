@@ -8,6 +8,7 @@ import type { ApprovalLogEntry, SessionSummary } from '../cli/serve/types.js';
 import type { ChangesetFile } from '../agents/changeset-types.js';
 import { getApprovalBaseUrl, getSessionUrl } from '../tools/await-human.js';
 import { toErrorMessage } from '../utils/error-message.js';
+import { CHAT_MESSAGE_MAX_CHARS } from '../session/chat-message.js';
 import { McpToolError, type DaemonClient } from './daemon.js';
 import { registerAgentUsePrompts } from './prompts.js';
 import { SERVER_INSTRUCTIONS } from './workflow-text.js';
@@ -51,6 +52,8 @@ const ALLOWED_DAEMON_ROUTES: ReadonlyArray<readonly ['GET' | 'POST', RegExp]> = 
   ['GET', /^\/projects\/[^/]+\/context$/u],
   ['GET', /^\/projects\/[^/]+\/files$/u],
   ['POST', /^\/run$/u],
+  // A message only: the route takes no status or choice, so it cannot approve.
+  ['POST', /^\/sessions\/[^/]+\/message$/u],
   ['GET', /^\/projects\/[^/]+\/changesets$/u],
   ['POST', /^\/projects\/[^/]+\/changesets$/u],
   // mock-test only: never test-run, which runs non-gated tools for real.
@@ -85,6 +88,18 @@ const STEP_MESSAGE_CHARS = 280;
 const STEP_OUTPUT_CHARS = 100_000;
 const STEP_BUDGET_CHARS = 300_000;
 const MAX_STEPS_PER_CALL = 200;
+/** message_run waits this long for the run to redo its work before handing back. */
+const MESSAGE_WAIT_MS = 120_000;
+const MESSAGE_POLL_MS = 2_000;
+const BUSY_RUN_STATUSES = new Set(['resuming', 'continuing', 'running']);
+
+/** The name a run shows for a coding agent's message. */
+function chatClientLabel(client: string | undefined): string {
+  if (!client) return 'A coding agent';
+  if (/claude[- ]?code/iu.test(client)) return 'Claude Code';
+  if (/codex/iu.test(client)) return 'Codex';
+  return client;
+}
 
 function ok(text: string, structured: Record<string, unknown>): CallToolResult {
   return { content: [{ type: 'text', text }], structuredContent: structured };
@@ -589,6 +604,46 @@ export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: { link
     ]);
     const url = sessionLink(result.sessionId, roots.get(project));
     return ok(`Started ${project}/${agent}: ${result.sessionId}${url ? `\n${url}` : ''}`, { session_id: result.sessionId, project, agent, url });
+  }));
+
+  server.registerTool('message_run', {
+    title: 'Message run',
+    description: 'Send a message to one run, then wait up to two minutes for what it does next. '
+      + 'On a run waiting for review it works like Comment: the run redoes the work and asks the person again on the same page. '
+      + 'On a finished or failed run it is a follow-up. A run that is still working refuses it: wait, then send again. '
+      + 'It cannot approve, reject or pick an option; only the person can, on the run page. '
+      + 'The run sees it as your message, not the person\'s.',
+    inputSchema: {
+      session_id: z.string().describe('From list_sessions, list_problems or run_agent'),
+      message: z.string().min(1).max(CHAT_MESSAGE_MAX_CHARS).describe('What to change or ask, in plain words'),
+      project: z.string().optional().describe('Project id, if known'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  }, guarded(async ({ session_id, message, project }) => {
+    await daemon.post(`/sessions/${encodeURIComponent(session_id)}/message`, {
+      message,
+      from: chatClientLabel(server.server.getClientVersion()?.name),
+      ...(project && { project }),
+    });
+    const deadline = Date.now() + MESSAGE_WAIT_MS;
+    let { session } = await runSession(session_id, project);
+    while (BUSY_RUN_STATUSES.has(String(session.status)) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, MESSAGE_POLL_MS));
+      ({ session } = await runSession(session_id, project));
+    }
+    const status = String(session.status);
+    const url = sessionLink(session_id, (await projectRoots()).get(session.project));
+    const latest = clip((session.logs ?? []).filter((entry) => entry.type === 'text').at(-1)?.message, FINAL_RESPONSE_PREVIEW_CHARS);
+    const next = BUSY_RUN_STATUSES.has(status)
+      ? 'It is still working. Call get_session later to see what it did.'
+      : status === 'waiting'
+        ? 'It is waiting for the person again. Only they can approve, on the run page.'
+        : `It is ${status}.`;
+    return ok([
+      `Message sent to ${session_id}. ${next}`,
+      ...(url ? [url] : []),
+      ...(latest ? [`Latest from the run: ${latest}`] : []),
+    ].join('\n'), { session_id, status, ...(url && { url }), ...(latest && { latest }) });
   }));
 
   /** Save chat-written files as a change set and hand back its review link. */

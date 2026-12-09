@@ -777,6 +777,8 @@ export interface ApprovalLogDetails {
   /** Option id the reviewer selected, when the gate offered options. */
   decisionChoice?: string;
   decisionReviewer?: string;
+  /** The comment came from a coding agent (Claude Code, Codex), not the reviewer. */
+  decisionFromChat?: boolean;
   errorMessage?: string;
 }
 

@@ -7,7 +7,7 @@ import { useSessionTail } from '../hooks/use-session-tail';
 import { useTailSlot } from '../hooks/use-tail-slot';
 import type { ApprovalChange, ApprovalLogDetails, ApprovalLogEntry, ApprovalOption, ApprovalReference, LogSubagentEvent, LogSubagentSession, LogVerifySummary } from '../../types';
 import { extractGateCandidates, fingerprintText } from '../../../../verify/candidates';
-import { formatLogTime, isJsonLikeContent, logEntrySignature, storeItemPreview, storeItemTitle, valueAsRecord } from '../lib/format';
+import { formatLogTime, gateDecisionText, isJsonLikeContent, logEntrySignature, storeItemPreview, storeItemTitle, valueAsRecord } from '../lib/format';
 import type { StoreItem } from '../../../../store/types';
 import { LogContent, InlineMarkdown } from './content';
 import { AnswerBlocks } from './answer-blocks';
@@ -718,9 +718,7 @@ function ApprovalDetailCard(props: {
   const decidedOptionLabel = details.decisionChoice
     ? options.find((o) => o.id === details.decisionChoice)?.label ?? details.decisionChoice
     : undefined;
-  const decisionLabel = details.decisionStatus
-    ? `${details.decisionStatus}${decidedOptionLabel ? `: picked "${decidedOptionLabel}"` : ''}${details.decisionReviewer ? ` by ${details.decisionReviewer}` : ''}`
-    : '';
+  const decisionLabel = details.decisionStatus ? gateDecisionText(details, decidedOptionLabel) : '';
   const primary = details.draft
     ? { title: 'Draft', body: <LogContent value={details.draft} forceMarkdown /> }
     : details.draftUrl
@@ -888,7 +886,11 @@ function ApprovalDetailCard(props: {
           <summary>
             Previous review
             <span class="approval-prior-review-meta">
-              {props.priorReview.status ?? 'commented'}{props.priorReview.reviewer ? ` by ${props.priorReview.reviewer}` : ''}
+              {gateDecisionText({
+                decisionStatus: props.priorReview.status ?? 'commented',
+                ...(props.priorReview.reviewer && { decisionReviewer: props.priorReview.reviewer }),
+                ...(props.priorReview.fromChat && { decisionFromChat: true }),
+              })}
             </span>
           </summary>
           <div class="approval-section-body"><LogContent value={props.priorReview.comment} forceMarkdown /></div>
@@ -1517,7 +1519,7 @@ function CorrectionsSummary(props: { counts: CorrectionsCounts }) {
   );
 }
 
-export interface PriorReview { comment: string; reviewer?: string; status?: string }
+export interface PriorReview { comment: string; reviewer?: string; status?: string; fromChat?: boolean }
 
 function isApprovalDetails(entry: ApprovalLogEntry): boolean {
   if (entry.tool === 'await_human' || entry.type === 'approval') return true;
@@ -1639,9 +1641,7 @@ function LogEntryImpl(props: LogEntryProps) {
   // leaving a finished command's output wedged in the stream.
   const expanded = !expandable || (props.expanded ?? (entry.status === 'running' && !delegated));
   // The one line a folded gate keeps: what was decided, by whom.
-  const resolvedGateSummary = resolvedGate
-    ? `${entry.details?.decisionStatus}${entry.details?.decisionReviewer ? ` by ${entry.details.decisionReviewer}` : ''}`
-    : undefined;
+  const resolvedGateSummary = resolvedGate && entry.details ? gateDecisionText(entry.details) : undefined;
   const storeEvent = storeToolEvent(entry, props.projectId);
   const spinning = entry.status === 'streaming' || entry.status === 'running';
   // A failed tool call must read as failure without relying on color alone.

@@ -155,6 +155,8 @@ export interface ApprovalLogDetails {
   decisionComment?: string;
   decisionChoice?: string;
   decisionReviewer?: string;
+  /** The comment came from a coding agent (Claude Code, Codex), not the reviewer. */
+  decisionFromChat?: boolean;
   errorMessage?: string;
 }
 

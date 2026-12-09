@@ -1,5 +1,6 @@
 import { SessionsPayload } from "../list-payloads";
 import { isAgentVersionChoice } from "../../../runner/agent-version";
+import { CHAT_MESSAGE_MAX_CHARS, chatFollowUpPrompt, chatSenderName } from "../../../session/chat-message";
 import { getManifestPath, readArtifactManifest } from "../../../tools/artifact-manifest";
 import { toErrorMessage } from "../../../utils/error-message.js";
 import { sessionViewToken, validateSessionToken } from "../../../utils/session-token";
@@ -627,6 +628,84 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
         }
 
         startSessionContinue(res, { project, sessionId, prompt, agentVersion });
+      } catch (err) {
+        if (sendRequestParseError(res, err)) return;
+        sendError(res, 400, "INVALID_REQUEST", toErrorMessage(err));
+      }
+      return;
+    }
+
+    // POST /sessions/:id/message: a coding agent's message to a run. At a gate
+    // it is a comment, on an ended run a follow-up. It takes no status, choice
+    // or remember field, so it can never approve, reject, pick an option or
+    // save a learning, and the run records it as the coding agent's words.
+    const sessionMessageMatch = req.method === "POST" ? routePath.match(/^\/sessions\/([^/?#]+)\/message$/) : null;
+    if (sessionMessageMatch) {
+      try {
+        const sessionId = decodeURIComponent(sessionMessageMatch[1]);
+        const token = requestUrl.searchParams.get('token') ?? undefined;
+        const body = await parseJSONBody(req);
+        const message = typeof body.message === 'string' ? body.message.trim() : '';
+        const sender = chatSenderName(body.from);
+        const projectId = typeof body.project === 'string' ? body.project : requestUrl.searchParams.get('project') ?? undefined;
+
+        if (!sessionAuthorized(sessionId, token)) {
+          sendError(res, 401, "UNAUTHORIZED", "Not authorized for this session");
+          return;
+        }
+        if (!isOperatorRequest(req.headers.authorization, apiKey)) {
+          sendError(res, 403, "OPERATOR_REQUIRED", "Messaging a run needs the API key");
+          return;
+        }
+        if (!message) {
+          sendError(res, 400, "MESSAGE_REQUIRED", "Missing message");
+          return;
+        }
+        if (message.length > CHAT_MESSAGE_MAX_CHARS) {
+          sendError(res, 400, "MESSAGE_TOO_LONG", `A message can be at most ${CHAT_MESSAGE_MAX_CHARS} characters`);
+          return;
+        }
+
+        const found = await findSessionInfo(sessionId, projectId);
+        if (!found.success) {
+          sendError(res, found.status, found.code, found.message);
+          return;
+        }
+        const project = found.project;
+        const info = found.info;
+        const targetSessionId = approvalActionSessionId(info, sessionId);
+        const busy = [sessionId, targetSessionId].some((id) => {
+          const key = `${project.id}:${id}`;
+          return activeApprovalResumes.has(key) || activeSessionContinuations.has(key);
+        });
+        if (busy) {
+          sendError(res, 409, "SESSION_ACTIVE", "The run is already redoing its work. Wait for it, then send the message.");
+          return;
+        }
+
+        const sessionStatus = info.approval.sessionStatus;
+        if (sessionStatus === 'suspended') {
+          const resumeToken = info.approval.currentResumeToken;
+          if (!resumeToken) {
+            sendError(res, 409, "NOT_AT_GATE", "The run is paused but not at a step that takes a message");
+            return;
+          }
+          if (info.approval.expiresAt !== undefined && info.approval.expiresAt <= Date.now()) {
+            sendError(res, 410, "APPROVAL_EXPIRED", "The approval request has expired");
+            return;
+          }
+          startApprovalResume(res, { project, sessionId, info, resumeToken, status: 'comment', comment: message, chatSender: sender });
+          return;
+        }
+        if (sessionStatus === 'running') {
+          sendError(res, 409, "SESSION_RUNNING", "The run is still working. Wait until it finishes or asks for review, then send the message.");
+          return;
+        }
+        if (!isEndedSessionStatus(sessionStatus)) {
+          sendError(res, 409, "SESSION_NOT_ENDED", `Session is ${sessionStatus}`);
+          return;
+        }
+        startSessionContinue(res, { project, sessionId, prompt: chatFollowUpPrompt(sender, message) });
       } catch (err) {
         if (sendRequestParseError(res, err)) return;
         sendError(res, 400, "INVALID_REQUEST", toErrorMessage(err));

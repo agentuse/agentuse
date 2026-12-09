@@ -8,6 +8,7 @@ import { formatOutcomeLine, normalizeHeadline, readOutcomeCall, stripLeadingOutc
 import { repairEscapedText } from '../utils/display-text';
 import { readAnswerBlocks, withoutAnswerBlocksMarkdown } from '../shared/answer-blocks';
 import { safeHttpUrl } from '../utils/url';
+import { isChatGateMessage } from '../session/chat-message';
 import type { LogPartLevel, SessionInfo } from '../session';
 import { formatApprovalLogValue, formatTokenCount, valueAsRecord } from './helpers.js';
 import type { ApprovalChange, ApprovalLogDetails, ApprovalOption, ApprovalReference, LogVerifySummary } from './types.js';
@@ -679,6 +680,7 @@ export function buildAwaitHumanDetails(state: any): ApprovalLogDetails | undefin
     if (decisionStatus) fields.decisionStatus = decisionStatus;
     if (decisionComment) fields.decisionComment = decisionComment;
     if (reviewerLabel) fields.decisionReviewer = reviewerLabel;
+    if (isChatGateMessage(output)) fields.decisionFromChat = true;
   } else if (state?.status === 'error') {
     const errText = typeof state.error === 'string' ? state.error : undefined;
     if (errText) fields.errorMessage = errText;

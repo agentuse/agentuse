@@ -57,6 +57,7 @@ const ASK = `Answer the user's request with the AgentUse tools, which reach Agen
 - If the request needs a project and none is clear, call list_projects first. With one project, use it; with several, pick from the conversation or ask which.
 - Look things up with get_project, list_agents, get_agent, list_sessions, get_session, get_run_step, list_problems and list_drafts. Keep answers short: names, states and times the user can act on.
 - Call run_agent only when the user asked for that run.
+- Call message_run only to pass on a change the user asked for in a run's work. It redoes the work and asks the user again; it never approves.
 - To build a new agent or fix a failing one, say that AgentUse's automate or triage workflow does it, and use that workflow if the user agrees.
 - You cannot approve steps, dismiss runs or turn on drafts on your own; the user does that.`;
 

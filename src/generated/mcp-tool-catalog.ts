@@ -345,6 +345,45 @@ export const MCP_TOOL_CATALOG = [
     }
   },
   {
+    "name": "message_run",
+    "title": "Message run",
+    "description": "Send a message to one run, then wait up to two minutes for what it does next. On a run waiting for review it works like Comment: the run redoes the work and asks the person again on the same page. On a finished or failed run it is a follow-up. A run that is still working refuses it: wait, then send again. It cannot approve, reject or pick an option; only the person can, on the run page. The run sees it as your message, not the person's.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "From list_sessions, list_problems or run_agent"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12000,
+          "description": "What to change or ask, in plain words"
+        },
+        "project": {
+          "type": "string",
+          "description": "Project id, if known"
+        }
+      },
+      "required": [
+        "session_id",
+        "message"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
     "name": "draft_agent",
     "title": "Draft agent",
     "description": "Save a new agent (its .agentuse file plus any helper files) as a draft for the user to review. Nothing runs and nothing goes live: the user opens review_url to test it and turn it on. Files are checked like any AgentUse agent; if they are rejected, fix them and call again. To change a draft after the user comments, call again with its draft_id. Sending the same entry file again without draft_id updates its open draft instead of starting a second one.",

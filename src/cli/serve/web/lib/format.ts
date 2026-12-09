@@ -187,14 +187,26 @@ export function logEntrySignature(entry: ApprovalLogEntry): string {
   return signature;
 }
 
-export function latestReviewerComment(logs: ApprovalLogEntry[]): { comment: string; reviewer?: string; status?: string } | undefined {
+/** What a resolved gate's decision line says: who decided what, or that a
+ *  coding agent sent the run a message. */
+export function gateDecisionText(
+  details: Pick<ApprovalLogDetails, 'decisionStatus' | 'decisionReviewer' | 'decisionFromChat'>,
+  pickedLabel?: string,
+): string {
+  if (details.decisionFromChat) return `Message from ${details.decisionReviewer ?? 'a coding agent'}`;
+  const picked = pickedLabel ? `: picked "${pickedLabel}"` : '';
+  return `${details.decisionStatus ?? ''}${picked}${details.decisionReviewer ? ` by ${details.decisionReviewer}` : ''}`;
+}
+
+export function latestReviewerComment(logs: ApprovalLogEntry[]): { comment: string; reviewer?: string; status?: string; fromChat?: boolean } | undefined {
   for (const entry of [...logs].reverse()) {
     const details = entry.details;
     if (!details?.decisionComment) continue;
     return {
       comment: details.decisionComment,
       ...(details.decisionReviewer && { reviewer: details.decisionReviewer }),
-      ...(details.decisionStatus && { status: details.decisionStatus })
+      ...(details.decisionStatus && { status: details.decisionStatus }),
+      ...(details.decisionFromChat && { fromChat: true }),
     };
   }
   return undefined;

@@ -210,6 +210,7 @@ export interface ServeContext {
       comment?: string | undefined;
       choice?: string | undefined;
       agentVersion?: import('../../runner/agent-version').AgentVersionChoice | undefined;
+      chatSender?: string | undefined;
       responseExtra?: Record<string, unknown> | undefined;
       onResumeFailure?: (() => void) | undefined;
     },

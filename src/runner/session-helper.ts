@@ -1,3 +1,4 @@
+import { isChatGateMessage } from '../session/chat-message';
 import type { ParsedAgent } from '../parser';
 import type { SessionManager } from '../session';
 import type { ErrorPartSource, LogPart, LogPartLevel, Part, SessionInfo, SessionTrigger, ToolPart } from '../session/types';
@@ -402,6 +403,8 @@ export interface HumanApprovalDecision {
   comment?: string;
   reviewer?: string;
   work?: string;
+  /** A coding agent's message, not the person's: it never stands in for their review. */
+  fromChat?: true;
 }
 
 /** Truncate a value for the approval-context prompt without breaking on objects. */
@@ -523,6 +526,7 @@ function normalizedHumanDecision(output: unknown): Omit<HumanApprovalDecision, '
     ...(choice && { choice }),
     ...(comment && { comment }),
     ...(reviewer && { reviewer }),
+    ...(isChatGateMessage(output) && { fromChat: true as const }),
   };
 }
 
@@ -639,8 +643,9 @@ export async function gatherApprovalContext(
         // Only a human's comment may become an "approval" learning. The judge,
         // gate preflight and the runtime all resolve gates with this same shape,
         // and their comments were being captured as confidence-0.95 human
-        // corrections that then outrank the agent's own conclusions.
-        if (!isHumanGateDecision(gate.state.output)) continue;
+        // corrections that then outrank the agent's own conclusions. A coding
+        // agent's message is not the person's words either.
+        if (!isHumanGateDecision(gate.state.output) || isChatGateMessage(gate.state.output)) continue;
         humanGates++;
         const comment = readGateComment(gate.state.output);
         if (!comment) continue;
