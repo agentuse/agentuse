@@ -97,7 +97,7 @@ running_json() {
   fi
   # Preserve the HTTP status so authentication failures and transport failures
   # cannot be mistaken for an empty response (which would trigger a restart).
-  curl -sS --max-time 10 "${auth[@]}" \
+  curl -sS --max-time 60 "${auth[@]}" \
     -w $'\n__HTTP_STATUS__:%{http_code}' \
     "$1/api/sessions?status=running&window=all" 2>/dev/null
 }
