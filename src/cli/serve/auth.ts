@@ -36,7 +36,7 @@ export function isHeaderGateExemptRoute(routePath: string, isApi: boolean): bool
   if (isApi) return false;
   if (routePath === '/mcp/oauth/callback') return true;
   if (routePath === '/sessions/events') return false;
-  return /^\/sessions\/[^/?#]+(?:\/(?:decision|continue|resume|status|stop|started|finished|reopen|events|learnings|learnings\/[^/?#]+\/discard|artifacts-list|artifacts\/.+|tool-artifacts\/.+|context|context-stack))?$/.test(routePath);
+  return /^\/sessions\/[^/?#]+(?:\/(?:decision|continue|resume|status|stop|started|finished|reopen|events|learnings|learnings\/[^/?#]+\/discard|agent-rule|artifacts-list|artifacts\/.+|tool-artifacts\/.+|context|context-stack))?$/.test(routePath);
 }
 
 /**

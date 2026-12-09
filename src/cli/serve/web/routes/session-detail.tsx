@@ -20,7 +20,7 @@ import { McpServersPanel } from '../components/mcp-servers-panel';
 import { useRunAgent } from '../hooks/use-run-agent';
 import { Loading } from '../components/loading';
 import { formatTokenCount } from '../components/token-usage-strip';
-import { postSessionDecision, postSessionContinue, postSessionResume, postSessionStop, postSessionReopen, postSessionReviewed, fetchSessionArtifacts, fetchApprovals, addSessionLearning, type SessionArtifact } from '../lib/api';
+import { postSessionDecision, postSessionContinue, postSessionResume, postSessionStop, postSessionReopen, postSessionReviewed, fetchSessionArtifacts, fetchApprovals, addSessionAgentRule, type SessionArtifact } from '../lib/api';
 import { ChangeBox } from '../components/change-box';
 import { EveryTimePrompt } from '../components/every-time-prompt';
 import { syncAppBadge } from '../lib/badge';
@@ -1988,7 +1988,7 @@ export default function SessionDetail() {
   };
   const saveRule = async (rule: string) => {
     const project = projectId ?? approval?.project;
-    await addSessionLearning(sessionId, token, { instruction: rule, ...(project && { project }) });
+    await addSessionAgentRule(sessionId, token, { instruction: rule, ...(project && { project }) });
   };
   // After a person's change lands, ask whether the agent should do it every
   // time. A coding agent's message, the judge and the runtime never count.
@@ -2008,7 +2008,6 @@ export default function SessionDetail() {
       key={everyTimeKey}
       change={personComment}
       agentName={ruleAgentName}
-      applies={rememberApplies}
       onSave={async (rule) => {
         await saveRule(rule);
         rememberEveryTime(everyTimeKey);
@@ -2708,7 +2707,6 @@ export default function SessionDetail() {
                 key={sentFollowUp}
                 change={sentFollowUp}
                 agentName={ruleAgentName}
-                applies={rememberApplies}
                 onSave={saveRule}
                 onDismiss={() => setSentFollowUp(null)}
               />
@@ -2719,7 +2717,6 @@ export default function SessionDetail() {
                 forNextRun
                 change={nextRunChange}
                 agentName={agentLabel}
-                applies={rememberApplies}
                 onSave={saveRule}
                 onDismiss={() => setNextRunChange(null)}
               />

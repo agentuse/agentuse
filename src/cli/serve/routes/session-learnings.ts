@@ -1,4 +1,4 @@
-import { LearningStore, effectiveCap, saveManualLearning } from "../../../learning";
+import { LearningStore, addPermanentRule, effectiveCap, saveManualLearning } from "../../../learning";
 import type { LearningConfig } from "../../../learning";
 import { parseAgent } from "../../../parser";
 import { toErrorMessage } from "../../../utils/error-message.js";
@@ -146,6 +146,47 @@ export async function sessionLearningRoutes(ctx: ServeContext, rq: ServeRequest)
         sendJSON(res, 200, resolved
           ? await sessionLearningPayload(found.project, resolved, sessionId, allowTidy)
           : { success: true, learnings: [] });
+      } catch (err) {
+        if (sendRequestParseError(res, err)) return;
+        sendError(res, 400, "INVALID_REQUEST", toErrorMessage(err));
+      }
+      return;
+    }
+
+    // POST /sessions/:id/agent-rule: "Every time" on the run page. The rule
+    // goes into the agent file itself, so it holds whether or not learning is on.
+    const sessionAgentRuleMatch = req.method === "POST" ? routePath.match(/^\/sessions\/([^/?#]+)\/agent-rule$/) : null;
+    if (sessionAgentRuleMatch) {
+      try {
+        const sessionId = decodeURIComponent(sessionAgentRuleMatch[1]);
+        const token = requestUrl.searchParams.get('token') ?? undefined;
+        const body = await parseJSONBody(req);
+        const instruction = typeof body.instruction === 'string' ? body.instruction.trim() : '';
+        const projectId = typeof body.project === 'string' ? body.project : requestUrl.searchParams.get('project') ?? undefined;
+        if (!sessionAuthorized(sessionId, token)) {
+          sendError(res, 401, "UNAUTHORIZED", "Not authorized for this session");
+          return;
+        }
+        if (!isOperatorRequest(req.headers.authorization, apiKey)) {
+          sendError(res, 403, "OPERATOR_REQUIRED", "Changing an agent needs the API key");
+          return;
+        }
+        if (!instruction) {
+          sendError(res, 400, "INSTRUCTION_REQUIRED", "A rule to add is required");
+          return;
+        }
+        const found = await findSessionInfo(sessionId, projectId);
+        if (!found.success) {
+          sendError(res, found.status, found.code, found.message);
+          return;
+        }
+        const targetAgent = sessionLearningTargetAgent(found.info.approval);
+        if (!targetAgent.filePath) {
+          sendError(res, 400, "NO_AGENT_FILE", "This session does not record an agent file path");
+          return;
+        }
+        const { changed } = await addPermanentRule(targetAgent.filePath, instruction);
+        sendJSON(res, 200, { success: true, changed });
       } catch (err) {
         if (sendRequestParseError(res, err)) return;
         sendError(res, 400, "INVALID_REQUEST", toErrorMessage(err));

@@ -10,6 +10,7 @@ import {
   spliceLearnedBlock,
   writeLearnedBlock,
   agentFileIsWritable,
+  addPermanentRule,
 } from "../src/learning/graduate";
 import type { Learning } from "../src/learning/types";
 
@@ -160,5 +161,37 @@ describe("graduating rules into the agent file", () => {
     chmodSync(agentFile, 0o640);
     await writeLearnedBlock(agentFile, [rule("a", "Preserve permissions.")]);
     expect(statSync(agentFile).mode & 0o777).toBe(0o640);
+  });
+});
+
+describe("adding an every-time rule from the run page", () => {
+  let dir: string;
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "agent-rule-")); });
+  afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+
+  it("puts the rule into the agent file and keeps the rules already there", async () => {
+    const file = join(dir, "writer.agentuse");
+    writeFileSync(file, spliceLearnedBlock(AGENT_FILE, [rule("a", "Cite a source.")]));
+
+    const result = await addPermanentRule(file, "Shorter subject lines.");
+
+    expect(result.changed).toBe(true);
+    expect(parseLearnedBlock(readFileSync(file, "utf-8"))).toEqual([
+      { category: "tip", instruction: "Cite a source." },
+      { category: "tip", instruction: "Shorter subject lines." },
+    ]);
+    expect(readFileSync(file, "utf-8").startsWith(AGENT_FILE.trimEnd())).toBe(true);
+  });
+
+  it("does not add the same rule twice", async () => {
+    const file = join(dir, "writer.agentuse");
+    writeFileSync(file, AGENT_FILE);
+    await addPermanentRule(file, "Shorter subject lines.");
+    const once = readFileSync(file, "utf-8");
+
+    const again = await addPermanentRule(file, "Shorter subject lines.");
+
+    expect(again.changed).toBe(false);
+    expect(readFileSync(file, "utf-8")).toBe(once);
   });
 });

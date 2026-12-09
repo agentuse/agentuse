@@ -4262,6 +4262,8 @@ html[data-route-loading] body::after {
   }
   .log-actions-buttons button { min-height: 48px; min-width: 0; padding: 0 12px; }
   .log-actions-buttons button.primary { grid-column: 1 / -1; }
+  /* With the change box in place of Comment, Reject has no partner on its row. */
+  .log-actions-buttons > button:first-child:nth-last-child(2) { grid-column: 1 / -1; }
   /* Full-width button row: the button itself bounds the label now. */
   .approve-choice-label { max-width: 100%; margin-left: 0; }
   .learnings-add { flex-direction: column; align-items: stretch; }
@@ -12126,7 +12128,7 @@ html[data-page="draft-panel"] .app-route {
 .change-box:focus-within { border-color: var(--cyan-border); box-shadow: 0 0 0 1px var(--cyan-border); }
 .change-box textarea { flex: 1; min-height: 42px; max-height: 200px; padding: 11px 14px; border: 0; outline: 0; resize: none; background: transparent; color: var(--fg); font: inherit; line-height: 1.4; }
 .change-box textarea::placeholder { color: var(--muted); }
-.change-box .change-box-send { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; margin: 0 10px 10px 0; padding: 0; border: 0; border-radius: 7px; background: var(--fg); color: var(--bg); }
+.change-box .change-box-send { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; min-height: 0; margin: 0 7px 7px 0; padding: 0; border: 0; border-radius: 7px; background: var(--fg); color: var(--bg); }
 .change-box .change-box-send:disabled { background: var(--line-strong); color: var(--muted); }
 .change-box .change-box-send svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .log-actions > .change-box { flex-basis: 100%; }

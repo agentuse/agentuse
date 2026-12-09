@@ -1785,14 +1785,14 @@ describe('ChangeBox component', () => {
 describe('EveryTimePrompt component', () => {
   const save = async () => undefined;
   it('asks first, and saves nothing until the rule is shown', () => {
-    const html = renderToString(<EveryTimePrompt change="Shorter subject lines" agentName="weekly-digest" applies onSave={save} onDismiss={noop} />);
+    const html = renderToString(<EveryTimePrompt change="Shorter subject lines" agentName="weekly-digest" onSave={save} onDismiss={noop} />);
     expect(html).toContain('Keep this change every time?');
     expect(html).toContain('Just this one');
     expect(html).toContain('Every time');
     expect(html).not.toContain('Save to agent');
   });
   it('shows the rule to save when the work already went out', () => {
-    const html = renderToString(<EveryTimePrompt forNextRun change="Shorter subject lines" agentName="weekly-digest" applies onSave={save} onDismiss={noop} />);
+    const html = renderToString(<EveryTimePrompt forNextRun change="Shorter subject lines" agentName="weekly-digest" onSave={save} onDismiss={noop} />);
     expect(html).toContain('This already went out, so it will not be sent again.');
     expect(html).toContain('Shorter subject lines');
     expect(html).toContain('Save to agent');

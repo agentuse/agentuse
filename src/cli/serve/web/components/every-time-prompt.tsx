@@ -14,8 +14,6 @@ export function EveryTimePrompt(props: {
   agentName: string;
   /** The work already went out, so the change can only apply to the next run. */
   forNextRun?: boolean;
-  /** Whether saved rules reach future runs (learning.apply). */
-  applies: boolean;
   onSave: (rule: string) => Promise<void>;
   onDismiss: () => void;
 }) {
@@ -40,8 +38,8 @@ export function EveryTimePrompt(props: {
   if (stage === 'saved') {
     return (
       <div class="every-time is-saved" role="status">
-        <strong>Saved to {props.agentName}.</strong>
-        <span>{props.applies ? ' Future runs follow it.' : ' It applies once learning is turned on for this agent.'}</span>
+        <strong>Added to {props.agentName}.</strong>
+        <span> It's in the agent file now, so future runs follow it.</span>
       </div>
     );
   }
@@ -68,8 +66,8 @@ export function EveryTimePrompt(props: {
         <strong>{props.forNextRun ? 'This already went out, so it will not be sent again.' : `Add this to ${props.agentName}?`}</strong>
         <span class="every-time-hint">
           {props.forNextRun
-            ? `Save the change to ${props.agentName} so the next run follows it. This is the rule it gets:`
-            : 'This is the rule future runs get. Edit it if the wording is off.'}
+            ? `Add the change to ${props.agentName}'s agent file so the next run follows it. This is the line it gets:`
+            : 'This line goes into the agent file. Edit it if the wording is off.'}
         </span>
       </div>
       <textarea

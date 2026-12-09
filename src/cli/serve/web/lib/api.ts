@@ -475,6 +475,14 @@ export function addSessionLearning(sessionId: string, token: string | undefined,
   return postJson(withToken(`/sessions/${encodeURIComponent(sessionId)}/learnings`, token), body);
 }
 
+/** "Every time": write the rule into the run's agent file. */
+export function addSessionAgentRule(sessionId: string, token: string | undefined, body: {
+  instruction: string;
+  project?: string;
+}): Promise<{ success: true; changed: boolean }> {
+  return postJson(withToken(`/sessions/${encodeURIComponent(sessionId)}/agent-rule`, token), body);
+}
+
 export function discardSessionLearning(sessionId: string, learningId: string, token: string | undefined, body: {
   project?: string;
 } = {}): Promise<SessionLearningsPayload> {

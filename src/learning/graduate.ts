@@ -124,6 +124,25 @@ export async function agentFileIsWritable(agentFilePath: string): Promise<boolea
 }
 
 /**
+ * Add one rule a person asked for "every time" straight into the agent file's
+ * learned block, keeping whatever is already there. It takes effect on the
+ * next run whether or not learning is on, because it is part of the agent's
+ * own instructions now.
+ */
+export async function addPermanentRule(
+  agentFilePath: string,
+  instruction: string,
+): Promise<{ before: string; after: string; changed: boolean }> {
+  if (!(await agentFileIsWritable(agentFilePath))) {
+    throw new Error(`The agent file can't be changed: ${agentFilePath}`);
+  }
+  const before = await readFile(agentFilePath, 'utf-8');
+  const rules = parseLearnedBlock(before);
+  if (rules.some((rule) => rule.instruction === instruction)) return { before, after: before, changed: false };
+  return writeLearnedBlock(agentFilePath, [...rules, { category: 'tip', instruction }]);
+}
+
+/**
  * Write the graduated set into the agent file.
  *
  * @returns the file text before and after, so the caller can show a diff and

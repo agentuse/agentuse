@@ -551,7 +551,7 @@ export { LearningStore, resolveLearningFilePath, generateLearningId, strandedLea
 export { applyLearningMigration, deleteMigrationSource, findAgentFiles, findOrphanedLearningFiles, legacyLearningFilePath, planLearningMigration } from './migrate';
 export type { MigrationEntry, MigrationStatus } from './migrate';
 export { MAX_INJECTED_LEARNINGS, activeLearnings, effectiveCap, learningSourceRank, partitionLearnings, rankLearnings } from './ranking';
-export { LEARNED_BLOCK_START, LEARNED_BLOCK_END, renderLearnedBlock, spliceLearnedBlock, writeLearnedBlock } from './graduate';
+export { LEARNED_BLOCK_START, LEARNED_BLOCK_END, addPermanentRule, renderLearnedBlock, spliceLearnedBlock, writeLearnedBlock } from './graduate';
 export { consolidateLearnings, describeConsolidation, isGraduationEligible, undoConsolidation, readTidyRecord, writeTidyRecord, clearTidyRecord } from './consolidate';
 export type { ConsolidationResult, ConsolidationChange, PermanentConflict, TidyProgress, TidyRecord } from './consolidate';
 export type { ApprovalReview, CanonicalCaptureConfig, CaptureAddon, ChannelCounts, Learning, LearningChannel, LearningConfig, LearningDraft, LearningOutcome, LearningSource, LearningState } from './types';

@@ -255,6 +255,7 @@ describe('header-gate exemption (capability routes)', () => {
     '/sessions/abc/events',
     '/sessions/abc/learnings',
     '/sessions/abc/learnings/rule-1/discard',
+    '/sessions/abc/agent-rule',
     '/sessions/abc/artifacts-list',
     '/sessions/abc/artifacts/review%2Fplan.md',
     '/sessions/abc/tool-artifacts/session%2Fmessage%2Fartifact%2Ftool-output.txt',
