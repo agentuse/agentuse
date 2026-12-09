@@ -1,4 +1,5 @@
 import type { Ref } from 'preact';
+import { useState } from 'preact/hooks';
 import { noAutofill } from '../lib/form';
 
 /** The one box on a run's card: "What should change?". Enter sends, Shift+Enter
@@ -10,9 +11,11 @@ export function ChangeBox(props: {
   busy?: boolean;
   inputRef?: Ref<HTMLTextAreaElement>;
   onSend: (text: string) => void;
-  /** Offered beside the box, for talking the change over before sending it. */
-  onOpenClaude?: (() => void) | undefined;
+  /** Offered beside the box, for talking the change over before sending it.
+   *  A failure shows under the button, where the person is looking. */
+  onOpenClaude?: (() => Promise<void>) | undefined;
 }) {
+  const [claudeError, setClaudeError] = useState('');
   const send = (field: HTMLTextAreaElement | null) => {
     if (!field || props.disabled || props.busy) return;
     const text = field.value.trim();
@@ -62,9 +65,17 @@ export function ChangeBox(props: {
   return (
     <>
       {box}
-      <button type="button" class="change-box-claude" onClick={props.onOpenClaude} title="Open Claude Code beside this run. It reads the run and can ask it to redo; only you approve.">
+      <button
+        type="button"
+        class="change-box-claude"
+        onClick={() => {
+          setClaudeError('');
+          props.onOpenClaude?.().catch((err: unknown) => setClaudeError((err as Error).message || String(err)));
+        }}
+        title="Open Claude Code beside this run. It reads the run and can ask it to redo; only you approve.">
         Talk it over with Claude
       </button>
+      {claudeError && <p class="change-box-error" role="alert">{claudeError}</p>}
     </>
   );
 }

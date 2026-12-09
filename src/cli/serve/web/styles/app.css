@@ -12133,6 +12133,7 @@ html[data-page="draft-panel"] .app-route {
 .change-box-claude { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--cyan); font: inherit; font-size: 0.92em; cursor: pointer; }
 .change-box-claude:hover { text-decoration: underline; }
 .log-actions > .change-box-claude { margin-right: auto; }
+.change-box-error { margin: 0; color: var(--red); font-size: var(--font-size-caption); }
 
 /* "Every time?" after a change lands, and the rule preview before it saves. */
 .every-time { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }

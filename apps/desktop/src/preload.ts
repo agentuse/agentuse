@@ -31,6 +31,12 @@ export interface AgentUseDesktopContext {
   openRunChat: (sessionId: string) => Promise<void>;
 }
 
+/** Electron prefixes errors from the main process with the channel name; the page shows only the message. */
+function rethrowPlain(error: unknown): never {
+  const message = error instanceof Error ? error.message : String(error);
+  throw new Error(message.replace(/^Error invoking remote method '[^']+': (?:\w*Error: )?/u, ""));
+}
+
 const context = ipcRenderer.sendSync("agentuse:desktop-context") as Omit<AgentUseDesktopContext, "getProviderStatus" | "openSettings" | "chooseProjectFolder" | "getNavigationState" | "goBack" | "goForward" | "onNavigationStateChange" | "getBrowserPaneState" | "toggleBrowserPane" | "onBrowserPaneStateChange" | "openPanel" | "openInDashboard" | "onOpenInDashboard" | "openRunChat">;
 contextBridge.exposeInMainWorld("agentuseDesktop", Object.freeze({
   ...context,
@@ -54,7 +60,7 @@ contextBridge.exposeInMainWorld("agentuseDesktop", Object.freeze({
   },
   openPanel: (href: string) => ipcRenderer.invoke("agentuse:desktop:open-panel", href) as Promise<void>,
   openInDashboard: (href: string) => ipcRenderer.invoke("agentuse:desktop:open-in-dashboard", href) as Promise<void>,
-  openRunChat: (sessionId: string) => ipcRenderer.invoke("agentuse:desktop:open-run-chat", sessionId) as Promise<void>,
+  openRunChat: (sessionId: string) => ipcRenderer.invoke("agentuse:desktop:open-run-chat", sessionId).catch(rethrowPlain) as Promise<void>,
   onOpenInDashboard: (listener: (href: string) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, href: string) => listener(href);
     ipcRenderer.on("agentuse:desktop:open-in-dashboard", handler);

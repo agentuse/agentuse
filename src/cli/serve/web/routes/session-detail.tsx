@@ -1979,11 +1979,7 @@ export default function SessionDetail() {
   // Only the Mac app can start Claude, and only for a run whose project is on this Mac.
   const openRunChat = typeof window !== 'undefined' ? window.agentuseDesktop?.openRunChat : undefined;
   const openClaude = openRunChat && approval?.projectPath && !isRevisionSession
-    ? () => {
-      void openRunChat(sessionId).catch((err: unknown) => {
-        setResult({ text: (err as Error).message || String(err), error: true });
-      });
-    }
+    ? () => openRunChat(sessionId)
     : undefined;
   const sendGateChange = (text: string) => {
     const choiceLabel = gateOptions?.find((o) => o.id === effectiveChoice)?.label;

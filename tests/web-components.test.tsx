@@ -1774,6 +1774,12 @@ describe('ChangeBox component', () => {
     const html = renderToString(<ChangeBox id="box" placeholder="What should change next time?" onSend={noop} />);
     expect(html).toContain('What should change next time?');
   });
+  it('offers Claude only when the Mac app can open it', () => {
+    expect(renderToString(<ChangeBox id="box" onSend={noop} />)).not.toContain('Talk it over with Claude');
+    const html = renderToString(<ChangeBox id="box" onSend={noop} onOpenClaude={async () => undefined} />);
+    expect(html).toContain('Talk it over with Claude');
+    expect(html).not.toContain('role="alert"');
+  });
 });
 
 describe('EveryTimePrompt component', () => {
