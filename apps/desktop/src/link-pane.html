@@ -81,6 +81,7 @@
     .tab-icon.placeholder { background: var(--line); }
     .tab-icon.spinner { border: 1.5px solid var(--line); border-top-color: var(--focus); border-radius: 50%; animation: spin 0.8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
+    .tab-pin { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .tab-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
     .icon-button {
       display: inline-grid;
@@ -209,7 +210,9 @@
         item.setAttribute("role", "tab");
         item.setAttribute("aria-selected", String(tab.id === state.activeTabId));
         item.tabIndex = 0;
-        item.title = tab.title + (tab.url && tab.url !== tab.title ? "\n" + tab.url : "");
+        const keep = tab.pinned ? "Pinned. Double-click to unpin." : tab.kind === "web" ? "Double-click to pin, so new links open beside it." : "";
+        item.title = [tab.title, tab.url && tab.url !== tab.title ? tab.url : "", keep].filter(Boolean).join("\n");
+        item.classList.toggle("pinned", tab.pinned);
         const title = Object.assign(document.createElement("span"), { className: "tab-title", textContent: tab.title });
         const close = document.createElement("button");
         close.type = "button";
@@ -222,8 +225,18 @@
           event.stopPropagation();
           pane.send({ type: "close", tabId: tab.id });
         });
-        item.append(tabIcon(tab), title, close);
+        item.append(tabIcon(tab));
+        if (tab.pinned) {
+          const pin = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          pin.setAttribute("viewBox", "0 0 24 24");
+          pin.setAttribute("class", "tab-pin");
+          pin.setAttribute("aria-label", "Pinned");
+          pin.innerHTML = '<path d="M12 17v5M8 3h8l-1 6 3 3v2H6v-2l3-3z"/>';
+          item.append(pin);
+        }
+        item.append(title, close);
         item.addEventListener("click", () => pane.send({ type: "activate", tabId: tab.id }));
+        item.addEventListener("dblclick", () => pane.send({ type: "pin", tabId: tab.id }));
         item.addEventListener("auxclick", (event) => {
           if (event.button === 1) pane.send({ type: "close", tabId: tab.id });
         });

@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { pendingApprovalCount, pendingApprovalTitle, pendingApprovalTooltip, type ApprovalBucketsPayload } from "./approval-status";
 import { bundledCliCommand } from "./bundled-cli";
 import { createEditMenu, createNavigationMenu, createTrayMenu, createViewMenu, type BrowserPaneCommands, type FindCommands, type NavigationCommands, type ShareCommands, type ViewCommands } from "./menus";
-import { isDashboardPath, isLinkPaneUrl, isSessionArtifactPath } from "./link-pane";
+import { isDashboardPath, isFinishedRunStatus, isLinkPaneUrl, isSessionArtifactPath, paneScopeFor, runOfPaneScope } from "./link-pane";
 import { LinkPane } from "./link-pane-view";
 import { notificationTargetUrl, parseNotificationFrames, type NativeNotificationEvent } from "./notification-stream";
 import { encodeNativeSettingsMessage, isNativeSettingsPipeClosure, parseNativeSettingsCommand, type NativeSettingsMessage } from "./native-settings";
@@ -1008,10 +1008,12 @@ function createWindow(): BaseWindow {
   contents.on("did-navigate", () => {
     refreshApplicationMenu();
     broadcastNavigationState();
+    syncLinkPaneScope();
   });
   contents.on("did-navigate-in-page", () => {
     refreshApplicationMenu();
     broadcastNavigationState();
+    syncLinkPaneScope();
   });
   contents.on("focus", refreshApplicationMenu);
   contents.session.setPermissionRequestHandler((_webContents, permission, callback) => {
@@ -1757,6 +1759,34 @@ function broadcastBrowserPaneState(): void {
   if (key === lastBrowserPaneState) return;
   lastBrowserPaneState = key;
   dashboardContents()?.send("agentuse:desktop:browser-pane-state", state);
+}
+
+/** Shows the pane tabs of the dashboard page now open, then closes link tabs of finished runs left behind. */
+function syncLinkPaneScope(): void {
+  const contents = dashboardContents();
+  if (!linkPane || !contents) return;
+  linkPane.setScope(paneScopeFor(contents.getURL()));
+  void cleanUpFinishedRunTabs();
+}
+
+async function cleanUpFinishedRunTabs(): Promise<void> {
+  if (!linkPane || !dashboardUrl) return;
+  for (const scope of linkPane.scopesToCheck()) {
+    const runId = runOfPaneScope(scope);
+    if (!runId) continue;
+    try {
+      const response = await fetch(new URL(`/api/sessions/${encodeURIComponent(runId)}`, dashboardUrl), {
+        headers: dashboardApiKey ? { Authorization: `Bearer ${dashboardApiKey}` } : {},
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!response.ok) continue;
+      const payload = await response.json() as { session?: { status?: unknown } };
+      if (isFinishedRunStatus(payload.session?.status)) linkPane?.cleanUp(scope);
+    } catch (error) {
+      // The tabs stay until the next page change checks again.
+      console.warn(`Could not check run ${runId} for pane cleanup:`, error);
+    }
+  }
 }
 
 function broadcastNavigationState(): void {

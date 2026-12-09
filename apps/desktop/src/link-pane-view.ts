@@ -10,6 +10,11 @@ import {
   isPanelPath,
   linkPaneLayout,
   parseLinkPaneCommand,
+  reusableLinkTab,
+  runOfPaneScope,
+  SHARED_PANE_SCOPE,
+  tabsToCleanUp,
+  isTypingKey,
   type LinkPaneCommand,
   type LinkPaneState,
   type LinkPaneTabKind,
@@ -20,10 +25,16 @@ const ALLOWED_PAGE_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscre
 const SLIDE_IN_MS = 220;
 const SLIDE_OUT_MS = 180;
 const FRAME_MS = 16;
+/** Whether the page's focus is in something a person types into. An iframe counts, since its field cannot be seen from here. */
+const FOCUSED_FIELD_CHECK = `(() => { const e = document.activeElement; return Boolean(e && (e.isContentEditable || /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(e.tagName))); })()`;
 
 interface Tab {
   id: number;
   kind: LinkPaneTabKind;
+  /** The tab set it belongs to: a run's, or the shared one. */
+  scope: string;
+  pinned: boolean;
+  typed: boolean;
   /** The address a dashboard tab was opened for, so opening it again finds it after the page routes on. */
   openedFor?: string;
   view: WebContentsView;
@@ -68,7 +79,12 @@ export interface LinkPaneOptions {
 /** A small browser docked to the right of the dashboard: tabs, history, an address field. */
 export class LinkPane {
   private readonly chrome: WebContentsView;
+  /** Every tab of every tab set; only the current set's show. */
   private readonly tabs: Tab[] = [];
+  private scope = SHARED_PANE_SCOPE;
+  private readonly activeByScope = new Map<string, number>();
+  /** Tab sets that had the pane open when the person left them, so it opens again on return. */
+  private readonly shownScopes = new Set<string>();
   private activeTabId: number | undefined;
   private nextTabId = 1;
   /** What the person chose by dragging; the shown width is this clamped to the window. */
@@ -116,7 +132,38 @@ export class LinkPane {
   }
 
   get hasTabs(): boolean {
-    return this.tabs.length > 0;
+    return this.scopeTabs().length > 0;
+  }
+
+  /** Shows the tab set of the dashboard page now open: its run's, or the shared one. */
+  setScope(scope: string): void {
+    if (scope === this.scope) return;
+    if (this.activeTabId !== undefined) this.activeByScope.set(this.scope, this.activeTabId);
+    if (this.visible) this.shownScopes.add(this.scope);
+    else this.shownScopes.delete(this.scope);
+    this.scope = scope;
+    const tabs = this.scopeTabs();
+    const remembered = this.activeByScope.get(scope);
+    this.activeTabId = tabs.some((tab) => tab.id === remembered) ? remembered : tabs.at(-1)?.id;
+    this.jumpTo(this.shownScopes.has(scope) && tabs.some((tab) => tab.hasPage));
+    this.pushState();
+  }
+
+  /** Runs left behind that still hold link tabs cleanup could close. */
+  scopesToCheck(): string[] {
+    const scopes = new Set(this.tabs.filter((tab) => tab.scope !== this.scope).map((tab) => tab.scope));
+    return [...scopes].filter((scope) => runOfPaneScope(scope) && tabsToCleanUp(this.tabsOf(scope)).length > 0);
+  }
+
+  /** Closes the plain link tabs of a run the person has left and that has finished. */
+  cleanUp(scope: string): void {
+    if (scope === this.scope) return;
+    const closing = new Set(tabsToCleanUp(this.tabsOf(scope)));
+    for (const tab of this.tabs.filter((candidate) => closing.has(candidate.id))) this.discardTab(tab);
+    if (this.tabsOf(scope).length === 0) {
+      this.activeByScope.delete(scope);
+      this.shownScopes.delete(scope);
+    }
   }
 
   /** True for a signed-in dashboard tab's page, which may use the dashboard's app bridge. */
@@ -130,18 +177,26 @@ export class LinkPane {
     return this.tabs.find((tab) => tab.view.webContents.isFocused())?.view.webContents;
   }
 
-  open(url: string, options: { background?: boolean } = {}): void {
-    if (!isLinkPaneUrl(url)) return;
-    const existing = this.tabs.find((tab) => tab.kind === "web" && tab.view.webContents.getURL() === url);
+  /** Opens a link in the current tab set. Links share one tab, so Back walks
+   *  them; a pinned tab or a page with typing is never replaced. */
+  open(url: string, options: { background?: boolean } = {}): Tab | undefined {
+    if (!isLinkPaneUrl(url)) return undefined;
+    const tabs = this.scopeTabs();
+    const existing = tabs.find((tab) => tab.kind === "web" && tab.view.webContents.getURL() === url);
+    let tab: Tab;
     if (existing) {
+      tab = existing;
       if (!options.background) this.activate(existing.id);
     } else {
       const blank = this.activeTab();
-      const tab = !options.background && blank && !blank.hasPage ? blank : this.createTab();
+      const reusable = tabs.find((candidate) => candidate.id === reusableLinkTab(tabs));
+      tab = !options.background && blank && !blank.hasPage ? blank : reusable ?? this.createTab();
+      tab.pinned = false;
       this.load(tab, url);
       if (!options.background || this.activeTabId === undefined) this.activate(tab.id);
     }
     this.show();
+    return tab;
   }
 
   /**
@@ -151,7 +206,7 @@ export class LinkPane {
    */
   openDashboard(url: string): void {
     if (!this.options.isDashboardUrl(url) || !isPanelPath(url)) return;
-    const existing = this.tabs.find((tab) => tab.kind === "dashboard" && tab.openedFor === url);
+    const existing = this.scopeTabs().find((tab) => tab.kind === "dashboard" && tab.openedFor === url);
     if (existing) this.activate(existing.id);
     else {
       const tab = this.createDashboardTab(url);
@@ -169,7 +224,7 @@ export class LinkPane {
   }
 
   focusAddress(): void {
-    if (!this.tabs.length) {
+    if (!this.hasTabs) {
       this.newTab();
       return;
     }
@@ -184,7 +239,7 @@ export class LinkPane {
 
   toggle(): void {
     if (this.visible) this.hide();
-    else if (this.tabs.length) this.show();
+    else if (this.hasTabs) this.show();
     else this.newTab();
   }
 
@@ -200,8 +255,8 @@ export class LinkPane {
     this.visible = false;
     this.options.dashboard.webContents.focus();
     this.slideTo(0, () => {
-      for (const tab of this.tabs.filter((candidate) => !candidate.hasPage)) this.discardTab(tab);
-      if (!this.tabs.some((tab) => tab.id === this.activeTabId)) this.activeTabId = this.tabs.at(-1)?.id;
+      for (const tab of this.scopeTabs().filter((candidate) => !candidate.hasPage)) this.discardTab(tab);
+      if (!this.scopeTabs().some((tab) => tab.id === this.activeTabId)) this.activeTabId = this.scopeTabs().at(-1)?.id;
       this.pushState();
     });
     this.options.onChange();
@@ -229,6 +284,17 @@ export class LinkPane {
     if (!layout.pane) return;
     this.chrome.setBounds(layout.pane.chrome);
     page?.setBounds(layout.pane.page);
+  }
+
+  /** Opens or closes the pane at once, for a switch between tab sets that should not animate. */
+  private jumpTo(visible: boolean): void {
+    if (this.slide) clearInterval(this.slide.timer);
+    this.slide = undefined;
+    if (!visible && this.visible) this.options.dashboard.webContents.focus();
+    this.visible = visible;
+    this.reveal = visible ? 1 : 0;
+    this.layout();
+    this.options.onChange();
   }
 
   /** Slides from wherever the pane is now, so a toggle mid-slide turns around smoothly. */
@@ -274,7 +340,15 @@ export class LinkPane {
   }
 
   private activeTab(): Tab | undefined {
-    return this.tabs.find((tab) => tab.id === this.activeTabId);
+    return this.scopeTabs().find((tab) => tab.id === this.activeTabId);
+  }
+
+  private scopeTabs(): Tab[] {
+    return this.tabsOf(this.scope);
+  }
+
+  private tabsOf(scope: string): Tab[] {
+    return this.tabs.filter((tab) => tab.scope === scope);
   }
 
   private createTab(): Tab {
@@ -287,7 +361,7 @@ export class LinkPane {
         webSecurity: true,
       },
     });
-    const tab: Tab = { id: this.nextTabId++, kind: "web", view, hasPage: false };
+    const tab: Tab = { id: this.nextTabId++, kind: "web", scope: this.scope, pinned: false, typed: false, view, hasPage: false };
     const contents = view.webContents;
     contents.setWindowOpenHandler(({ url, disposition }) => {
       if (isLinkPaneUrl(url)) this.open(url, { background: disposition === "background-tab" });
@@ -301,6 +375,16 @@ export class LinkPane {
     };
     contents.on("will-navigate", keepWebPagesInPane);
     contents.on("will-redirect", keepWebPagesInPane);
+    contents.on("before-input-event", (_event, input) => {
+      if (tab.typed || input.type !== "keyDown" || input.meta || input.control || !isTypingKey(input.key)) return;
+      void contents.executeJavaScript(FOCUSED_FIELD_CHECK).then((typing: unknown) => {
+        if (typing !== true || tab.typed) return;
+        tab.typed = true;
+        this.pushState();
+      }).catch(() => {
+        // The page navigated away mid-check; the next key press checks again.
+      });
+    });
     this.watchTab(tab);
     this.tabs.push(tab);
     return tab;
@@ -316,7 +400,7 @@ export class LinkPane {
         webSecurity: true,
       },
     });
-    const tab: Tab = { id: this.nextTabId++, kind: "dashboard", openedFor: url, view, hasPage: false };
+    const tab: Tab = { id: this.nextTabId++, kind: "dashboard", scope: this.scope, pinned: false, typed: false, openedFor: url, view, hasPage: false };
     const contents = view.webContents;
     /* What a panel page opens leaves the tab: dashboard pages go to the main
        window, web pages to a walled web tab. The tab itself stays on panel pages. */
@@ -366,7 +450,7 @@ export class LinkPane {
   }
 
   private activate(tabId: number): void {
-    const next = this.tabs.find((tab) => tab.id === tabId);
+    const next = this.scopeTabs().find((tab) => tab.id === tabId);
     if (!next) return;
     this.activeTabId = tabId;
     this.layout();
@@ -375,10 +459,12 @@ export class LinkPane {
   }
 
   private closeTab(tabId: number): void {
-    const index = this.tabs.findIndex((tab) => tab.id === tabId);
+    const index = this.scopeTabs().findIndex((tab) => tab.id === tabId);
     if (index === -1) return;
-    const [closed] = this.tabs.splice(index, 1);
-    if (!this.tabs.length) {
+    const closed = this.scopeTabs()[index];
+    this.tabs.splice(this.tabs.indexOf(closed), 1);
+    const remaining = this.scopeTabs();
+    if (!remaining.length) {
       this.activeTabId = undefined;
       this.hide();
       closed.view.webContents.close();
@@ -393,7 +479,7 @@ export class LinkPane {
     this.activeTabId = undefined;
     this.layout();
     closed.view.webContents.close();
-    this.activate(this.tabs[Math.min(index, this.tabs.length - 1)].id);
+    this.activate(remaining[Math.min(index, remaining.length - 1)].id);
   }
 
   private handle(command: LinkPaneCommand): void {
@@ -405,6 +491,14 @@ export class LinkPane {
       case "close":
         this.closeTab(command.tabId);
         break;
+      case "pin": {
+        const tab = this.scopeTabs().find((candidate) => candidate.id === command.tabId);
+        if (tab) {
+          tab.pinned = !tab.pinned;
+          this.pushState();
+        }
+        break;
+      }
       case "newTab":
         this.newTab();
         break;
@@ -412,10 +506,16 @@ export class LinkPane {
         const url = addressToUrl(command.input);
         const tab = this.activeTab();
         if (!url || tab?.kind === "dashboard") break;
+        // A page the person went to on purpose is theirs: no link replaces it.
         if (tab) {
+          tab.pinned = true;
           this.load(tab, url);
           tab.view.webContents.focus();
-        } else this.open(url);
+        } else {
+          const opened = this.open(url);
+          if (opened) opened.pinned = true;
+        }
+        this.pushState();
         break;
       }
       case "back":
@@ -452,12 +552,14 @@ export class LinkPane {
 
   private state(): LinkPaneState {
     return {
-      tabs: this.tabs.map(({ id, kind, view, favicon }) => {
+      tabs: this.scopeTabs().map(({ id, kind, pinned, typed, view, favicon }) => {
         const contents = view.webContents;
         const url = contents.getURL();
         return {
           id,
           kind,
+          pinned,
+          typed,
           url,
           title: contents.getTitle() || url || "New Tab",
           ...(favicon && { favicon }),

@@ -16,6 +16,10 @@ export type LinkPaneTabKind = "web" | "dashboard";
 export interface LinkPaneTabState {
   id: number;
   kind: LinkPaneTabKind;
+  /** Pinned by a double-click: no link replaces it and leaving its run never closes it. */
+  pinned: boolean;
+  /** The person typed on the page, so nothing replaces or closes it on its own. */
+  typed: boolean;
   title: string;
   url: string;
   favicon?: string;
@@ -32,6 +36,7 @@ export interface LinkPaneState {
 export type LinkPaneCommand =
   | { type: "activate"; tabId: number }
   | { type: "close"; tabId: number }
+  | { type: "pin"; tabId: number }
   | { type: "newTab" }
   | { type: "navigate"; input: string }
   | { type: "back" }
@@ -132,6 +137,7 @@ export function parseLinkPaneCommand(value: unknown): LinkPaneCommand | undefine
   switch (command.type) {
     case "activate":
     case "close":
+    case "pin":
       return Number.isInteger(command.tabId) ? { type: command.type, tabId: command.tabId as number } : undefined;
     case "navigate":
       return typeof command.input === "string" ? { type: command.type, input: command.input } : undefined;
@@ -176,4 +182,58 @@ export function browserUserAgent(electronUserAgent: string): string {
     .split(" ")
     .filter((token) => !/^(Electron|agentuse|@agentuse\/desktop|AgentUse)\//i.test(token))
     .join(" ");
+}
+
+/** The tab set every page that is not a run shares; each run gets its own. */
+export const SHARED_PANE_SCOPE = "shared";
+const RUN_SCOPE_PREFIX = "run:";
+
+/** Which set of pane tabs a dashboard address shows: its run's, or the shared one. */
+export function paneScopeFor(dashboardAddress: string): string {
+  try {
+    const match = /^\/sessions\/([^/]+)\/?$/.exec(new URL(dashboardAddress).pathname);
+    return match ? `${RUN_SCOPE_PREFIX}${decodeURIComponent(match[1])}` : SHARED_PANE_SCOPE;
+  } catch {
+    return SHARED_PANE_SCOPE;
+  }
+}
+
+/** The run a tab set belongs to, or undefined for the shared set. */
+export function runOfPaneScope(scope: string): string | undefined {
+  return scope.startsWith(RUN_SCOPE_PREFIX) ? scope.slice(RUN_SCOPE_PREFIX.length) : undefined;
+}
+
+/** What the pane rules need to know about a tab. */
+export interface PaneTabFacts {
+  id: number;
+  kind: LinkPaneTabKind;
+  pinned: boolean;
+  typed: boolean;
+}
+
+/** A web tab nobody pinned or typed in: links reuse it and cleanup may close it. */
+function isLinkTab(tab: PaneTabFacts): boolean {
+  return tab.kind === "web" && !tab.pinned && !tab.typed;
+}
+
+/** The tab a new link loads into, so links share one tab and Back still walks them.
+ *  Undefined means open a new tab: every web tab is pinned or holds typing. */
+export function reusableLinkTab(tabs: readonly PaneTabFacts[]): number | undefined {
+  return tabs.filter(isLinkTab).at(-1)?.id;
+}
+
+/** The tabs to close once the person has left a finished run. Pinned tabs,
+ *  pages with typing and signed-in dashboard tabs stay. */
+export function tabsToCleanUp(tabs: readonly PaneTabFacts[]): number[] {
+  return tabs.filter(isLinkTab).map((tab) => tab.id);
+}
+
+/** A run that will not do more on its own, so its link tabs can go. */
+export function isFinishedRunStatus(status: unknown): boolean {
+  return status === "completed" || status === "error" || status === "expired" || status === "failed";
+}
+
+/** A key press that puts text on a page, as opposed to moving around it. */
+export function isTypingKey(key: string): boolean {
+  return [...key].length === 1 || key === "Backspace" || key === "Delete" || key === "Enter";
 }

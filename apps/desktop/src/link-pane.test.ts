@@ -16,7 +16,14 @@ import {
   MIN_DASHBOARD_WIDTH,
   MIN_LINK_PANE_WIDTH,
   normalizeSavedLinkPaneWidth,
+  isFinishedRunStatus,
+  paneScopeFor,
+  isTypingKey,
   parseLinkPaneCommand,
+  reusableLinkTab,
+  runOfPaneScope,
+  SHARED_PANE_SCOPE,
+  tabsToCleanUp,
 } from "./link-pane";
 
 describe("link pane layout", () => {
@@ -155,5 +162,48 @@ describe("dashboard tabs", () => {
     expect(isDashboardPath("/\\evil.example")).toBe(false);
     expect(isDashboardPath("https://evil.example/")).toBe(false);
     expect(isDashboardPath(42)).toBe(false);
+  });
+});
+
+describe("pane tabs per run", () => {
+  const tab = (id: number, facts: { kind?: "web" | "dashboard"; pinned?: boolean; typed?: boolean } = {}) => ({
+    id, kind: facts.kind ?? "web", pinned: facts.pinned ?? false, typed: facts.typed ?? false,
+  });
+
+  it("gives each run its own tab set and every other page one shared set", () => {
+    expect(paneScopeFor("http://127.0.0.1:4321/sessions/abc123")).toBe("run:abc123");
+    expect(paneScopeFor("http://127.0.0.1:4321/sessions/abc%20123?project=eng")).toBe("run:abc 123");
+    expect(paneScopeFor("http://127.0.0.1:4321/sessions")).toBe(SHARED_PANE_SCOPE);
+    expect(paneScopeFor("http://127.0.0.1:4321/sessions/abc/artifacts/x.png")).toBe(SHARED_PANE_SCOPE);
+    expect(paneScopeFor("http://127.0.0.1:4321/")).toBe(SHARED_PANE_SCOPE);
+    expect(paneScopeFor("not a url")).toBe(SHARED_PANE_SCOPE);
+    expect(runOfPaneScope("run:abc123")).toBe("abc123");
+    expect(runOfPaneScope(SHARED_PANE_SCOPE)).toBeUndefined();
+  });
+
+  it("loads every new link into the one link tab, so ten links leave one tab", () => {
+    const tabs = [tab(1)];
+    for (let i = 0; i < 10; i++) expect(reusableLinkTab(tabs)).toBe(1);
+  });
+
+  it("never replaces a pinned tab, a page with typing or a dashboard tab", () => {
+    expect(reusableLinkTab([tab(1, { pinned: true }), tab(2, { typed: true }), tab(3, { kind: "dashboard" })])).toBeUndefined();
+    expect(reusableLinkTab([tab(1), tab(2, { typed: true }), tab(4)])).toBe(4);
+  });
+
+  it("closes only plain link tabs when the person leaves a finished run", () => {
+    expect(tabsToCleanUp([tab(1), tab(2, { pinned: true }), tab(3, { typed: true }), tab(4, { kind: "dashboard" }), tab(5)])).toEqual([1, 5]);
+    expect(["completed", "error", "expired", "failed"].every(isFinishedRunStatus)).toBe(true);
+    expect(["running", "waiting", "resuming", "continuing", undefined].some(isFinishedRunStatus)).toBe(false);
+  });
+
+  it("counts keys that put text on a page as typing, not ones that move around it", () => {
+    expect(["a", "Z", "é", " ", "Backspace", "Delete", "Enter"].every(isTypingKey)).toBe(true);
+    expect(["ArrowDown", "PageDown", "Tab", "Escape", "Shift", "F5"].some(isTypingKey)).toBe(false);
+  });
+
+  it("accepts a pin command for one tab", () => {
+    expect(parseLinkPaneCommand({ type: "pin", tabId: 3 })).toEqual({ type: "pin", tabId: 3 });
+    expect(parseLinkPaneCommand({ type: "pin", tabId: "3" })).toBeUndefined();
   });
 });
