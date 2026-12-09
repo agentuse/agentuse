@@ -1,12 +1,14 @@
 import { WTerm } from "@wterm/dom";
 import { GhosttyCore } from "@wterm/ghostty";
 import wasmBytes from "@wterm/ghostty/ghostty-vt.wasm";
+import { urlAtClick } from "./terminal-links";
 
 interface TerminalBridge {
   start(cols: number, rows: number): void;
   write(data: string): void;
   resize(cols: number, rows: number): void;
   setTitle(title: string): void;
+  openLink(url: string): void;
   onOutput(listener: (data: string) => void): void;
   onExit(listener: (code: number) => void): void;
 }
@@ -64,6 +66,34 @@ function paceWheel(term: WTerm): void {
   }, { capture: true, passive: false });
 }
 
+/** The wterm internals that map a click to a cell. Not in its typings. */
+interface WTermCells {
+  renderer?: { positionAt(target: Element, clientX: number, charWidth: number): { row: number; col: number } | null };
+  _charWidth: number;
+}
+
+/**
+ * Cmd+click opens a web address, as in other terminals. Claude prints plain
+ * addresses, so read the clicked line and take the one under the pointer.
+ * A link the program marked itself opens through the window-open handler.
+ */
+function openLinksOnCmdClick(term: WTerm): void {
+  element.addEventListener("click", (event) => {
+    if (!event.metaKey || !(event.target instanceof Element) || event.target.closest(".term-link")) return;
+    const cells = term as unknown as WTermCells;
+    const row = event.target.closest(".term-row");
+    const position = row && cells.renderer?.positionAt(row, event.clientX, cells._charWidth);
+    if (!row || !position || !term.selectLine(position.row)) return;
+    const line = term.getSelectionText() ?? "";
+    term.clearSelection();
+    const url = urlAtClick(line.replace(/\n/g, ""), row.textContent ?? "", position.col);
+    if (!url) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    bridge.openLink(url);
+  }, { capture: true });
+}
+
 function themeColors(): { foregroundColor: string; backgroundColor: string } {
   const style = getComputedStyle(element);
   return {
@@ -86,6 +116,7 @@ async function start(): Promise<void> {
   });
   await term.init();
   paceWheel(term);
+  openLinksOnCmdClick(term);
   themeButton.addEventListener("click", () => {
     theme = NEXT_THEME[theme];
     localStorage.setItem(THEME_KEY, theme);

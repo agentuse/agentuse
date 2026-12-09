@@ -173,6 +173,7 @@ export class LinkPane {
     ipcMain.on("agentuse:terminal:input", this.onTerminalInput);
     ipcMain.on("agentuse:terminal:resize", this.onTerminalResize);
     ipcMain.on("agentuse:terminal:title", this.onTerminalTitle);
+    ipcMain.on("agentuse:terminal:open-link", this.onTerminalLink);
     linkPaneSession(options.electronUserAgent).webRequest.onBeforeSendHeaders((details, callback) => {
       const extra = this.options.requestHeaders(details);
       callback({ requestHeaders: extra ? { ...details.requestHeaders, ...extra } : details.requestHeaders });
@@ -290,7 +291,10 @@ export class LinkPane {
     });
     const tab: Tab = { id: this.nextTabId++, kind: "terminal", scope: this.scope, pinned: false, typed: false, view, hasPage: true, terminal: { spec, exited: false } };
     const contents = view.webContents;
-    contents.setWindowOpenHandler(() => ({ action: "deny" }));
+    contents.setWindowOpenHandler(({ url }) => {
+      this.openTerminalLink(url);
+      return { action: "deny" };
+    });
     contents.on("will-navigate", (event) => event.preventDefault());
     contents.on("will-attach-webview", (event) => event.preventDefault());
     contents.on("focus", () => this.options.onChange());
@@ -310,6 +314,16 @@ export class LinkPane {
     terminal.chat = chat;
     this.pushState();
   }
+
+  /** A web address Cmd+clicked in a terminal opens in a pane tab, like a link on a page. */
+  private openTerminalLink(url: string): void {
+    if (isLinkPaneUrl(url)) this.open(url);
+  }
+
+  private readonly onTerminalLink = (event: IpcMainEvent, url: unknown) => {
+    if (typeof url !== "string" || !this.terminalTabOf(event.sender)) return;
+    this.openTerminalLink(url);
+  };
 
   newTab(): void {
     const tab = this.createTab();
@@ -433,6 +447,7 @@ export class LinkPane {
     ipcMain.removeListener("agentuse:terminal:input", this.onTerminalInput);
     ipcMain.removeListener("agentuse:terminal:resize", this.onTerminalResize);
     ipcMain.removeListener("agentuse:terminal:title", this.onTerminalTitle);
+    ipcMain.removeListener("agentuse:terminal:open-link", this.onTerminalLink);
     for (const tab of this.tabs) tab.view.webContents.close();
     this.tabs.length = 0;
     if (!this.chrome.webContents.isDestroyed()) this.chrome.webContents.close();
