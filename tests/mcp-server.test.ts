@@ -299,6 +299,20 @@ describe('agentuse MCP server', () => {
     expect(result.content[0]!.text).toContain('Only they can approve');
   });
 
+  it('names the coding agent from its User-Agent when the request carries no client name', async () => {
+    const { daemon, calls } = fakeDaemon({
+      'GET ': serverInfo,
+      'POST /sessions/run1/message': () => ({ success: true }),
+      'GET /sessions/run1': () => ({ session: { project: 'eng', status: 'waiting', logs: [] } }),
+    });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await createAgentUseMcpServer(daemon, { userAgent: 'claude-code/2.1.340 (sdk-cli)' }).connect(serverTransport);
+    client = new Client({ name: '', version: '2.0.0' });
+    await client.connect(clientTransport);
+    await call('message_run', { session_id: 'run1', message: 'Make it shorter' });
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ from: 'Claude Code' });
+  });
+
   it('runs an agent by the name a person would use, or by what list_agents prints', async () => {
     const { daemon, calls } = fakeDaemon({
       'GET ': serverInfo,

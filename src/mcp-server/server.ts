@@ -98,7 +98,7 @@ function chatClientLabel(client: string | undefined): string {
   if (!client) return 'A coding agent';
   if (/claude[- ]?code/iu.test(client)) return 'Claude Code';
   if (/codex/iu.test(client)) return 'Codex';
-  return client;
+  return client.split('/')[0] || 'A coding agent';
 }
 
 function ok(text: string, structured: Record<string, unknown>): CallToolResult {
@@ -297,7 +297,11 @@ const fileInput = z.array(z.object({
   content: z.string().max(64_000).describe('The whole file'),
 })).min(1).max(12);
 
-export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: { link?: (url: string) => string } = {}): McpServer {
+export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: {
+  link?: (url: string) => string;
+  /** The caller's User-Agent. A stateless HTTP request carries no initialize, so this is how a message is labelled. */
+  userAgent?: string;
+} = {}): McpServer {
   const daemon = allowlisted(rawDaemon);
   const link = options.link ?? ((url: string) => url);
   const sessionLink: SessionLink = (sessionId, projectRoot) => {
@@ -622,7 +626,7 @@ export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: { link
   }, guarded(async ({ session_id, message, project }) => {
     await daemon.post(`/sessions/${encodeURIComponent(session_id)}/message`, {
       message,
-      from: chatClientLabel(server.server.getClientVersion()?.name),
+      from: chatClientLabel(server.server.getClientVersion()?.name || options.userAgent),
       ...(project && { project }),
     });
     const deadline = Date.now() + MESSAGE_WAIT_MS;

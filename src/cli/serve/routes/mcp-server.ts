@@ -49,7 +49,11 @@ export async function mcpServerRoutes(ctx: ServeContext, rq: ServeRequest): Prom
   const connection = requestActor(req.headers).via === "cloud"
     ? (() => { try { return readCloudConnection(); } catch { return undefined; } })()
     : undefined;
-  const server = createAgentUseMcpServer(daemon, connection ? { link: (url) => cloudDashboardLink(url, connection) } : {});
+  const userAgent = typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : undefined;
+  const server = createAgentUseMcpServer(daemon, {
+    ...(connection && { link: (url: string) => cloudDashboardLink(url, connection) }),
+    ...(userAgent && { userAgent }),
+  });
   const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
   res.on("close", () => {
     void transport.close();
