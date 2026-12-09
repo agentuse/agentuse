@@ -7,8 +7,9 @@
   <link rel="stylesheet" href="assets/wterm.css">
   <style>
     @font-face { font-family: "Geist Mono"; src: url("assets/fonts/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; }
-    :root { color-scheme: light dark; --page-fg: #1f2328; --page-bg: #fafaf9; }
-    @media (prefers-color-scheme: dark) { :root { --page-fg: #e6e6e6; --page-bg: #16181c; } }
+    :root { color-scheme: light; --page-fg: #1f2328; --page-bg: #fafaf9; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --page-fg: #e6e6e6; --page-bg: #16181c; } }
+    :root[data-theme="dark"] { color-scheme: dark; --page-fg: #e6e6e6; --page-bg: #16181c; }
     /* Matches the dashboard: light ground with GitHub-light colors, graphite in dark. */
     #terminal.wterm {
       --term-fg: #1f2328; --term-bg: #fafaf9; --term-cursor: #1f2328;
@@ -21,7 +22,7 @@
       padding: 0; border-radius: 0; box-shadow: none;
     }
     @media (prefers-color-scheme: dark) {
-      #terminal.wterm {
+      :root:not([data-theme="light"]) #terminal.wterm {
         --term-fg: #e6e6e6; --term-bg: #16181c; --term-cursor: #e6e6e6;
         --term-color-0: #1e1e1e; --term-color-1: #f47067; --term-color-2: #57ab5a; --term-color-3: #c69026;
         --term-color-4: #539bf5; --term-color-5: #b083f0; --term-color-6: #39c5cf; --term-color-7: #adbac7;
@@ -29,8 +30,22 @@
         --term-color-12: #6cb6ff; --term-color-13: #dcbdfb; --term-color-14: #56d4dd; --term-color-15: #cdd9e5;
       }
     }
+    :root[data-theme="dark"] #terminal.wterm {
+      --term-fg: #e6e6e6; --term-bg: #16181c; --term-cursor: #e6e6e6;
+      --term-color-0: #1e1e1e; --term-color-1: #f47067; --term-color-2: #57ab5a; --term-color-3: #c69026;
+      --term-color-4: #539bf5; --term-color-5: #b083f0; --term-color-6: #39c5cf; --term-color-7: #adbac7;
+      --term-color-8: #768390; --term-color-9: #ff938a; --term-color-10: #6bc46d; --term-color-11: #daaa3f;
+      --term-color-12: #6cb6ff; --term-color-13: #dcbdfb; --term-color-14: #56d4dd; --term-color-15: #cdd9e5;
+    }
     html, body { height: 100%; margin: 0; background: var(--page-bg); }
     #terminal { position: absolute; inset: 8px 0 0 10px; }
+    #theme {
+      position: absolute; top: 8px; right: 12px; z-index: 2;
+      padding: 3px 9px; border: 1px solid color-mix(in srgb, var(--page-fg) 18%, transparent); border-radius: 6px;
+      font: 11px -apple-system, system-ui, sans-serif; color: var(--page-fg);
+      background: color-mix(in srgb, var(--page-fg) 6%, var(--page-bg)); opacity: 0.55; cursor: pointer;
+    }
+    #theme:hover, #theme:focus-visible { opacity: 1; }
     #ended {
       position: absolute; left: 12px; right: 12px; bottom: 12px;
       padding: 8px 12px; border-radius: 8px;
@@ -41,6 +56,7 @@
 </head>
 <body>
   <div id="terminal" class="wterm"></div>
+  <button id="theme" type="button">Theme: System</button>
   <div id="ended" role="status" hidden>Claude stopped. Close this tab, then open Claude again from the run to pick the chat back up.</div>
   <script type="module" src="terminal-ui.js"></script>
 </body>
