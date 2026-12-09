@@ -15,7 +15,8 @@ import {
 import { shellSessionsFromRows } from '../src/cli/serve/web/hooks/use-shell-sessions';
 import { pendingNewestFirst, PendingApprovalGroups, PendingApprovalRow } from '../src/cli/serve/web/components/pending-approval-card';
 import { StoreTable, type StoreTableColumn } from '../src/cli/serve/web/components/store-table';
-import { ContinuePanel } from '../src/cli/serve/web/components/continue-panel';
+import { ChangeBox } from '../src/cli/serve/web/components/change-box';
+import { EveryTimePrompt } from '../src/cli/serve/web/components/every-time-prompt';
 import { DecisionDialog } from '../src/cli/serve/web/components/comment-dialog';
 import { escapeHtml, renderLogContentValue, renderMarkdownBlock } from '../src/cli/serve/web/lib/content-html';
 import { parseChartSpec } from '../src/cli/serve/web/lib/chart-svg';
@@ -1763,16 +1764,32 @@ describe('StoreTable component', () => {
   });
 });
 
-describe('ContinuePanel component', () => {
-  it('is hidden when not actionable', () => {
-    const html = renderToString(<ContinuePanel hidden disabled onSubmit={noop} />);
-    expect(html).toContain('hidden');
+describe('ChangeBox component', () => {
+  it('asks what should change by default', () => {
+    const html = renderToString(<ChangeBox id="box" onSend={noop} />);
+    expect(html).toContain('placeholder="What should change?"');
+    expect(html).toContain('aria-label="Send"');
   });
-  it('shows the resume affordances when actionable', () => {
-    const html = renderToString(<ContinuePanel hidden={false} disabled={false} onSubmit={noop} />);
-    expect(html).not.toContain('hidden');
-    expect(html).toContain('resume session');
-    expect(html).toContain('Resume session');
+  it('takes a placeholder for a run that already acted', () => {
+    const html = renderToString(<ChangeBox id="box" placeholder="What should change next time?" onSend={noop} />);
+    expect(html).toContain('What should change next time?');
+  });
+});
+
+describe('EveryTimePrompt component', () => {
+  const save = async () => undefined;
+  it('asks first, and saves nothing until the rule is shown', () => {
+    const html = renderToString(<EveryTimePrompt change="Shorter subject lines" agentName="weekly-digest" applies onSave={save} onDismiss={noop} />);
+    expect(html).toContain('Keep this change every time?');
+    expect(html).toContain('Just this one');
+    expect(html).toContain('Every time');
+    expect(html).not.toContain('Save to agent');
+  });
+  it('shows the rule to save when the work already went out', () => {
+    const html = renderToString(<EveryTimePrompt forNextRun change="Shorter subject lines" agentName="weekly-digest" applies onSave={save} onDismiss={noop} />);
+    expect(html).toContain('This already went out, so it will not be sent again.');
+    expect(html).toContain('Shorter subject lines');
+    expect(html).toContain('Save to agent');
   });
 });
 

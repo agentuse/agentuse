@@ -3520,31 +3520,6 @@ dialog#decision-dialog::backdrop,
 }
 dialog#decision-dialog form { margin: 0; padding: 0; }
 
-/* --- resume composer ---
-   Same raised card as the rest of the page. The base .continue-* rules sit in
-   the shared block further down, so the v2 skin is scoped here. */
-.page-approval-detail .continue-panel {
-  margin-top: 20px;
-  border-radius: 14px;
-  background: var(--surface);
-  box-shadow: var(--surface-shadow);
-}
-.page-approval-detail .continue-label {
-  color: var(--muted);
-  font-size: var(--font-size-caption);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-caps);
-}
-.page-approval-detail .continue-label::before { content: none; }
-/* A follow-up instruction is prose, not a command line. */
-.page-approval-detail .continue-panel textarea { font-family: var(--sans); }
-.page-approval-detail .continue-hint .kbd {
-  font-family: var(--mono);
-  font-size: var(--font-size-micro);
-  border-color: var(--line);
-  color: var(--muted-2);
-}
-
 /* ---------------- copy-link toast ---------------- */
 /* Two-second "Link copied" confirmation for ⌘⇧C (web keydown, Mac Edit menu).
    Shares the approval toast's slot and entrance so the two never fight. */
@@ -3825,16 +3800,6 @@ textarea:disabled { opacity: 0.55; cursor: not-allowed; }
   dialog#decision-dialog .dialog-foot .actions button { width: 100%; }
 }
 
-.continue-panel {
-  margin-top: 24px;
-  padding: 16px 18px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
-  display: grid;
-  gap: 12px;
-}
-.continue-panel[hidden] { display: none; }
 /* Judge panel: the pre-review verdicts hoisted above the folded session log.
    Same shell as the learnings panel below it, one row per judge attempt, with
    the per-candidate list when the gate was a slate. */
@@ -4234,37 +4199,6 @@ html[data-route-loading] body::after {
   to { background-position: 167% 0; }
 }
 @keyframes route-progress-in { to { opacity: 1; } }
-.continue-label {
-  color: var(--muted);
-  font-size: var(--font-size-micro);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-.continue-label::before { content: "⋮ "; color: var(--cyan); opacity: 0.7; }
-.continue-panel textarea {
-  min-height: 112px;
-}
-.continue-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-.continue-hint {
-  color: var(--muted);
-  font-size: var(--font-size-micro);
-  letter-spacing: var(--tracking-caps);
-}
-.continue-hint .kbd {
-  display: inline-block;
-  padding: 1px 6px;
-  margin: 0 2px;
-  font-size: var(--font-size-micro);
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  color: var(--muted-3);
-  background: var(--bg);
-}
 
 @media (max-width: 640px) {
   .page-approval-detail h1 { font-size: var(--font-size-heading); }
@@ -4330,8 +4264,6 @@ html[data-route-loading] body::after {
   .log-actions-buttons button.primary { grid-column: 1 / -1; }
   /* Full-width button row: the button itself bounds the label now. */
   .approve-choice-label { max-width: 100%; margin-left: 0; }
-  .continue-actions { flex-direction: column; align-items: stretch; }
-  .continue-actions button { width: 100%; }
   .learnings-add { flex-direction: column; align-items: stretch; }
   .learnings-add button { width: 100%; }
 }
@@ -11941,7 +11873,6 @@ html[data-page="draft-panel"] .app-route {
 .page-approval-detail .now-card > .logs.now-recent { opacity: 0.85; }
 .page-approval-detail .now-card .session-actions { margin: 0; padding: 0; border: 0; }
 .page-approval-detail .now-card .session-actions:empty { display: none; }
-.page-approval-detail .now-card .continue-panel,
 .page-approval-detail .now-card .changeset-session-panel,
 .page-approval-detail .now-card .agent-revision-session-panel { margin: 0; }
 .page-approval-detail .now-cta {
@@ -12189,3 +12120,36 @@ html[data-page="draft-panel"] .app-route {
 .approval-card > .answer-blocks { margin: 0; padding: 14px 16px; }
 /* Three tiles on a two-column phone grid: the third spans the row instead of sitting alone. */
 @media (max-width: 639px) { .ab-stats.n3 .ab-stat:last-child { grid-column: 1 / -1; } }
+
+/* The "What should change?" box on a run's card. */
+.change-box { position: relative; display: flex; align-items: flex-end; width: 100%; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); }
+.change-box:focus-within { border-color: var(--cyan-border); box-shadow: 0 0 0 1px var(--cyan-border); }
+.change-box textarea { flex: 1; min-height: 42px; max-height: 200px; padding: 11px 14px; border: 0; outline: 0; resize: none; background: transparent; color: var(--fg); font: inherit; line-height: 1.4; }
+.change-box textarea::placeholder { color: var(--muted); }
+.change-box .change-box-send { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; margin: 0 10px 10px 0; padding: 0; border: 0; border-radius: 7px; background: var(--fg); color: var(--bg); }
+.change-box .change-box-send:disabled { background: var(--line-strong); color: var(--muted); }
+.change-box .change-box-send svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.log-actions > .change-box { flex-basis: 100%; }
+
+/* "Every time?" after a change lands, and the rule preview before it saves. */
+.every-time { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.every-time-text { display: flex; flex-direction: column; gap: 3px; flex: 1 1 260px; min-width: 0; }
+.every-time-quote { color: var(--muted-3); overflow-wrap: anywhere; }
+.every-time-hint { color: var(--muted); font-size: 0.92em; }
+.every-time-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.every-time.is-preview { flex-direction: column; align-items: stretch; }
+.every-time.is-preview .every-time-text { flex: none; }
+.every-time.is-preview .every-time-actions { justify-content: flex-end; }
+.every-time-rule { width: 100%; min-height: 56px; padding: 9px 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--fg); font: inherit; resize: vertical; }
+.every-time-error { margin: 0; color: var(--red); }
+.every-time.is-saved { display: block; color: var(--muted-3); }
+
+/* The box under a finished run, with what a change there will and will not do. */
+.run-change { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.run-change-note { margin: 0; color: var(--muted); font-size: 0.92em; }
+.run-change-failed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted-3); }
+.run-change-failed-actions { display: flex; gap: 8px; }
+@media (max-width: 640px) {
+  .every-time-actions, .run-change-failed-actions { width: 100%; }
+  .every-time-actions > button, .run-change-failed-actions > button { flex: 1; }
+}

@@ -516,6 +516,65 @@ export function buildSessionFixtures(): SessionFixture[] {
       ],
     },
     {
+      id: 'change-redo',
+      label: 'Waiting again after your change',
+      hint: 'Round-two gate with the "What should change?" box in place of Comment, and above it "Keep this change every time?" with Just this one and Every time. Every time shows the rule before it saves.',
+      status: 'waiting',
+      approval: header('change-redo', 'suspended', 25 * MINUTE, {
+        agent: { ...agent('weekly-digest', 'Weekly Digest', 'Collects the week\'s notable changes and drafts one digest post.'), filePath: '/fixtures/agents/weekly-digest.agentuse' },
+        approvalKind: 'await_human',
+        currentResumeToken: RESUME_TOKEN,
+        expiresAt: Date.now() + 3 * 60 * MINUTE,
+        suspendedAt: Date.now() - 2 * MINUTE,
+      }),
+      logs: [
+        ...warmup(25 * MINUTE),
+        {
+          ...gate(12 * MINUTE),
+          id: 'gate-1',
+          callId: 'call_gate_1',
+          status: 'completed',
+          title: 'await_human commented',
+          details: { prompt: 'Publish this digest to the team channel?', draft: DRAFT, decisionStatus: 'comment', decisionComment: 'Lead with the incident, then the releases.', decisionReviewer: 'web' },
+        },
+        text('a3', 4 * MINUTE, 'Moved the incident to the top, as asked.'),
+        gate(2 * MINUTE),
+      ],
+    },
+    {
+      id: 'ended-sent',
+      label: 'Ended after an approved post went out',
+      hint: 'Ended card. The box asks "What should change next time?" and says the run already acted. Sending opens the rule preview for the next run; nothing is re-run.',
+      status: 'completed',
+      approval: header('ended-sent', 'completed', 40 * MINUTE, {
+        agent: { ...agent('weekly-digest', 'Weekly Digest', 'Collects the week\'s notable changes and drafts one digest post.'), filePath: '/fixtures/agents/weekly-digest.agentuse' },
+      }),
+      logs: [
+        ...warmup(40 * MINUTE),
+        {
+          ...gate(30 * MINUTE),
+          status: 'completed',
+          title: 'await_human approved',
+          details: { prompt: 'Publish this digest to the team channel?', draft: DRAFT, decisionStatus: 'approved', decisionReviewer: 'web' },
+        },
+        text('a3', 5 * MINUTE, 'Posted the digest to #team-updates.'),
+      ],
+    },
+    {
+      id: 'failed-run',
+      label: 'Failed before anything went out',
+      hint: 'Error card. Under the box: "Nothing that needed your OK was sent." with Try again and Fix the agent.',
+      status: 'error',
+      approval: header('failed-run', 'error', 20 * MINUTE, {
+        agent: { ...agent('weekly-digest', 'Weekly Digest', 'Collects the week\'s notable changes and drafts one digest post.'), filePath: '/fixtures/agents/weekly-digest.agentuse' },
+        errorCode: 'TOOL_ERROR',
+        errorMessage: 'GitHub returned 401 Bad credentials while listing merged pull requests.',
+      }),
+      logs: [
+        ...warmup(20 * MINUTE),
+      ],
+    },
+    {
       id: 'expired',
       label: 'Expired gate',
       hint: 'Idle card labelled Paused with the expiry note; the old gate stays in the transcript without buttons.',

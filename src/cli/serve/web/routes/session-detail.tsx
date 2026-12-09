@@ -10,7 +10,6 @@ import type { AnswerBlock } from '../../../../shared/answer-blocks';
 import { DecisionDialog, type DecisionDialogMode } from '../components/comment-dialog';
 import { ApprovalFailurePanel, approvalFailureCopy, decisionRequestFailure, decisionStillPending } from '../components/approval-failure';
 import type { ApprovalActionFailure, ApprovalDecisionAction } from '../../../../session/approval-action-failure';
-import { ContinuePanel } from '../components/continue-panel';
 import { AgentUpdateNotice, USE_NEW_VERSION_COMMENT } from '../components/agent-update-notice';
 import { LearningsPanel } from '../components/learnings-panel';
 import { DebugPromptButton } from '../components/debug-prompt-button';
@@ -21,7 +20,9 @@ import { McpServersPanel } from '../components/mcp-servers-panel';
 import { useRunAgent } from '../hooks/use-run-agent';
 import { Loading } from '../components/loading';
 import { formatTokenCount } from '../components/token-usage-strip';
-import { postSessionDecision, postSessionContinue, postSessionResume, postSessionStop, postSessionReopen, postSessionReviewed, fetchSessionArtifacts, fetchApprovals, type SessionArtifact } from '../lib/api';
+import { postSessionDecision, postSessionContinue, postSessionResume, postSessionStop, postSessionReopen, postSessionReviewed, fetchSessionArtifacts, fetchApprovals, addSessionLearning, type SessionArtifact } from '../lib/api';
+import { ChangeBox } from '../components/change-box';
+import { EveryTimePrompt } from '../components/every-time-prompt';
 import { syncAppBadge } from '../lib/badge';
 import { writeClipboardText } from '../lib/clipboard';
 import { useApprovalStream } from '../hooks/use-approval-stream';
@@ -71,6 +72,31 @@ export function WorkingStepMeta({ step, timing }: { step: number; timing?: Activ
 // A render-time entry that may carry a collapsed repeat count. Produced only when
 // preparing entries for display; the underlying logsRef entries are never mutated.
 type PreparedLogEntry = ApprovalLogEntry & { repeatCount?: number };
+
+const EVERY_TIME_STORAGE_PREFIX = 'agentuse:every-time:';
+
+/** One "every time?" question per run and change, so answering it once is enough. */
+function everyTimeStorageKey(sessionId: string, change: string): string {
+  let hash = 0;
+  for (let i = 0; i < change.length; i++) hash = (hash * 31 + change.charCodeAt(i)) | 0;
+  return `${EVERY_TIME_STORAGE_PREFIX}${sessionId}:${(hash >>> 0).toString(36)}`;
+}
+
+function everyTimeStored(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function rememberEveryTime(key: string): void {
+  try {
+    window.localStorage.setItem(key, '1');
+  } catch {
+    // Private mode: the question may come back on reload, which is harmless.
+  }
+}
 
 export function sessionResumeMode(options: {
   ended: boolean;
@@ -1032,7 +1058,14 @@ export default function SessionDetail() {
   const [submittingReopen, setSubmittingReopen] = useState(false);
   // The resume composer stays collapsed until the user clicks "Resume session";
   // clicking again collapses it.
-  const [showResume, setShowResume] = useState(false);
+  const gateChangeRef = useRef<HTMLTextAreaElement>(null);
+  const followUpRef = useRef<HTMLTextAreaElement>(null);
+  /** A change asked for after the run already acted, waiting to be saved for the next run. */
+  const [nextRunChange, setNextRunChange] = useState<string | null>(null);
+  /** A follow-up sent from the box on an ended run, so the page can ask "every time?" once it lands. */
+  const [sentFollowUp, setSentFollowUp] = useState<string | null>(null);
+  /** The "every time?" question answered on this page view, by its key. */
+  const [everyTimeAnswered, setEveryTimeAnswered] = useState<{ key: string; saved: boolean } | null>(null);
   // Bumped by the session menu's "Revise agent file" while a decision is
   // pending; the launcher (still mounted under the card) opens on change.
   const [reviseRequest, setReviseRequest] = useState(0);
@@ -1805,7 +1838,7 @@ export default function SessionDetail() {
 
   useEffect(() => {
     if (continueActionable || cascadeRetryActionable) setSubmittingContinue(false);
-    else setShowResume(false);
+    else setNextRunChange(null);
   }, [continueActionable, cascadeRetryActionable]);
 
   // Pending-queue position, fetched once when a gate becomes actionable. A
@@ -1939,6 +1972,52 @@ export default function SessionDetail() {
       }}
     />
   ) : null;
+  // The "What should change?" box replaces Comment on an ordinary gate. A
+  // tool approval takes no comment, and an escalated review keeps its own
+  // Guide revision dialog.
+  const gateTakesChanges = approval?.approvalKind !== 'tool_approval' && !gateEntry?.details?.reviewEscalation;
+  const sendGateChange = (text: string) => {
+    const choiceLabel = gateOptions?.find((o) => o.id === effectiveChoice)?.label;
+    const comment = choiceLabel ? `About option "${choiceLabel}": ${text}` : text;
+    void submitDecision('comment', comment, undefined, text);
+  };
+  const saveRule = async (rule: string) => {
+    const project = projectId ?? approval?.project;
+    await addSessionLearning(sessionId, token, { instruction: rule, ...(project && { project }) });
+  };
+  // After a person's change lands, ask whether the agent should do it every
+  // time. A coding agent's message, the judge and the runtime never count.
+  const personComment = reviewerComment
+    && !reviewerComment.fromChat
+    && !['verify-judge', 'agentuse-runtime'].includes(reviewerComment.reviewer ?? '')
+    && /^comment/.test(reviewerComment.status ?? 'comment')
+    && reviewerComment.comment !== USE_NEW_VERSION_COMMENT
+    ? reviewerComment.comment
+    : undefined;
+  const everyTimeKey = personComment ? everyTimeStorageKey(sessionId, personComment) : null;
+  const everyTimeOpen = Boolean(everyTimeKey && canRememberLearning
+    && (everyTimeAnswered?.key === everyTimeKey ? everyTimeAnswered.saved : !everyTimeStored(everyTimeKey)));
+  const ruleAgentName = approval?.agent.name || approval?.agent.id || 'this agent';
+  const everyTimePrompt = everyTimeOpen && personComment && everyTimeKey ? (
+    <EveryTimePrompt
+      key={everyTimeKey}
+      change={personComment}
+      agentName={ruleAgentName}
+      applies={rememberApplies}
+      onSave={async (rule) => {
+        await saveRule(rule);
+        rememberEveryTime(everyTimeKey);
+        setEveryTimeAnswered({ key: everyTimeKey, saved: true });
+      }}
+      onDismiss={() => {
+        rememberEveryTime(everyTimeKey);
+        setEveryTimeAnswered({ key: everyTimeKey, saved: false });
+      }}
+    />
+  ) : null;
+  // An approved step already ran, so a follow-up could repeat it. A change
+  // asked for now is saved for the next run instead.
+  const alreadyActed = orderedLogs.some((e) => e.status === 'completed' && /^approve/.test(e.details?.decisionStatus ?? ''));
   const failurePanel = actionFailure && (
     <ApprovalFailurePanel
       key={`${actionFailure.action}:${actionFailure.code}:${actionFailure.message}`}
@@ -2076,6 +2155,10 @@ export default function SessionDetail() {
   const onAction = useCallback((action: 'approve' | 'reject' | 'comment') => {
     if (action === 'comment' && approval?.approvalKind === 'tool_approval') return;
     if (action === 'approve' && gateEntry?.details?.reviewEscalation) return;
+    if (action === 'comment' && gateChangeRef.current) {
+      gateChangeRef.current.focus();
+      return;
+    }
     if (action === 'comment' || action === 'reject') {
       setDecisionDialog(action);
       return;
@@ -2126,7 +2209,8 @@ export default function SessionDetail() {
       } else if ((event.key === 'c' || event.key === 'C') && !inField && !inTypeAhead && !anyDialogOpen && !event.metaKey && !event.ctrlKey && !event.altKey) {
         if (!canAct || approval?.approvalKind === 'tool_approval') return;
         event.preventDefault();
-        setDecisionDialog('comment');
+        if (gateChangeRef.current) gateChangeRef.current.focus();
+        else setDecisionDialog('comment');
       }
     };
     document.addEventListener('keydown', onKeyDown);
@@ -2421,7 +2505,7 @@ export default function SessionDetail() {
     switch (control.id) {
       case 'retry': void submitReopen(); return;
       case 'revise': setReviseRequest((n) => n + 1); return;
-      case 'resume': setShowResume(true); return;
+      case 'resume': followUpRef.current?.focus(); return;
       case 'cascade': void submitCascadeRetry(); return;
       // Same request as the failed run: its instruction and model override.
       case 'run-again': void runAgainAgent.run({
@@ -2510,7 +2594,16 @@ export default function SessionDetail() {
         parentApproveLabel={parentLabel}
         actionsDisabled={submittingDecision !== null}
         pendingAction={submittingDecision}
-        actionNotice={entryActionable ? (failurePanel || agentUpdateNotice('waiting') || undefined) : undefined}
+        actionNotice={entryActionable ? (failurePanel || agentUpdateNotice('waiting') || everyTimePrompt || undefined) : undefined}
+        changeBox={entryActionable && gateTakesChanges ? (
+          <ChangeBox
+            id="gate-change"
+            inputRef={gateChangeRef}
+            busy={submittingDecision === 'comment'}
+            disabled={decisionLocked}
+            onSend={sendGateChange}
+          />
+        ) : undefined}
         decisionLocked={entryActionable && decisionLocked}
         projectId={projectId}
         sessionId={sessionId}
@@ -2602,12 +2695,61 @@ export default function SessionDetail() {
         </div>
 
         {continueActionable && <div class="agent-update-standalone">{agentUpdateNotice('ended')}</div>}
-        <ContinuePanel
-          hidden={!continueActionable || !showResume}
-          disabled={submittingContinue || !continueActionable}
-          busy={submittingContinue}
-          onSubmit={(prompt) => void submitContinue(prompt)}
-        />
+        {continueActionable && (
+          <div class="run-change">
+            {sentFollowUp && canRememberLearning && !nextRunChange && (
+              <EveryTimePrompt
+                key={sentFollowUp}
+                change={sentFollowUp}
+                agentName={ruleAgentName}
+                applies={rememberApplies}
+                onSave={saveRule}
+                onDismiss={() => setSentFollowUp(null)}
+              />
+            )}
+            {nextRunChange ? (
+              <EveryTimePrompt
+                key={nextRunChange}
+                forNextRun
+                change={nextRunChange}
+                agentName={agentLabel}
+                applies={rememberApplies}
+                onSave={saveRule}
+                onDismiss={() => setNextRunChange(null)}
+              />
+            ) : (
+              <ChangeBox
+                id="continue-prompt"
+                inputRef={followUpRef}
+                busy={submittingContinue}
+                disabled={submittingContinue}
+                placeholder={alreadyActed && canRememberLearning ? 'What should change next time?' : 'What should change?'}
+                onSend={(text) => {
+                  if (alreadyActed && canRememberLearning) {
+                    setNextRunChange(text);
+                    return;
+                  }
+                  setSentFollowUp(text);
+                  void submitContinue(text);
+                }}
+              />
+            )}
+            {alreadyActed && canRememberLearning && !nextRunChange && (
+              <p class="run-change-note">This run already acted on an approval, so a change here never repeats it. It goes to the next run.</p>
+            )}
+            {status === 'error' && !alreadyActed && !nextRunChange && (
+              <div class="run-change-failed">
+                <span>Nothing that needed your OK was sent.</span>
+                <span class="run-change-failed-actions">
+                  <button type="button" disabled={submittingContinue} onClick={() => void submitContinue('Try again from where you stopped.')}>Try again</button>
+                  {approval.agent.filePath && !isRevisionSession && (
+                    <button type="button" class="primary" onClick={() => setReviseRequest((n) => n + 1)}>Fix the agent</button>
+                  )}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
 
         <ChangesetSessionPanel
           sessionId={sessionId}

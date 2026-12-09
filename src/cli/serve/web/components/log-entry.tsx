@@ -1573,6 +1573,8 @@ export interface LogEntryProps {
   pendingAction?: 'approve' | 'reject' | 'comment' | null;
   /** Why the last decision did not take effect; sits directly above the buttons. */
   actionNotice?: ComponentChildren;
+  /** The "What should change?" box. When given it replaces the Comment button. */
+  changeBox?: ComponentChildren;
   /** The gate can no longer take a decision (answered elsewhere, expired). */
   decisionLocked?: boolean | undefined;
   /** On a view-only sub-agent page, the pending gate has no local controls —
@@ -1888,6 +1890,7 @@ function LogEntryImpl(props: LogEntryProps) {
         {props.showActions && (
           <div class="log-actions" data-actions-row>
             {!props.actionsDisabled && props.actionNotice}
+            {!props.actionsDisabled && props.changeBox}
             {props.actionsDisabled ? (
               // No role="status": this mounts inside the role="log" list and the
               // page's persistent notice announces the same event; a third live
@@ -1910,14 +1913,14 @@ function LogEntryImpl(props: LogEntryProps) {
               </div>
             ) : (
               <div class="log-actions-hint log-actions-hint-kbd">
-                <span class="kbd">⌘⏎</span> approve <span class="kbd">esc</span> reject{!genericToolApproval && <> <span class="kbd">c</span> comment</>}
+                <span class="kbd">⌘⏎</span> approve <span class="kbd">esc</span> reject{!genericToolApproval && <> <span class="kbd">c</span> {props.changeBox ? 'change' : 'comment'}</>}
               </div>
             )}
             {/* Least to most committing, left to right: Approve is the last
                 thing under the cursor and the last thing keyboard focus lands
                 on, so neither reaches it by accident. */}
             <div class="log-actions-buttons">
-              {!genericToolApproval && <button disabled={props.actionsDisabled || props.decisionLocked} title={reviewEscalation ? 'Guide revision (c)' : 'Comment (c)'} onClick={() => props.onAction('comment')}>{reviewEscalation ? 'Guide revision' : 'Comment'}</button>}
+              {!genericToolApproval && !props.changeBox && <button disabled={props.actionsDisabled || props.decisionLocked} title={reviewEscalation ? 'Guide revision (c)' : 'Comment (c)'} onClick={() => props.onAction('comment')}>{reviewEscalation ? 'Guide revision' : 'Comment'}</button>}
               <button class="danger" disabled={props.actionsDisabled || props.decisionLocked} title={reviewEscalation ? 'Stop (Esc)' : 'Reject (Esc)'} onClick={() => props.onAction('reject')}>{reviewEscalation ? 'Stop' : 'Reject'}</button>
               {!reviewEscalation && (
                 <button
@@ -1970,6 +1973,7 @@ export const logEntryPropsEqual = (prev: LogEntryProps, next: LogEntryProps): bo
   prev.actionsDisabled === next.actionsDisabled &&
   prev.pendingAction === next.pendingAction &&
   prev.actionNotice === next.actionNotice &&
+  prev.changeBox === next.changeBox &&
   prev.decisionLocked === next.decisionLocked &&
   prev.parentApproveHref === next.parentApproveHref &&
   prev.parentApproveLabel === next.parentApproveLabel &&

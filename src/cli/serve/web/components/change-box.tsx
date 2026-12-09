@@ -1,0 +1,59 @@
+import type { Ref } from 'preact';
+import { noAutofill } from '../lib/form';
+
+/** The one box on a run's card: "What should change?". Enter sends, Shift+Enter
+ *  adds a line. What a message does depends on the card, so the parent decides. */
+export function ChangeBox(props: {
+  id: string;
+  placeholder?: string;
+  disabled?: boolean;
+  busy?: boolean;
+  inputRef?: Ref<HTMLTextAreaElement>;
+  onSend: (text: string) => void;
+}) {
+  const send = (field: HTMLTextAreaElement | null) => {
+    if (!field || props.disabled || props.busy) return;
+    const text = field.value.trim();
+    if (!text) {
+      field.focus();
+      return;
+    }
+    props.onSend(text);
+    field.value = '';
+    field.style.height = '';
+  };
+  return (
+    <form
+      class="change-box"
+      onSubmit={(event) => {
+        event.preventDefault();
+        send((event.currentTarget as HTMLFormElement).querySelector('textarea'));
+      }}
+    >
+      <textarea
+        id={props.id}
+        {...(props.inputRef && { ref: props.inputRef })}
+        rows={1}
+        aria-label={props.placeholder ?? 'What should change?'}
+        placeholder={props.placeholder ?? 'What should change?'}
+        disabled={props.disabled}
+        {...noAutofill}
+        onInput={(event) => {
+          const field = event.currentTarget;
+          field.style.height = '';
+          field.style.height = `${field.scrollHeight}px`;
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+          event.preventDefault();
+          send(event.currentTarget);
+        }}
+      />
+      <button type="submit" class="change-box-send" disabled={props.disabled || props.busy} aria-label="Send" title="Send (Enter)">
+        {props.busy
+          ? <span class="btn-spinner" aria-hidden="true" />
+          : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>}
+      </button>
+    </form>
+  );
+}
