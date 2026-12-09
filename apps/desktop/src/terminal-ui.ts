@@ -6,6 +6,7 @@ interface TerminalBridge {
   start(cols: number, rows: number): void;
   write(data: string): void;
   resize(cols: number, rows: number): void;
+  setTitle(title: string): void;
   onOutput(listener: (data: string) => void): void;
   onExit(listener: (code: number) => void): void;
 }
@@ -36,6 +37,7 @@ async function start(): Promise<void> {
     autoResize: true,
     onData: (data) => bridge.write(data),
     onResize: (cols, rows) => bridge.resize(cols, rows),
+    onTitle: (title) => bridge.setTitle(title),
   });
   await term.init();
   bridge.onOutput((data) => term.write(data));

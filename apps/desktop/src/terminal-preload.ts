@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld("agentuseTerminal", Object.freeze({
   start: (cols: number, rows: number) => ipcRenderer.send("agentuse:terminal:start", cols, rows),
   write: (data: string) => ipcRenderer.send("agentuse:terminal:input", data),
   resize: (cols: number, rows: number) => ipcRenderer.send("agentuse:terminal:resize", cols, rows),
+  setTitle: (title: string) => ipcRenderer.send("agentuse:terminal:title", title),
   onOutput: (listener: (data: string) => void) => {
     ipcRenderer.on("agentuse:terminal:output", (_event, data: string) => listener(data));
   },

@@ -24,6 +24,7 @@ import {
   runOfPaneScope,
   SHARED_PANE_SCOPE,
   tabsToCleanUp,
+  terminalTabTitle,
   type LinkPaneTabKind,
 } from "./link-pane";
 
@@ -211,5 +212,17 @@ describe("pane tabs per run", () => {
   it("accepts a pin command for one tab", () => {
     expect(parseLinkPaneCommand({ type: "pin", tabId: 3 })).toEqual({ type: "pin", tabId: 3 });
     expect(parseLinkPaneCommand({ type: "pin", tabId: "3" })).toBeUndefined();
+  });
+});
+
+describe("terminal tab title", () => {
+  it("shows the title the program set, on one line", () => {
+    expect(terminalTabTitle("✳ Check brand colors")).toBe("✳ Check brand colors");
+    expect(terminalTabTitle("  two\nlines\x07 ")).toBe("two lines");
+  });
+
+  it("falls back when the title is empty, and shortens a long one", () => {
+    expect(terminalTabTitle("   ")).toBeUndefined();
+    expect(terminalTabTitle("x".repeat(80))).toBe(`${"x".repeat(59)}…`);
   });
 });

@@ -244,3 +244,10 @@ export function isFinishedRunStatus(status: unknown): boolean {
 export function isTypingKey(key: string): boolean {
   return [...key].length === 1 || key === "Backspace" || key === "Delete" || key === "Enter";
 }
+
+/** A title a terminal program set, made fit for a tab: one line, trimmed, at most 60 characters. */
+export function terminalTabTitle(reported: string): string | undefined {
+  const line = reported.replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!line) return undefined;
+  return line.length > 60 ? `${line.slice(0, 59)}…` : line;
+}

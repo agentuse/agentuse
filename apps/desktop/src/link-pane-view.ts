@@ -20,6 +20,7 @@ import {
   type LinkPaneState,
   type LinkPaneTabKind,
   type PaneTabFacts,
+  terminalTabTitle,
 } from "./link-pane";
 
 const LINK_PANE_PARTITION = "persist:agentuse-links";
@@ -46,6 +47,8 @@ export interface TerminalTabSpec {
 
 interface TerminalProcess {
   spec: TerminalTabSpec;
+  /** What the program last set as its title, like Claude's chat topic. */
+  title?: string;
   pty?: IPty;
   exited: boolean;
 }
@@ -132,6 +135,15 @@ export class LinkPane {
   private readonly onTerminalInput = (event: IpcMainEvent, data: unknown) => {
     if (typeof data === "string") this.terminalTabOf(event.sender)?.terminal?.pty?.write(data);
   };
+  private readonly onTerminalTitle = (event: IpcMainEvent, title: unknown) => {
+    const terminal = this.terminalTabOf(event.sender)?.terminal;
+    if (!terminal || typeof title !== "string") return;
+    const cleaned = terminalTabTitle(title);
+    if (cleaned === terminal.title) return;
+    terminal.title = cleaned;
+    this.pushState();
+  };
+
   private readonly onTerminalResize = (event: IpcMainEvent, cols: unknown, rows: unknown) => {
     const terminal = this.terminalTabOf(event.sender)?.terminal;
     if (terminal?.pty && !terminal.exited) terminal.pty.resize(gridSize(cols, terminal.pty.cols), gridSize(rows, terminal.pty.rows));
@@ -157,6 +169,7 @@ export class LinkPane {
     ipcMain.on("agentuse:terminal:start", this.onTerminalStart);
     ipcMain.on("agentuse:terminal:input", this.onTerminalInput);
     ipcMain.on("agentuse:terminal:resize", this.onTerminalResize);
+    ipcMain.on("agentuse:terminal:title", this.onTerminalTitle);
     linkPaneSession(options.electronUserAgent).webRequest.onBeforeSendHeaders((details, callback) => {
       const extra = this.options.requestHeaders(details);
       callback({ requestHeaders: extra ? { ...details.requestHeaders, ...extra } : details.requestHeaders });
@@ -408,6 +421,7 @@ export class LinkPane {
     ipcMain.removeListener("agentuse:terminal:start", this.onTerminalStart);
     ipcMain.removeListener("agentuse:terminal:input", this.onTerminalInput);
     ipcMain.removeListener("agentuse:terminal:resize", this.onTerminalResize);
+    ipcMain.removeListener("agentuse:terminal:title", this.onTerminalTitle);
     for (const tab of this.tabs) tab.view.webContents.close();
     this.tabs.length = 0;
     if (!this.chrome.webContents.isDestroyed()) this.chrome.webContents.close();
@@ -668,7 +682,7 @@ export class LinkPane {
           typed,
           url,
           ...(terminal && { detail: terminal.spec.detail, exited: terminal.exited }),
-          title: terminal ? terminal.spec.title : contents.getTitle() || url || "New Tab",
+          title: terminal ? terminal.title || terminal.spec.title : contents.getTitle() || url || "New Tab",
           ...(favicon && { favicon }),
           loading: contents.isLoading(),
           canGoBack: contents.navigationHistory.canGoBack(),
