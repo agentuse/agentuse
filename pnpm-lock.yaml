@@ -151,12 +151,21 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@wterm/dom':
+        specifier: 0.6.1
+        version: 0.6.1
+      '@wterm/ghostty':
+        specifier: 0.6.1
+        version: 0.6.1
       agentuse:
         specifier: workspace:*
         version: link:../..
       electron-updater:
         specifier: ^6.8.9
         version: 6.8.9
+      node-pty:
+        specifier: 1.1.0
+        version: 1.1.0
     devDependencies:
       '@electron/notarize':
         specifier: ^3.1.0
@@ -995,6 +1004,15 @@ packages:
 
   '@workflow/serde@4.1.0':
     resolution: {integrity: sha512-pav4F2BoirECWR7Nf1TKt+2eETcBj7jj4cBefQ8VXQCA6NPkaKeLfj/zMgi+3zYV5ZIBT4GuUiphsj0/b9hPQQ==}
+
+  '@wterm/core@0.6.1':
+    resolution: {integrity: sha512-eMA3w6mmkl1s37CdQ66Hw8Q86wbBtsOsnh+gfSD5nPkUZxegXL/5ewRZIjyyyE3BPnBsxCbPZfTVZSxEd7HxDw==}
+
+  '@wterm/dom@0.6.1':
+    resolution: {integrity: sha512-NjBEilwXt+UxdFmSRpbxTvtDZu7nhMiUWS03pOlB0c/TutPVzsos/eDEYpizmsgJ7pqR9DLDkduvLjPZL1lijA==}
+
+  '@wterm/ghostty@0.6.1':
+    resolution: {integrity: sha512-cVettxrATTlL4yf/1d9dSoWYI1pLnCw8NjVW9jpDLEzCMFkOiOxNHvHTNr2jYVR8PkgibS0SPjRkh533cNvkKQ==}
 
   '@xmldom/xmldom@0.8.15':
     resolution: {integrity: sha512-/5NV/vDALVFDXgLmfsy9TRCBlKwO2LNBFzpzvb9iIj+jR+eSc6DLYYvVOdivT/jm7MtU6TebYuRmzEOI7w40UA==}
@@ -1997,6 +2015,9 @@ packages:
     resolution: {integrity: sha512-4Oy5Q6/Ftna9sXyrkdnKypfvm9uWRpxUPvlw4oA192QNMN39aq8k4l36TUUUU/ONw7ivGVi402Ud+UBPVDYh6A==}
     engines: {node: '>=22.12.0'}
 
+  node-addon-api@7.1.1:
+    resolution: {integrity: sha512-5m3bsyrjFWE1xf7nz7YXdN4udnVtXK6/Yfgn5qnahL6bCkf2yKt4k3nuTKAtT4r3IG8JNR2ncsIMdZuAzJjHQQ==}
+
   node-addon-api@8.5.0:
     resolution: {integrity: sha512-/bRZty2mXUIFY/xU5HLvveNHlswNJej+RnxBjOMkidWfwZzgTbPG1E3K5TOxRLOR+5hX7bSofy8yf1hZevMS8A==}
     engines: {node: ^18 || ^20 || >= 21}
@@ -2015,6 +2036,9 @@ packages:
 
   node-int64@0.4.0:
     resolution: {integrity: sha512-O5lz91xSOeoXP6DulyHfllpq+Eg00MWitZIbtPfoSEvqIHdl5gfcY6hYzDWnj0qD5tz52PI08u9qUvSVeUBeHw==}
+
+  node-pty@1.1.0:
+    resolution: {integrity: sha512-20JqtutY6JPXTUnL0ij1uad7Qe1baT46lyolh2sSENDd4sTzKZ4nmAFkeAARDKwmlLjPx6XKRlwRUxwjOy+lUg==}
 
   nopt@9.0.0:
     resolution: {integrity: sha512-Zhq3a+yFKrYwSBluL4H9XP3m3y5uvQkB/09CwDruCiRmR/UJYnn9W4R48ry0uGC70aeTPKLynBtscP9efFFcPw==}
@@ -3957,6 +3981,16 @@ snapshots:
 
   '@workflow/serde@4.1.0': {}
 
+  '@wterm/core@0.6.1': {}
+
+  '@wterm/dom@0.6.1':
+    dependencies:
+      '@wterm/core': 0.6.1
+
+  '@wterm/ghostty@0.6.1':
+    dependencies:
+      '@wterm/core': 0.6.1
+
   '@xmldom/xmldom@0.8.15': {}
 
   abbrev@4.0.0: {}
@@ -5056,6 +5090,8 @@ snapshots:
     dependencies:
       semver: 7.7.4
 
+  node-addon-api@7.1.1: {}
+
   node-addon-api@8.5.0: {}
 
   node-api-version@0.2.1:
@@ -5078,6 +5114,10 @@ snapshots:
       which: 6.0.1
 
   node-int64@0.4.0: {}
+
+  node-pty@1.1.0:
+    dependencies:
+      node-addon-api: 7.1.1
 
   nopt@9.0.0:
     dependencies:

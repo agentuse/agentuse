@@ -11,7 +11,7 @@ export interface LinkPaneLayout {
 }
 
 /** `web` tabs browse the web walled off from the dashboard; a `dashboard` tab is a signed-in dashboard page, such as the reviser. */
-export type LinkPaneTabKind = "web" | "dashboard";
+export type LinkPaneTabKind = "web" | "dashboard" | "terminal";
 
 export interface LinkPaneTabState {
   id: number;
@@ -22,6 +22,10 @@ export interface LinkPaneTabState {
   typed: boolean;
   title: string;
   url: string;
+  /** A terminal tab's working folder, shown where a web tab has its address. */
+  detail?: string;
+  /** A terminal tab whose program has ended. */
+  exited?: boolean;
   favicon?: string;
   loading: boolean;
   canGoBack: boolean;
@@ -209,6 +213,8 @@ export interface PaneTabFacts {
   kind: LinkPaneTabKind;
   pinned: boolean;
   typed: boolean;
+  /** A terminal whose program has ended. */
+  exited?: boolean;
 }
 
 /** A web tab nobody pinned or typed in: links reuse it and cleanup may close it. */
@@ -222,10 +228,11 @@ export function reusableLinkTab(tabs: readonly PaneTabFacts[]): number | undefin
   return tabs.filter(isLinkTab).at(-1)?.id;
 }
 
-/** The tabs to close once the person has left a finished run. Pinned tabs,
- *  pages with typing and signed-in dashboard tabs stay. */
+/** The tabs to close once the person has left a finished run: plain link
+ *  tabs, and a Claude tab whose Claude has stopped. Pinned tabs, pages with
+ *  typing, signed-in dashboard tabs and a Claude still working stay. */
 export function tabsToCleanUp(tabs: readonly PaneTabFacts[]): number[] {
-  return tabs.filter(isLinkTab).map((tab) => tab.id);
+  return tabs.filter((tab) => isLinkTab(tab) || (tab.kind === "terminal" && tab.exited === true)).map((tab) => tab.id);
 }
 
 /** A run that will not do more on its own, so its link tabs can go. */

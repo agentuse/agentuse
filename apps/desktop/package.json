@@ -6,7 +6,7 @@
   "main": "dist/main.cjs",
   "type": "module",
   "scripts": {
-    "build": "sh scripts/build-icon.sh && esbuild src/main.ts src/preload.ts src/setup-preload.ts src/link-pane-preload.ts --bundle --platform=node --format=cjs --target=node22 --external:electron --external:electron-updater --outdir=dist --out-extension:.js=.cjs && mkdir -p dist/assets/fonts && cp src/onboarding.html dist/onboarding.html && cp src/link-pane.html dist/link-pane.html && cp ../../src/cli/serve/web/fonts/Geist-Variable.woff2 dist/assets/fonts/Geist-Variable.woff2 && cp ../../src/cli/serve/web/fonts/GeistMono-Variable.woff2 dist/assets/fonts/GeistMono-Variable.woff2 && cp ../../docs/static/agentuse-logo-word-black.svg dist/assets/agentuse-wordmark-light.svg && cp ../../docs/static/agentuse-logo-word-white.svg dist/assets/agentuse-wordmark-dark.svg && sh scripts/build-native-settings.sh",
+    "build": "sh scripts/build-icon.sh && chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper && esbuild src/main.ts src/preload.ts src/setup-preload.ts src/link-pane-preload.ts src/terminal-preload.ts --bundle --platform=node --format=cjs --target=node22 --external:electron --external:electron-updater --external:node-pty --outdir=dist --out-extension:.js=.cjs && esbuild src/terminal-ui.ts --bundle --platform=browser --format=esm --target=chrome130 --loader:.wasm=binary --outfile=dist/terminal-ui.js && mkdir -p dist/assets/fonts && cp src/onboarding.html dist/onboarding.html && cp src/link-pane.html dist/link-pane.html && cp src/terminal.html dist/terminal.html && cp node_modules/@wterm/dom/src/terminal.css dist/assets/wterm.css && cp ../../src/cli/serve/web/fonts/Geist-Variable.woff2 dist/assets/fonts/Geist-Variable.woff2 && cp ../../src/cli/serve/web/fonts/GeistMono-Variable.woff2 dist/assets/fonts/GeistMono-Variable.woff2 && cp ../../docs/static/agentuse-logo-word-black.svg dist/assets/agentuse-wordmark-light.svg && cp ../../docs/static/agentuse-logo-word-white.svg dist/assets/agentuse-wordmark-dark.svg && sh scripts/build-native-settings.sh",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "dev": "pnpm run build && electron .",
     "start": "electron .",
@@ -18,8 +18,11 @@
     "install:local": "sh scripts/install-local.sh"
   },
   "dependencies": {
+    "@wterm/dom": "0.6.1",
+    "@wterm/ghostty": "0.6.1",
     "agentuse": "workspace:*",
-    "electron-updater": "^6.8.9"
+    "electron-updater": "^6.8.9",
+    "node-pty": "1.1.0"
   },
   "devDependencies": {
     "@electron/notarize": "^3.1.0",
@@ -37,7 +40,8 @@
     "asarUnpack": [
       "node_modules/esbuild/**",
       "node_modules/@esbuild/**",
-      "node_modules/tree-sitter-bash/**"
+      "node_modules/tree-sitter-bash/**",
+      "node_modules/node-pty/**"
     ],
     "electronLanguages": [
       "en"
@@ -65,9 +69,16 @@
       "dist/preload.cjs",
       "dist/setup-preload.cjs",
       "dist/link-pane-preload.cjs",
+      "dist/terminal-preload.cjs",
+      "dist/terminal-ui.js",
+      "dist/terminal.html",
       "dist/onboarding.html",
       "dist/link-pane.html",
       "dist/assets/**",
+      "!node_modules/node-pty/prebuilds/win32-*/**",
+      "!node_modules/node-pty/src/**",
+      "!node_modules/node-pty/deps/**",
+      "!node_modules/node-pty/third_party/**",
       "package.json",
       "!node_modules/agentuse/.pnpm-store/**",
       "!node_modules/agentuse/apps/**",

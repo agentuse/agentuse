@@ -4,7 +4,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
-import { open } from "node:fs/promises";
+import { chmod, mkdir, open, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pendingApprovalCount, pendingApprovalTitle, pendingApprovalTooltip, type ApprovalBucketsPayload } from "./approval-status";
@@ -12,6 +12,7 @@ import { bundledCliCommand } from "./bundled-cli";
 import { createEditMenu, createNavigationMenu, createTrayMenu, createViewMenu, type BrowserPaneCommands, type FindCommands, type NavigationCommands, type ShareCommands, type ViewCommands } from "./menus";
 import { isDashboardPath, isFinishedRunStatus, isLinkPaneUrl, isSessionArtifactPath, paneScopeFor, runOfPaneScope } from "./link-pane";
 import { LinkPane } from "./link-pane-view";
+import { claudeLaunchArgs, claudeTranscriptPath, findClaude, parseRunChatInfo, runChatInstructions, RunChatStore, terminalLaunchScript } from "./run-chat";
 import { notificationTargetUrl, parseNotificationFrames, type NativeNotificationEvent } from "./notification-stream";
 import { encodeNativeSettingsMessage, isNativeSettingsPipeClosure, parseNativeSettingsCommand, type NativeSettingsMessage } from "./native-settings";
 import {
@@ -396,6 +397,11 @@ function registerDesktopIpc(): void {
     if (!isDashboardPageSender(event.sender)) throw new Error("This request did not come from the AgentUse dashboard.");
     if (!dashboardUrl || !isDashboardPath(href)) return;
     withLinkPane((pane) => pane.openDashboard(new URL(href, dashboardUrl).toString()));
+  });
+  ipcMain.handle("agentuse:desktop:open-run-chat", async (event, sessionId: unknown) => {
+    if (!isDashboardPageSender(event.sender)) throw new Error("This request did not come from the AgentUse dashboard.");
+    if (typeof sessionId !== "string" || !/^[\w.:-]{1,200}$/u.test(sessionId)) throw new Error("Not a run id.");
+    await openRunChat(sessionId);
   });
   ipcMain.handle("agentuse:desktop:open-in-dashboard", (event, href: unknown) => {
     if (!isDashboardPageSender(event.sender)) throw new Error("This request did not come from the AgentUse dashboard.");
@@ -1759,6 +1765,50 @@ function broadcastBrowserPaneState(): void {
   if (key === lastBrowserPaneState) return;
   lastBrowserPaneState = key;
   dashboardContents()?.send("agentuse:desktop:browser-pane-state", state);
+}
+
+let runChats: RunChatStore | undefined;
+
+/** Opens Claude in the run's own pane tab set, knowing the run; the same chat comes back after the tab closes. */
+async function openRunChat(sessionId: string): Promise<void> {
+  const contents = dashboardContents();
+  if (!linkPane || !contents || !dashboardUrl) throw new Error("The dashboard is not open.");
+  if (runOfPaneScope(paneScopeFor(contents.getURL())) !== sessionId) throw new Error("Open the run first, so its chat sits beside it.");
+  const response = await fetch(new URL(`/api/sessions/${encodeURIComponent(sessionId)}`, dashboardUrl), {
+    headers: dashboardApiKey ? { Authorization: `Bearer ${dashboardApiKey}` } : {},
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!response.ok) throw new Error(`Could not read the run (${response.status}).`);
+  const info = parseRunChatInfo(await response.json());
+  if (!info) throw new Error("This run's project is not on this Mac.");
+  const loginPath = await resolveUserLoginPath();
+  const claude = findClaude(loginPath);
+  if (!claude) throw new Error("Claude Code is not installed, or not on your shell's PATH.");
+  runChats ??= new RunChatStore(join(app.getPath("userData"), "run-chats.json"));
+  const chatId = await runChats.chatFor(sessionId);
+  const resume = existsSync(claudeTranscriptPath(info.projectPath, chatId));
+  const env = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => typeof entry[1] === "string" && !entry[0].startsWith("ELECTRON_")));
+  linkPane.openTerminal({
+    key: sessionId,
+    title: "Claude",
+    detail: info.projectPath.replace(homedir(), "~"),
+    command: claude,
+    args: claudeLaunchArgs(chatId, runChatInstructions(info), resume),
+    cwd: info.projectPath,
+    env: { ...env, PATH: loginPath, TERM: "xterm-256color", COLORTERM: "truecolor" },
+    openOutside: () => void openChatInTerminal(sessionId, info.projectPath, claude, chatId),
+  });
+}
+
+/** The same chat in the person's own terminal app, through a script Terminal runs. */
+async function openChatInTerminal(sessionId: string, cwd: string, claude: string, chatId: string): Promise<void> {
+  const directory = join(app.getPath("userData"), "run-chats");
+  await mkdir(directory, { recursive: true });
+  const script = join(directory, `${sessionId.replace(/[^\w.-]/g, "_")}.command`);
+  await writeFile(script, terminalLaunchScript(cwd, claude, chatId, existsSync(claudeTranscriptPath(cwd, chatId))));
+  await chmod(script, 0o700);
+  const failure = await shell.openPath(script);
+  if (failure) console.warn("Could not open the chat in Terminal:", failure);
 }
 
 /** Shows the pane tabs of the dashboard page now open, then closes link tabs of finished runs left behind. */

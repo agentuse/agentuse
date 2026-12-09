@@ -24,6 +24,7 @@ import {
   runOfPaneScope,
   SHARED_PANE_SCOPE,
   tabsToCleanUp,
+  type LinkPaneTabKind,
 } from "./link-pane";
 
 describe("link pane layout", () => {
@@ -166,8 +167,8 @@ describe("dashboard tabs", () => {
 });
 
 describe("pane tabs per run", () => {
-  const tab = (id: number, facts: { kind?: "web" | "dashboard"; pinned?: boolean; typed?: boolean } = {}) => ({
-    id, kind: facts.kind ?? "web", pinned: facts.pinned ?? false, typed: facts.typed ?? false,
+  const tab = (id: number, facts: { kind?: LinkPaneTabKind; pinned?: boolean; typed?: boolean; exited?: boolean } = {}) => ({
+    id, kind: facts.kind ?? "web", pinned: facts.pinned ?? false, typed: facts.typed ?? false, ...(facts.exited !== undefined && { exited: facts.exited }),
   });
 
   it("gives each run its own tab set and every other page one shared set", () => {
@@ -195,6 +196,11 @@ describe("pane tabs per run", () => {
     expect(tabsToCleanUp([tab(1), tab(2, { pinned: true }), tab(3, { typed: true }), tab(4, { kind: "dashboard" }), tab(5)])).toEqual([1, 5]);
     expect(["completed", "error", "expired", "failed"].every(isFinishedRunStatus)).toBe(true);
     expect(["running", "waiting", "resuming", "continuing", undefined].some(isFinishedRunStatus)).toBe(false);
+  });
+
+  it("closes a Claude tab only once Claude has stopped, and never reuses it for a link", () => {
+    expect(tabsToCleanUp([tab(1, { kind: "terminal" }), tab(2, { kind: "terminal", exited: true })])).toEqual([2]);
+    expect(reusableLinkTab([tab(1, { kind: "terminal" })])).toBeUndefined();
   });
 
   it("counts keys that put text on a page as typing, not ones that move around it", () => {

@@ -10,6 +10,8 @@ export function ChangeBox(props: {
   busy?: boolean;
   inputRef?: Ref<HTMLTextAreaElement>;
   onSend: (text: string) => void;
+  /** Offered beside the box, for talking the change over before sending it. */
+  onOpenClaude?: (() => void) | undefined;
 }) {
   const send = (field: HTMLTextAreaElement | null) => {
     if (!field || props.disabled || props.busy) return;
@@ -22,7 +24,7 @@ export function ChangeBox(props: {
     field.value = '';
     field.style.height = '';
   };
-  return (
+  const box = (
     <form
       class="change-box"
       onSubmit={(event) => {
@@ -55,5 +57,14 @@ export function ChangeBox(props: {
           : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg>}
       </button>
     </form>
+  );
+  if (!props.onOpenClaude) return box;
+  return (
+    <>
+      {box}
+      <button type="button" class="change-box-claude" onClick={props.onOpenClaude} title="Open Claude Code beside this run. It reads the run and can ask it to redo; only you approve.">
+        Talk it over with Claude
+      </button>
+    </>
   );
 }

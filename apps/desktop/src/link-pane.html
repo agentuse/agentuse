@@ -136,6 +136,8 @@
     /* A dashboard tab is AgentUse itself: nothing to go back to, type or open elsewhere. */
     body.dashboard-tab { grid-template-rows: var(--tabs-height) 0 1px minmax(0, 1fr); }
     body.dashboard-tab .toolbar { visibility: hidden; overflow: hidden; }
+    body.terminal-tab #back, body.terminal-tab #forward, body.terminal-tab #reload { display: none; }
+    body.terminal-tab .address { cursor: default; color: var(--muted, #888); }
   </style>
 </head>
 <body>
@@ -210,10 +212,10 @@
         item.setAttribute("role", "tab");
         item.setAttribute("aria-selected", String(tab.id === state.activeTabId));
         item.tabIndex = 0;
-        const keep = tab.pinned ? "Pinned. Double-click to unpin." : tab.kind === "web" ? "Double-click to pin, so new links open beside it." : "";
+        const keep = tab.kind === "terminal" ? (tab.exited ? "Claude stopped. Close the tab and open Claude from the run to pick the chat back up." : "Closing this tab stops Claude. The chat comes back when you open Claude from the run again.") : tab.pinned ? "Pinned. Double-click to unpin." : tab.kind === "web" ? "Double-click to pin, so new links open beside it." : "";
         item.title = [tab.title, tab.url && tab.url !== tab.title ? tab.url : "", keep].filter(Boolean).join("\n");
         item.classList.toggle("pinned", tab.pinned);
-        const title = Object.assign(document.createElement("span"), { className: "tab-title", textContent: tab.title });
+        const title = Object.assign(document.createElement("span"), { className: "tab-title", textContent: tab.exited ? `${tab.title} (stopped)` : tab.title });
         const close = document.createElement("button");
         close.type = "button";
         close.className = "icon-button";
@@ -236,7 +238,7 @@
         }
         item.append(title, close);
         item.addEventListener("click", () => pane.send({ type: "activate", tabId: tab.id }));
-        item.addEventListener("dblclick", () => pane.send({ type: "pin", tabId: tab.id }));
+        if (tab.kind !== "terminal") item.addEventListener("dblclick", () => pane.send({ type: "pin", tabId: tab.id }));
         item.addEventListener("auxclick", (event) => {
           if (event.button === 1) pane.send({ type: "close", tabId: tab.id });
         });
@@ -253,16 +255,21 @@
       buttons.back.disabled = !tab?.canGoBack;
       buttons.forward.disabled = !tab?.canGoForward;
       const dashboard = tab?.kind === "dashboard";
+      const terminal = tab?.kind === "terminal";
       buttons.reload.disabled = !tab?.url;
-      buttons.external.disabled = !tab?.url;
+      buttons.external.disabled = !tab?.url && !terminal;
+      buttons.external.title = terminal ? "Open in my terminal" : "Open in Browser";
+      buttons.external.setAttribute("aria-label", terminal ? "Open in my terminal" : "Open in browser");
       document.body.classList.toggle("dashboard-tab", dashboard);
+      document.body.classList.toggle("terminal-tab", terminal);
+      address.readOnly = terminal;
       const loading = Boolean(tab?.loading);
       reloadIcon.hidden = loading;
       stopIcon.hidden = !loading;
       buttons.reload.title = loading ? "Stop" : "Reload (⌘R)";
       buttons.reload.setAttribute("aria-label", loading ? "Stop" : "Reload");
-      if (!editing) address.value = tab?.url ?? "";
-      empty.hidden = Boolean(tab?.url);
+      if (!editing) address.value = terminal ? tab.detail ?? "" : tab?.url ?? "";
+      empty.hidden = Boolean(tab?.url) || terminal;
     }
 
     pane.onState((next) => {
@@ -271,7 +278,7 @@
       renderToolbar();
     });
     pane.onFocusAddress(() => {
-      if (activeTab()?.kind === "dashboard") return;
+      if (activeTab()?.kind === "dashboard" || activeTab()?.kind === "terminal") return;
       address.focus();
       address.select();
     });
@@ -299,6 +306,7 @@
     });
     document.getElementById("toolbar").addEventListener("submit", (event) => {
       event.preventDefault();
+      if (activeTab()?.kind === "terminal") return;
       pane.send({ type: "navigate", input: address.value });
       editing = false;
       address.blur();

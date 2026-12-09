@@ -1976,6 +1976,15 @@ export default function SessionDetail() {
   // tool approval takes no comment, and an escalated review keeps its own
   // Guide revision dialog.
   const gateTakesChanges = approval?.approvalKind !== 'tool_approval' && !gateEntry?.details?.reviewEscalation;
+  // Only the Mac app can start Claude, and only for a run whose project is on this Mac.
+  const openRunChat = typeof window !== 'undefined' ? window.agentuseDesktop?.openRunChat : undefined;
+  const openClaude = openRunChat && approval?.projectPath && !isRevisionSession
+    ? () => {
+      void openRunChat(sessionId).catch((err: unknown) => {
+        setResult({ text: (err as Error).message || String(err), error: true });
+      });
+    }
+    : undefined;
   const sendGateChange = (text: string) => {
     const choiceLabel = gateOptions?.find((o) => o.id === effectiveChoice)?.label;
     const comment = choiceLabel ? `About option "${choiceLabel}": ${text}` : text;
@@ -2602,6 +2611,7 @@ export default function SessionDetail() {
             busy={submittingDecision === 'comment'}
             disabled={decisionLocked}
             onSend={sendGateChange}
+            onOpenClaude={openClaude}
           />
         ) : undefined}
         decisionLocked={entryActionable && decisionLocked}
@@ -2723,6 +2733,7 @@ export default function SessionDetail() {
                 inputRef={followUpRef}
                 busy={submittingContinue}
                 disabled={submittingContinue}
+                onOpenClaude={openClaude}
                 placeholder={alreadyActed && canRememberLearning ? 'What should change next time?' : 'What should change?'}
                 onSend={(text) => {
                   if (alreadyActed && canRememberLearning) {

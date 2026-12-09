@@ -6,3 +6,4 @@ onlyBuiltDependencies:
 
 ignoredBuiltDependencies:
   - esbuild
+  - node-pty

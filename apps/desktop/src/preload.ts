@@ -28,9 +28,10 @@ export interface AgentUseDesktopContext {
   openPanel: (href: string) => Promise<void>;
   openInDashboard: (href: string) => Promise<void>;
   onOpenInDashboard: (listener: (href: string) => void) => () => void;
+  openRunChat: (sessionId: string) => Promise<void>;
 }
 
-const context = ipcRenderer.sendSync("agentuse:desktop-context") as Omit<AgentUseDesktopContext, "getProviderStatus" | "openSettings" | "chooseProjectFolder" | "getNavigationState" | "goBack" | "goForward" | "onNavigationStateChange" | "getBrowserPaneState" | "toggleBrowserPane" | "onBrowserPaneStateChange" | "openPanel" | "openInDashboard" | "onOpenInDashboard">;
+const context = ipcRenderer.sendSync("agentuse:desktop-context") as Omit<AgentUseDesktopContext, "getProviderStatus" | "openSettings" | "chooseProjectFolder" | "getNavigationState" | "goBack" | "goForward" | "onNavigationStateChange" | "getBrowserPaneState" | "toggleBrowserPane" | "onBrowserPaneStateChange" | "openPanel" | "openInDashboard" | "onOpenInDashboard" | "openRunChat">;
 contextBridge.exposeInMainWorld("agentuseDesktop", Object.freeze({
   ...context,
   getProviderStatus: () => ipcRenderer.invoke("agentuse:desktop:get-provider-status") as Promise<ProviderStatus>,
@@ -53,6 +54,7 @@ contextBridge.exposeInMainWorld("agentuseDesktop", Object.freeze({
   },
   openPanel: (href: string) => ipcRenderer.invoke("agentuse:desktop:open-panel", href) as Promise<void>,
   openInDashboard: (href: string) => ipcRenderer.invoke("agentuse:desktop:open-in-dashboard", href) as Promise<void>,
+  openRunChat: (sessionId: string) => ipcRenderer.invoke("agentuse:desktop:open-run-chat", sessionId) as Promise<void>,
   onOpenInDashboard: (listener: (href: string) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, href: string) => listener(href);
     ipcRenderer.on("agentuse:desktop:open-in-dashboard", handler);

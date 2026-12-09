@@ -1,5 +1,6 @@
 import { clipboard, ipcMain, Menu, session, systemPreferences, WebContentsView, type BaseWindow, type ContextMenuParams, type IpcMainEvent, type MenuItemConstructorOptions, type Session, type WebContents } from "electron";
 import { join } from "node:path";
+import { spawn as spawnPty, type IPty } from "node-pty";
 import {
   addressToUrl,
   browserUserAgent,
@@ -18,6 +19,7 @@ import {
   type LinkPaneCommand,
   type LinkPaneState,
   type LinkPaneTabKind,
+  type PaneTabFacts,
 } from "./link-pane";
 
 const LINK_PANE_PARTITION = "persist:agentuse-links";
@@ -27,6 +29,26 @@ const SLIDE_OUT_MS = 180;
 const FRAME_MS = 16;
 /** Whether the page's focus is in something a person types into. An iframe counts, since its field cannot be seen from here. */
 const FOCUSED_FIELD_CHECK = `(() => { const e = document.activeElement; return Boolean(e && (e.isContentEditable || /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(e.tagName))); })()`;
+
+/** A Claude chat in a pane tab: what to run, and how to hand the same chat to the person's own terminal. */
+export interface TerminalTabSpec {
+  /** One chat per key, so opening it again shows the same tab. */
+  key: string;
+  title: string;
+  /** Shown where a web tab has its address. */
+  detail: string;
+  command: string;
+  args: string[];
+  cwd: string;
+  env: Record<string, string>;
+  openOutside(): void;
+}
+
+interface TerminalProcess {
+  spec: TerminalTabSpec;
+  pty?: IPty;
+  exited: boolean;
+}
 
 interface Tab {
   id: number;
@@ -41,6 +63,7 @@ interface Tab {
   favicon?: string;
   /** False for a new tab until an address is entered, so its empty page stays hidden. */
   hasPage: boolean;
+  terminal?: TerminalProcess;
 }
 
 let configuredSession: Session | undefined;
@@ -100,6 +123,19 @@ export class LinkPane {
     const command = parseLinkPaneCommand(value);
     if (command) this.handle(command);
   };
+  /* Only a terminal tab's own page reaches its process: the sender must be
+     that tab, so the dashboard and web tabs cannot type into it. */
+  private readonly onTerminalStart = (event: IpcMainEvent, cols: unknown, rows: unknown) => {
+    const tab = this.terminalTabOf(event.sender);
+    if (tab?.terminal && !tab.terminal.pty) this.startTerminal(tab, tab.terminal, gridSize(cols, 80), gridSize(rows, 24));
+  };
+  private readonly onTerminalInput = (event: IpcMainEvent, data: unknown) => {
+    if (typeof data === "string") this.terminalTabOf(event.sender)?.terminal?.pty?.write(data);
+  };
+  private readonly onTerminalResize = (event: IpcMainEvent, cols: unknown, rows: unknown) => {
+    const terminal = this.terminalTabOf(event.sender)?.terminal;
+    if (terminal?.pty && !terminal.exited) terminal.pty.resize(gridSize(cols, terminal.pty.cols), gridSize(rows, terminal.pty.rows));
+  };
 
   constructor(private readonly options: LinkPaneOptions) {
     this.preferredWidth = options.savedWidth ?? undefined;
@@ -118,6 +154,9 @@ export class LinkPane {
     this.chrome.webContents.on("did-finish-load", () => this.pushState());
     void this.chrome.webContents.loadFile(join(__dirname, "link-pane.html"));
     ipcMain.on("agentuse:link-pane:command", this.onCommand);
+    ipcMain.on("agentuse:terminal:start", this.onTerminalStart);
+    ipcMain.on("agentuse:terminal:input", this.onTerminalInput);
+    ipcMain.on("agentuse:terminal:resize", this.onTerminalResize);
     linkPaneSession(options.electronUserAgent).webRequest.onBeforeSendHeaders((details, callback) => {
       const extra = this.options.requestHeaders(details);
       callback({ requestHeaders: extra ? { ...details.requestHeaders, ...extra } : details.requestHeaders });
@@ -152,13 +191,13 @@ export class LinkPane {
   /** Runs left behind that still hold link tabs cleanup could close. */
   scopesToCheck(): string[] {
     const scopes = new Set(this.tabs.filter((tab) => tab.scope !== this.scope).map((tab) => tab.scope));
-    return [...scopes].filter((scope) => runOfPaneScope(scope) && tabsToCleanUp(this.tabsOf(scope)).length > 0);
+    return [...scopes].filter((scope) => runOfPaneScope(scope) && tabsToCleanUp(this.tabsOf(scope).map(paneTabFacts)).length > 0);
   }
 
   /** Closes the plain link tabs of a run the person has left and that has finished. */
   cleanUp(scope: string): void {
     if (scope === this.scope) return;
-    const closing = new Set(tabsToCleanUp(this.tabsOf(scope)));
+    const closing = new Set(tabsToCleanUp(this.tabsOf(scope).map(paneTabFacts)));
     for (const tab of this.tabs.filter((candidate) => closing.has(candidate.id))) this.discardTab(tab);
     if (this.tabsOf(scope).length === 0) {
       this.activeByScope.delete(scope);
@@ -213,6 +252,38 @@ export class LinkPane {
       this.load(tab, url);
       this.activate(tab.id);
     }
+    this.show();
+  }
+
+  /** Shows the chat for this key in the current tab set, starting it if it is not open. */
+  openTerminal(spec: TerminalTabSpec): void {
+    const existing = this.scopeTabs().find((tab) => tab.terminal?.spec.key === spec.key && !tab.terminal.exited);
+    if (existing) {
+      this.activate(existing.id);
+      this.show();
+      return;
+    }
+    const view = new WebContentsView({
+      webPreferences: {
+        preload: join(__dirname, "terminal-preload.cjs"),
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        webSecurity: true,
+      },
+    });
+    const tab: Tab = { id: this.nextTabId++, kind: "terminal", scope: this.scope, pinned: false, typed: false, view, hasPage: true, terminal: { spec, exited: false } };
+    const contents = view.webContents;
+    contents.setWindowOpenHandler(() => ({ action: "deny" }));
+    contents.on("will-navigate", (event) => event.preventDefault());
+    contents.on("will-attach-webview", (event) => event.preventDefault());
+    contents.on("focus", () => this.options.onChange());
+    contents.on("context-menu", () => Menu.buildFromTemplate([{ role: "copy" }, { role: "paste" }, { role: "selectAll" }]).popup({ window: this.options.window }));
+    // Closing the tab stops Claude; the chat comes back with --resume.
+    contents.once("destroyed", () => tab.terminal?.pty?.kill());
+    void contents.loadFile(join(__dirname, "terminal.html"));
+    this.tabs.push(tab);
+    this.activate(tab.id);
     this.show();
   }
 
@@ -334,6 +405,9 @@ export class LinkPane {
   private dispose(): void {
     if (this.slide) clearInterval(this.slide.timer);
     ipcMain.removeListener("agentuse:link-pane:command", this.onCommand);
+    ipcMain.removeListener("agentuse:terminal:start", this.onTerminalStart);
+    ipcMain.removeListener("agentuse:terminal:input", this.onTerminalInput);
+    ipcMain.removeListener("agentuse:terminal:resize", this.onTerminalResize);
     for (const tab of this.tabs) tab.view.webContents.close();
     this.tabs.length = 0;
     if (!this.chrome.webContents.isDestroyed()) this.chrome.webContents.close();
@@ -349,6 +423,33 @@ export class LinkPane {
 
   private tabsOf(scope: string): Tab[] {
     return this.tabs.filter((tab) => tab.scope === scope);
+  }
+
+  private terminalTabOf(sender: WebContents): Tab | undefined {
+    return this.tabs.find((tab) => tab.kind === "terminal" && tab.view.webContents.id === sender.id);
+  }
+
+  private startTerminal(tab: Tab, terminal: TerminalProcess, cols: number, rows: number): void {
+    const { spec } = terminal;
+    const contents = tab.view.webContents;
+    const send = (channel: string, value: unknown) => {
+      if (!contents.isDestroyed()) contents.send(channel, value);
+    };
+    try {
+      terminal.pty = spawnPty(spec.command, spec.args, { name: "xterm-256color", cols, rows, cwd: spec.cwd, env: spec.env });
+    } catch (error) {
+      terminal.exited = true;
+      send("agentuse:terminal:output", `Could not start ${spec.command}: ${error instanceof Error ? error.message : String(error)}\r\n`);
+      send("agentuse:terminal:exit", 1);
+      this.pushState();
+      return;
+    }
+    terminal.pty.onData((data) => send("agentuse:terminal:output", data));
+    terminal.pty.onExit(({ exitCode }) => {
+      terminal.exited = true;
+      send("agentuse:terminal:exit", exitCode);
+      this.pushState();
+    });
   }
 
   private createTab(): Tab {
@@ -531,6 +632,11 @@ export class LinkPane {
         active?.stop();
         break;
       case "openExternal": {
+        const terminal = this.activeTab()?.terminal;
+        if (terminal) {
+          terminal.spec.openOutside();
+          break;
+        }
         const url = active?.getURL();
         if (url && isLinkPaneUrl(url) && this.activeTab()?.kind !== "dashboard") this.options.openExternal(url);
         break;
@@ -552,16 +658,17 @@ export class LinkPane {
 
   private state(): LinkPaneState {
     return {
-      tabs: this.scopeTabs().map(({ id, kind, pinned, typed, view, favicon }) => {
+      tabs: this.scopeTabs().map(({ id, kind, pinned, typed, view, favicon, terminal }) => {
         const contents = view.webContents;
-        const url = contents.getURL();
+        const url = terminal ? "" : contents.getURL();
         return {
           id,
           kind,
           pinned,
           typed,
           url,
-          title: contents.getTitle() || url || "New Tab",
+          ...(terminal && { detail: terminal.spec.detail, exited: terminal.exited }),
+          title: terminal ? terminal.spec.title : contents.getTitle() || url || "New Tab",
           ...(favicon && { favicon }),
           loading: contents.isLoading(),
           canGoBack: contents.navigationHistory.canGoBack(),
@@ -603,4 +710,12 @@ export class LinkPane {
     );
     Menu.buildFromTemplate(items).popup({ window: this.options.window });
   }
+}
+
+function gridSize(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 && value < 1000 ? value : fallback;
+}
+
+function paneTabFacts(tab: Tab): PaneTabFacts {
+  return { id: tab.id, kind: tab.kind, pinned: tab.pinned, typed: tab.typed, ...(tab.terminal && { exited: tab.terminal.exited }) };
 }
