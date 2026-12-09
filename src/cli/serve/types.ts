@@ -412,6 +412,14 @@ export interface RunChatStatus {
   message?: string;
   /** Epoch ms of the report. */
   at: number;
+  /** The run's agent, for lists that show chats away from their run. */
+  agentName?: string;
+}
+
+/** A Claude chat beside a run, for the home page. */
+export interface RunChatSummary extends RunChatStatus {
+  project: string;
+  sessionId: string;
 }
 
 export interface ApprovalPageInfo {

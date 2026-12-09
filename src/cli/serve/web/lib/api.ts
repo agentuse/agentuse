@@ -1,4 +1,4 @@
-import type { AgentSummary, ApprovalLogEntry, ApprovalPageInfo, ApprovalSummary, SessionContextPayload, SessionSummary } from "../../types";
+import type { AgentSummary, ApprovalLogEntry, ApprovalPageInfo, ApprovalSummary, RunChatSummary, SessionContextPayload, SessionSummary } from "../../types";
 import type { CodingAgentId, CodingAgentStatus } from "../../../../onboarding/coding-agents";
 import type { StoreBrowserRows, StoreBrowserSummary, StoreItemRef } from "../../stores";
 import type { StoreItem } from "../../../../store/types";
@@ -661,6 +661,11 @@ export interface InfoPayload {
     projectFolderPicker: boolean;
   };
   projects: ProjectInfo[];
+}
+
+/** Every Claude chat beside a run that the Mac app reports, newest first. */
+export function fetchRunChats(): Promise<{ success: true; chats: RunChatSummary[] }> {
+  return getJson('/api/run-chats');
 }
 
 export function fetchInfo(): Promise<InfoPayload> {

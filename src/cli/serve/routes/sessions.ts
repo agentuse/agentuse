@@ -12,6 +12,8 @@ import { isEndedSessionStatus, sessionListStreamKey, sessionLogLimit } from "../
 import { logsWithChildSessions } from "../session-log";
 import { renderWebAssetsMissingPage } from "../static";
 import type { RunChatStatus, SessionContextPayload } from "../types";
+
+const RUN_CHAT_STALE_MS = 12 * 60 * 60 * 1000;
 import { escapeHtml } from "../ui";
 import type { ServeContext, ServeRequest } from "../context";
 
@@ -51,10 +53,22 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
   // off the end means nothing matched and the next group gets its turn.
   let matched = true;
   const chatOf = (key: string): { chat?: RunChatStatus } => {
-    const chat = runChatStatuses.get(key);
-    return chat ? { chat } : {};
+    const entry = runChatStatuses.get(key);
+    if (!entry) return {};
+    const { project: _project, sessionId: _sessionId, ...chat } = entry;
+    return { chat };
   };
   const run = async (): Promise<void> => {
+
+    // GET /api/run-chats: every Claude chat beside a run, newest first, so the
+    // home page shows what is going on away from the run. A chat nobody has
+    // touched for half a day is left out: the app that reported it is gone.
+    if (req.method === "GET" && isApi && routePath === '/run-chats') {
+      const since = Date.now() - RUN_CHAT_STALE_MS;
+      const chats = [...runChatStatuses.values()].filter((chat) => chat.at >= since).sort((a, b) => b.at - a.at);
+      sendJSON(res, 200, { success: true, chats });
+      return;
+    }
 
     // POST /sessions/:id/chat-status: the Mac app reports where the Claude
     // chat beside this run stands, so the run page can show it.
@@ -82,7 +96,8 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
         if (state === 'closed') runChatStatuses.delete(key);
         else {
           const message = state === 'done' && typeof body.message === 'string' ? body.message.trim().slice(0, 300) : '';
-          runChatStatuses.set(key, { state, ...(message && { message }), at: Date.now() });
+          const agentName = found.info.approval.agent?.name || found.info.approval.agent?.id;
+          runChatStatuses.set(key, { project: found.project.id, sessionId, state, ...(message && { message }), at: Date.now(), ...(agentName && { agentName }) });
         }
         sendJSON(res, 200, { success: true });
       } catch (err) {

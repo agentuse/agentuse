@@ -548,6 +548,10 @@ describe('run chat status route', () => {
     const read = await invokeRoute(sessionRoutes, ctx, { method: 'GET', path: '/api/sessions/session-1', isApi: true });
     expect(read.json.session.chat).toMatchObject({ state: 'done', message: 'Redid the image.' });
 
+    const list = await invokeRoute(sessionRoutes, ctx, { method: 'GET', path: '/api/run-chats', isApi: true });
+    expect(list.json.chats).toEqual([expect.objectContaining({ project: 'project-a', sessionId: 'session-1', state: 'done', agentName: 'contract-agent' })]);
+    expect(read.json.session.chat).not.toHaveProperty('sessionId');
+
     await report({ state: 'closed' });
     expect(ctx.runChatStatuses.size).toBe(0);
     expect((await report({ state: 'sleeping' })).response.status).toBe(400);

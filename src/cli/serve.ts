@@ -111,7 +111,7 @@ import { readSessionResults } from "./serve/stores";
 // Type-only, so this stays erased at compile and adds nothing to the bundle.
 // The context payload is elaborate enough that a hand-kept local copy (as the
 // older session types above are) would drift from the page that consumes it.
-import type { RunChatStatus, SessionContextPayload, SessionPurpose, SessionResult } from "./serve/types";
+import type { RunChatSummary, SessionContextPayload, SessionPurpose, SessionResult } from "./serve/types";
 import { startOrphanReconcileLoop } from "./serve/orphan-reconcile";
 import { providerSetupSnapshot } from "../auth/provider-setup";
 import { AgentCreationError, agentCreationProviders, createAgentFile } from "../agents/create";
@@ -1931,7 +1931,7 @@ export function createServeCommand(): Command {
        *  explanation left. */
       const DRAFT_RECOVERY_GRACE_MS = 30_000;
       const activeSessionContinuations = new Map<string, Promise<unknown>>();
-      const runChatStatuses = new Map<string, RunChatStatus>();
+      const runChatStatuses = new Map<string, RunChatSummary>();
       const cleanupInternalView = async (sessionId: string): Promise<void> => {
         const cleanup = internalViewCleanups.get(sessionId);
         if (!cleanup) return;

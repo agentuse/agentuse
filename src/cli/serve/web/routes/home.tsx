@@ -1,8 +1,9 @@
 import { activeDuration } from '../../../../session/timing';
 import { failureLabel } from '../../../../session/failure-label';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { RunChatSummary } from '../../types';
 import type { AgentHealth, ApprovalRow, AutoPausedSchedule, DeliveryPaceAgent, HeldSchedule, ProjectInfo, SerializedSchedule, SessionRow } from '../lib/api';
-import { fetchInfo, fetchAgents, fetchAgentHealth, fetchProjectChangesets, fetchSchedules, fetchSessions, fetchStoreRows, postSessionStop, setAgentSchedulePaused } from '../lib/api';
+import { fetchRunChats, fetchInfo, fetchAgents, fetchAgentHealth, fetchProjectChangesets, fetchSchedules, fetchSessions, fetchStoreRows, postSessionStop, setAgentSchedulePaused } from '../lib/api';
 import { useFetch } from '../hooks/use-fetch';
 import { useHomeSections } from '../hooks/use-home-sections';
 import { useLiveHome, sessionRowKey, ORPHANED_LABEL, type ActivityEvent } from '../hooks/use-live-home';
@@ -84,6 +85,37 @@ function RunningRow(props: { row: SessionRow; now: number; ticker: boolean }) {
       </div>
       <span class="now-elapsed" title="Active processing time">{activeMs === null ? 'Time unavailable' : formatElapsedClock(activeMs)}</span>
     </a>
+  );
+}
+
+const RUN_CHAT_LABELS = { working: 'Claude is working', done: 'Claude finished', 'needs-you': 'Claude needs you' } as const;
+
+/** The Claude chats beside runs, so the home page shows them while the runs are out of sight. */
+export function ClaudeChats(props: { chats: RunChatSummary[] }) {
+  return (
+    <section class="group">
+      <h2 class="group-title"><span>Claude chats</span><span class="count">{props.chats.length}</span><span class="rule"></span></h2>
+      <div class="now-grid">
+        {props.chats.map((chat) => (
+          <a
+            key={`${chat.project}:${chat.sessionId}`}
+            class={`now-row run-chat-row is-${chat.state}`}
+            href={`/sessions/${encodeURIComponent(chat.sessionId)}?project=${encodeURIComponent(chat.project)}`}
+          >
+            <span class="now-dot" aria-hidden="true"></span>
+            <div class="now-body">
+              <div class="now-head">
+                <span class="now-agent">{chat.agentName ?? chat.sessionId}</span>
+                <span class="now-meta">{chat.project}</span>
+              </div>
+              <div class="now-desc">{RUN_CHAT_LABELS[chat.state]}</div>
+              {chat.state === 'done' && chat.message && <div class="run-chat-row-message">{chat.message}</div>}
+            </div>
+            <span class="now-elapsed" title={formatApprovalTime(chat.at)}>{formatRelativeTime(chat.at)}</span>
+          </a>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -851,6 +883,7 @@ export default function Home() {
     () => fetchSessions({ window: ATTENTION_WINDOW, status: 'error', triage: 'undismissed' }),
     { refreshMs: 30_000, enabled: primaryReady },
   );
+  const runChats = useFetch('home-run-chats', () => fetchRunChats(), { refreshMs: 5_000, enabled: primaryReady });
   const waitingRuns = useFetch(
     'home-waiting-runs',
     () => fetchSessions({ window: ATTENTION_WINDOW, status: 'incomplete', triage: 'undismissed' }),
@@ -943,6 +976,8 @@ export default function Home() {
         </header>
 
         {sections.isVisible('running') && running.length > 0 && <WorkingNow running={running} />}
+
+        {sections.isVisible('running') && (runChats.data?.chats.length ?? 0) > 0 && <ClaudeChats chats={runChats.data!.chats} />}
 
         {sections.isVisible('attention') && (
           <AttentionSection

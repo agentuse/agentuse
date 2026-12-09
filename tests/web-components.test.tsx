@@ -17,6 +17,7 @@ import { pendingNewestFirst, PendingApprovalGroups, PendingApprovalRow } from '.
 import { StoreTable, type StoreTableColumn } from '../src/cli/serve/web/components/store-table';
 import { ChangeBox } from '../src/cli/serve/web/components/change-box';
 import { RunChatStatusLine } from '../src/cli/serve/web/components/run-chat-status';
+import { ClaudeChats } from '../src/cli/serve/web/routes/home';
 import { EveryTimePrompt } from '../src/cli/serve/web/components/every-time-prompt';
 import { DecisionDialog } from '../src/cli/serve/web/components/comment-dialog';
 import { escapeHtml, renderLogContentValue, renderMarkdownBlock } from '../src/cli/serve/web/lib/content-html';
@@ -3167,5 +3168,20 @@ describe('RunChatStatusLine', () => {
     expect(html.indexOf('run-chat-status')).toBeLessThan(html.indexOf('change-box'));
     expect(html).toContain('Open the Claude chat');
     expect(renderToString(<ChangeBox id="x" onSend={() => {}} onOpenClaude={async () => {}} />)).toContain('Talk it over with Claude');
+  });
+});
+
+describe('ClaudeChats on home', () => {
+  it('lists each Claude chat with its agent, state and a link to the run', () => {
+    const html = renderToString(<ClaudeChats chats={[
+      { project: 'cs', sessionId: 'run 1', agentName: 'process-fastmail-support', state: 'working', at: Date.now() },
+      { project: 'cs', sessionId: 'run2', agentName: 'image-inspiration', state: 'done', message: 'Redid the image.', at: Date.now() },
+    ]} />);
+    expect(html).toContain('Claude chats');
+    expect(html).toContain('process-fastmail-support');
+    expect(html).toContain('Claude is working');
+    expect(html).toContain('Claude finished');
+    expect(html).toContain('Redid the image.');
+    expect(html).toContain('href="/sessions/run%201?project=cs"');
   });
 });
