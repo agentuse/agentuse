@@ -20,7 +20,7 @@ import type { ApprovalEventHub, ApprovalListEventHub, NotificationEventHub } fro
 import type { WebAssets } from "./static";
 import type { AgentSummary } from "./agents-data";
 import type { Project } from "./project";
-import type { SessionPurpose } from "./types";
+import type { RunChatStatus, SessionPurpose } from "./types";
 import type { AgentDraftRecord } from "../../agents/draft";
 import type { AgentRevisionRecord } from "../../agents/revision";
 import type { ChangesetProposal, ChangesetRecord } from "../../agents/changeset-types";
@@ -185,6 +185,8 @@ export interface ServeContext {
   // --- approval / continuation lifecycle --------------------------------
   activeApprovalResumes: Map<string, Promise<unknown>>;
   activeSessionContinuations: Map<string, Promise<unknown>>;
+  /** The Mac app's Claude chat beside a run, by `project:session`. Kept in memory only. */
+  runChatStatuses: Map<string, RunChatStatus>;
   activeCascadeRecoveries: Set<string>;
   backgroundSessionFailures: Map<string, BackgroundSessionFailure>;
   loggedApprovalRequests: Map<string, number>;

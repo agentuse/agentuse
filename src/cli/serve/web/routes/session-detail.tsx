@@ -22,6 +22,7 @@ import { Loading } from '../components/loading';
 import { formatTokenCount } from '../components/token-usage-strip';
 import { postSessionDecision, postSessionContinue, postSessionResume, postSessionStop, postSessionReopen, postSessionReviewed, fetchSessionArtifacts, fetchApprovals, addSessionAgentRule, type SessionArtifact } from '../lib/api';
 import { ChangeBox } from '../components/change-box';
+import { RunChatStatusLine } from '../components/run-chat-status';
 import { EveryTimePrompt } from '../components/every-time-prompt';
 import { syncAppBadge } from '../lib/badge';
 import { writeClipboardText } from '../lib/clipboard';
@@ -2607,6 +2608,7 @@ export default function SessionDetail() {
             disabled={decisionLocked}
             onSend={sendGateChange}
             onOpenClaude={openClaude}
+            chat={approval?.chat}
           />
         ) : undefined}
         decisionLocked={entryActionable && decisionLocked}
@@ -2699,6 +2701,9 @@ export default function SessionDetail() {
           ) : null}
         </div>
 
+        {approval?.chat && !(actionable && gateTakesChanges) && !continueActionable && (
+          <div class="run-chat-standalone"><RunChatStatusLine chat={approval.chat} onOpen={openClaude} /></div>
+        )}
         {continueActionable && <div class="agent-update-standalone">{agentUpdateNotice('ended')}</div>}
         {continueActionable && (
           <div class="run-change">
@@ -2727,6 +2732,7 @@ export default function SessionDetail() {
                 busy={submittingContinue}
                 disabled={submittingContinue}
                 onOpenClaude={openClaude}
+                chat={approval?.chat}
                 placeholder={alreadyActed && canRememberLearning ? 'What should change next time?' : 'What should change?'}
                 onSend={(text) => {
                   if (alreadyActed && canRememberLearning) {

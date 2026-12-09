@@ -12137,6 +12137,21 @@ html[data-page="draft-panel"] .app-route {
 .log-actions > .change-box-claude { margin-right: auto; }
 .change-box-error { margin: 0; color: var(--red); font-size: var(--font-size-caption); }
 
+/* Where the Claude chat beside a run stands, from the Mac app. */
+.run-chat-status { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 0.95em; }
+.run-chat-status-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+.run-chat-status.is-working .run-chat-status-dot { background: var(--cyan); animation: run-chat-pulse 1.2s ease-in-out infinite; }
+.run-chat-status.is-needs-you { border-color: var(--amber-border); }
+.run-chat-status.is-needs-you .run-chat-status-dot { background: var(--amber); }
+.run-chat-status-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.run-chat-status-label { color: var(--fg); font-weight: 600; }
+.run-chat-status-message { color: var(--muted-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-chat-status-open { flex: none; padding: 0; border: 0; min-height: 0; background: none; color: var(--cyan); font: inherit; cursor: pointer; }
+.run-chat-status-open:hover { text-decoration: underline; }
+.log-actions > .run-chat-status { flex-basis: 100%; }
+.run-chat-standalone { margin: 12px 0; }
+@keyframes run-chat-pulse { 50% { opacity: 0.35; } }
+
 /* "Every time?" after a change lands, and the rule preview before it saves. */
 .every-time { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .every-time-text { display: flex; flex-direction: column; gap: 3px; flex: 1 1 260px; min-width: 0; }

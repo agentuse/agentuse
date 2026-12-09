@@ -11,7 +11,7 @@ import { selectSessionProjects } from "../project";
 import { isEndedSessionStatus, sessionListStreamKey, sessionLogLimit } from "../session-lists";
 import { logsWithChildSessions } from "../session-log";
 import { renderWebAssetsMissingPage } from "../static";
-import type { SessionContextPayload } from "../types";
+import type { RunChatStatus, SessionContextPayload } from "../types";
 import { escapeHtml } from "../ui";
 import type { ServeContext, ServeRequest } from "../context";
 
@@ -34,6 +34,7 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
     findSessionStatusInfo,
     buildSessionsPayload,
     activeApprovalResumes,
+    runChatStatuses,
     activeSessionContinuations,
     approvalActionSessionId,
     applyResumeError,
@@ -49,7 +50,47 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
   // "request answered", exactly as it did inside the server callback; falling
   // off the end means nothing matched and the next group gets its turn.
   let matched = true;
+  const chatOf = (key: string): { chat?: RunChatStatus } => {
+    const chat = runChatStatuses.get(key);
+    return chat ? { chat } : {};
+  };
   const run = async (): Promise<void> => {
+
+    // POST /sessions/:id/chat-status: the Mac app reports where the Claude
+    // chat beside this run stands, so the run page can show it.
+    const chatStatusMatch = req.method === "POST" ? routePath.match(/^\/sessions\/([^/?#]+)\/chat-status$/) : null;
+    if (chatStatusMatch) {
+      try {
+        const sessionId = decodeURIComponent(chatStatusMatch[1]);
+        const body = await parseJSONBody(req);
+        if (!isOperatorRequest(req.headers.authorization, apiKey)) {
+          sendError(res, 403, "OPERATOR_REQUIRED", "Reporting a chat needs the API key");
+          return;
+        }
+        const state = body.state;
+        if (state !== 'working' && state !== 'done' && state !== 'needs-you' && state !== 'closed') {
+          sendError(res, 400, "INVALID_STATE", "state must be working, done, needs-you or closed");
+          return;
+        }
+        const projectId = typeof body.project === 'string' ? body.project : requestUrl.searchParams.get('project') ?? undefined;
+        const found = await findSessionInfo(sessionId, projectId);
+        if (!found.success) {
+          sendError(res, found.status, found.code, found.message);
+          return;
+        }
+        const key = `${found.project.id}:${sessionId}`;
+        if (state === 'closed') runChatStatuses.delete(key);
+        else {
+          const message = state === 'done' && typeof body.message === 'string' ? body.message.trim().slice(0, 300) : '';
+          runChatStatuses.set(key, { state, ...(message && { message }), at: Date.now() });
+        }
+        sendJSON(res, 200, { success: true });
+      } catch (err) {
+        if (sendRequestParseError(res, err)) return;
+        sendError(res, 400, "INVALID_REQUEST", toErrorMessage(err));
+      }
+      return;
+    }
 
     // GET /sessions (+ /api/sessions): operator surface listing every run.
     // API-key gated (not a capability route). Filters: ?agent= ?status=
@@ -111,6 +152,7 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
         success: true,
         session: {
           ...found.info.approval,
+          ...chatOf(activeKey),
           status: sessionStatus,
           project: found.project.id,
         }
@@ -220,6 +262,7 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
           approval.parentHref = `/sessions/${encodeURIComponent(approval.parentSessionId)}?${params.toString()}`;
         }
         applyResumeError(approval, activeKey);
+        Object.assign(approval, chatOf(activeKey));
         return { ok: true, snapshot: { status, approval, logs } };
       };
       if (!approvalHub.subscribe({ key: `${sessionId}:logs:${logsLimit}`, sessionId, poll, req, res })) {
@@ -308,6 +351,7 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
       const approval = { ...found.info.approval };
       delete approval.logs;
       if (parentHref) approval.parentHref = parentHref;
+      Object.assign(approval, chatOf(`${found.project.id}:${sessionId}`));
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({
         success: true,

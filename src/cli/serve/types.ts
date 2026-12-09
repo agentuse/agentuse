@@ -403,7 +403,16 @@ export interface SessionTokenUsage {
   context?: ActiveContextUsage;
 }
 
+/** Where the Claude chat beside a run stands, as its hooks report it. */
+export type RunChatState = 'working' | 'done' | 'needs-you';
 
+export interface RunChatStatus {
+  state: RunChatState;
+  /** The first line of Claude's last reply, once it is done. */
+  message?: string;
+  /** Epoch ms of the report. */
+  at: number;
+}
 
 export interface ApprovalPageInfo {
   executionBudget?: import('../../runner/execution-budget').ExecutionBudgetState;
@@ -520,6 +529,8 @@ export interface ApprovalPageInfo {
   parentSessionId?: string;
   parentAgentName?: string;
   parentHref?: string;
+  /** What the Claude chat beside this run in the Mac app last reported. */
+  chat?: RunChatStatus;
   tokenUsage?: SessionTokenUsage;
   /** Wall time split so human review latency is not reported as execution. */
   timing?: SessionTimingSummary;

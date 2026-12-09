@@ -81,6 +81,9 @@
     .tab-icon.placeholder { background: var(--line); }
     .tab-icon.spinner { border: 1.5px solid var(--line); border-top-color: var(--focus); border-radius: 50%; animation: spin 0.8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
+    .tab-icon.chat-done, .tab-icon.chat-needs-you { width: 8px; height: 8px; margin: 0 3px; border-radius: 50%; }
+    .tab-icon.chat-done { background: #2da44e; }
+    .tab-icon.chat-needs-you { background: #d4a72c; }
     .tab-pin { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .tab-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
     .icon-button {
@@ -189,6 +192,12 @@
     const activeTab = () => state.tabs.find((tab) => tab.id === state.activeTabId);
 
     function tabIcon(tab) {
+      if (tab.chat) {
+        const mark = Object.assign(document.createElement("span"), { className: `tab-icon chat-${tab.chat}` });
+        mark.setAttribute("aria-label", { working: "Claude is working", done: "Claude is done", "needs-you": "Claude needs you" }[tab.chat]);
+        if (tab.chat === "working") mark.classList.add("spinner");
+        return mark;
+      }
       if (tab.loading) {
         const spinner = document.createElement("span");
         spinner.className = "tab-icon spinner";

@@ -43,12 +43,15 @@ export interface TerminalTabSpec {
   cwd: string;
   env: Record<string, string>;
   openOutside(): void;
+  /** Called once the program ends. */
+  onExit?(): void;
 }
 
 interface TerminalProcess {
   spec: TerminalTabSpec;
   /** What the program last set as its title, like Claude's chat topic. */
   title?: string;
+  chat?: "working" | "done" | "needs-you";
   pty?: IPty;
   exited: boolean;
 }
@@ -300,6 +303,14 @@ export class LinkPane {
     this.show();
   }
 
+  /** Shows where a run's Claude chat stands on its tab, in whichever tab set it is. */
+  setTerminalChat(key: string, chat: "working" | "done" | "needs-you"): void {
+    const terminal = this.tabs.find((tab) => tab.terminal?.spec.key === key && !tab.terminal.exited)?.terminal;
+    if (!terminal || terminal.chat === chat) return;
+    terminal.chat = chat;
+    this.pushState();
+  }
+
   newTab(): void {
     const tab = this.createTab();
     this.activate(tab.id);
@@ -461,6 +472,8 @@ export class LinkPane {
     terminal.pty.onData((data) => send("agentuse:terminal:output", data));
     terminal.pty.onExit(({ exitCode }) => {
       terminal.exited = true;
+      delete terminal.chat;
+      spec.onExit?.();
       send("agentuse:terminal:exit", exitCode);
       this.pushState();
     });
@@ -682,6 +695,7 @@ export class LinkPane {
           typed,
           url,
           ...(terminal && { detail: terminal.spec.detail, exited: terminal.exited }),
+          ...(terminal?.chat && { chat: terminal.chat }),
           title: terminal ? terminal.title || terminal.spec.title : contents.getTitle() || url || "New Tab",
           ...(favicon && { favicon }),
           loading: contents.isLoading(),

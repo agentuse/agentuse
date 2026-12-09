@@ -97,6 +97,7 @@ function contextStub(overrides: Partial<ServeContext> = {}): ServeContext {
     }),
     activeApprovalResumes: new Map(),
     activeSessionContinuations: new Map(),
+    runChatStatuses: new Map(),
     activeCascadeRecoveries: new Set(),
     loggedApprovalRequests: new Map(),
     notifiedFinishedSessions: new Map(),
@@ -533,5 +534,29 @@ describe('every-time rule route', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('run chat status route', () => {
+  it('keeps what the Mac app reports and shows it on the run', async () => {
+    const ctx = contextStub();
+    const report = (body: unknown) => invokeRoute(sessionRoutes, ctx, { method: 'POST', path: '/api/sessions/session-1/chat-status', isApi: true, body });
+
+    expect((await report({ state: 'working' })).json).toEqual({ success: true });
+    const done = await report({ state: 'done', message: 'Redid the image.' });
+    expect(done.response.status).toBe(200);
+    const read = await invokeRoute(sessionRoutes, ctx, { method: 'GET', path: '/api/sessions/session-1', isApi: true });
+    expect(read.json.session.chat).toMatchObject({ state: 'done', message: 'Redid the image.' });
+
+    await report({ state: 'closed' });
+    expect(ctx.runChatStatuses.size).toBe(0);
+    expect((await report({ state: 'sleeping' })).response.status).toBe(400);
+  });
+
+  it('needs the API key when the server has one', async () => {
+    const result = await invokeRoute(sessionRoutes, contextStub({ apiKey: 'secret' }), {
+      method: 'POST', path: '/api/sessions/session-1/chat-status', isApi: true, body: { state: 'working' },
+    });
+    expect(result.response.status).toBe(403);
   });
 });

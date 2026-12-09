@@ -26,6 +26,8 @@ export interface LinkPaneTabState {
   detail?: string;
   /** A terminal tab whose program has ended. */
   exited?: boolean;
+  /** Where the Claude chat in a terminal tab stands, for the dot on its tab. */
+  chat?: "working" | "done" | "needs-you";
   favicon?: string;
   loading: boolean;
   canGoBack: boolean;

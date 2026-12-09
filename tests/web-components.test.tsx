@@ -16,6 +16,7 @@ import { shellSessionsFromRows } from '../src/cli/serve/web/hooks/use-shell-sess
 import { pendingNewestFirst, PendingApprovalGroups, PendingApprovalRow } from '../src/cli/serve/web/components/pending-approval-card';
 import { StoreTable, type StoreTableColumn } from '../src/cli/serve/web/components/store-table';
 import { ChangeBox } from '../src/cli/serve/web/components/change-box';
+import { RunChatStatusLine } from '../src/cli/serve/web/components/run-chat-status';
 import { EveryTimePrompt } from '../src/cli/serve/web/components/every-time-prompt';
 import { DecisionDialog } from '../src/cli/serve/web/components/comment-dialog';
 import { escapeHtml, renderLogContentValue, renderMarkdownBlock } from '../src/cli/serve/web/lib/content-html';
@@ -3147,5 +3148,24 @@ describe('judge verdict on an approval gate card', () => {
     const html = renderEntry(gate({ prompt: 'Ship it?', draft: 'the only reply' }), { expanded: true });
     expect(html).not.toContain('approval-judge-strip');
     expect(html).not.toContain('approval-judge-footer');
+  });
+});
+
+describe('RunChatStatusLine', () => {
+  it('says where the Claude chat beside the run stands', () => {
+    const at = new Date('2026-12-09T10:30:00').getTime();
+    expect(renderToString(<RunChatStatusLine chat={{ state: 'working', at }} />)).toContain('Claude is working in the chat');
+    expect(renderToString(<RunChatStatusLine chat={{ state: 'needs-you', at }} />)).toContain('Claude needs you in the chat');
+    const done = renderToString(<RunChatStatusLine chat={{ state: 'done', message: 'The new image is on brand.', at }} onOpen={async () => {}} />);
+    expect(done).toContain('Claude finished at 10:30');
+    expect(done).toContain('The new image is on brand.');
+    expect(done).toContain('Open chat');
+  });
+
+  it('sits above the change box, which then offers the open chat', () => {
+    const html = renderToString(<ChangeBox id="x" onSend={() => {}} onOpenClaude={async () => {}} chat={{ state: 'done', at: 0 }} />);
+    expect(html.indexOf('run-chat-status')).toBeLessThan(html.indexOf('change-box'));
+    expect(html).toContain('Open the Claude chat');
+    expect(renderToString(<ChangeBox id="x" onSend={() => {}} onOpenClaude={async () => {}} />)).toContain('Talk it over with Claude');
   });
 });

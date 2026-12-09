@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claudeLaunchArgs, claudeTranscriptPath, findClaude, parseRunChatInfo, runChatInstructions, runChatMcpConfig, RunChatStore, terminalLaunchScript } from "./run-chat";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { claudeLaunchArgs, claudeTranscriptPath, findClaude, parseRunChatHook, parseRunChatInfo, runChatHookSettings, runChatInstructions, runChatMcpConfig, RunChatStore, terminalLaunchScript } from "./run-chat";
 
 describe("run chat", () => {
   const project = mkdtempSync(join(tmpdir(), "run-chat-"));
@@ -27,8 +29,8 @@ describe("run chat", () => {
   });
 
   it("starts a new chat under the kept id, and resumes a saved one", () => {
-    expect(claudeLaunchArgs("c1", "x", false, "/m.json").slice(0, 2)).toEqual(["--session-id", "c1"]);
-    expect(claudeLaunchArgs("c1", "x", true, "/m.json").slice(0, 4)).toEqual(["--resume", "c1", "--mcp-config", "/m.json"]);
+    expect(claudeLaunchArgs("c1", "x", false, "/m.json", "/s.json").slice(0, 2)).toEqual(["--session-id", "c1"]);
+    expect(claudeLaunchArgs("c1", "x", true, "/m.json", "/s.json").slice(0, 6)).toEqual(["--resume", "c1", "--mcp-config", "/m.json", "--settings", "/s.json"]);
   });
 
   it("points Claude at this Mac's AgentUse, with the key only when there is one", () => {
@@ -43,9 +45,30 @@ describe("run chat", () => {
   });
 
   it("quotes paths in the terminal script", () => {
-    const script = terminalLaunchScript("/Users/a/it's here", "/bin/claude", claudeLaunchArgs("c1", "Run's notes", true, "/m.json"));
+    const script = terminalLaunchScript("/Users/a/it's here", "/bin/claude", claudeLaunchArgs("c1", "Run's notes", true, "/m.json", "/s.json"));
     expect(script).toContain("cd '/Users/a/it'\\''s here'");
-    expect(script).toContain("exec '/bin/claude' '--resume' 'c1' '--mcp-config' '/m.json' '--append-system-prompt' 'Run'\\''s notes'");
+    expect(script).toContain("exec '/bin/claude' '--resume' 'c1' '--mcp-config' '/m.json' '--settings' '/s.json' '--append-system-prompt' 'Run'\\''s notes'");
+  });
+
+  it("has Claude's hooks leave where the chat stands in the status file", () => {
+    const statusFile = join(mkdtempSync(join(tmpdir(), "run-chat-hooks-")), "it's s1.json");
+    const { hooks } = JSON.parse(runChatHookSettings(statusFile)) as { hooks: Record<string, [{ hooks: [{ command: string }] }]> };
+    const fire = (event: string, input: string) => {
+      execFileSync("/bin/sh", ["-c", hooks[event]![0].hooks[0].command], { input });
+      return parseRunChatHook(readFileSync(statusFile, "utf8"));
+    };
+    expect(fire("UserPromptSubmit", "{}")).toEqual({ state: "working" });
+    expect(fire("PostToolUse", JSON.stringify({ tool_response: "x".repeat(100_000) }))).toEqual({ state: "working" });
+    expect(fire("Stop", JSON.stringify({ hook_event_name: "Stop", last_assistant_message: "## **Done.** The new image is on brand.\n\nMore." })))
+      .toEqual({ state: "done", message: "Done. The new image is on brand." });
+    expect(fire("Notification", JSON.stringify({ hook_event_name: "Notification", notification_type: "permission_prompt", message: "Claude needs your permission to use Bash" })))
+      .toEqual({ state: "needs-you" });
+  });
+
+  it("ignores Claude idling and anything it cannot read", () => {
+    expect(parseRunChatHook(JSON.stringify({ hook_event_name: "Notification", notification_type: "idle_prompt", message: "Claude is waiting for your input" }))).toBeUndefined();
+    expect(parseRunChatHook("")).toBeUndefined();
+    expect(parseRunChatHook('{"hook_event_name":"SessionStart"}')).toBeUndefined();
   });
 
   it("keeps one chat per run across restarts", async () => {

@@ -66,18 +66,83 @@ export function runChatMcpConfig(dashboardUrl: string, apiKey?: string): string 
   }, null, 2);
 }
 
+/** Where the run chat stands: Claude working, done and waiting for the next message, or stopped on a question only the person can answer. */
+export type RunChatState = "working" | "done" | "needs-you";
+
+export interface RunChatReport {
+  state: RunChatState;
+  /** The start of Claude's last reply, once it is done. */
+  message?: string;
+}
+
+const shellQuote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
+
+/** Claude's --settings for the run chat: hooks that leave where the chat stands in one file the app watches.
+ *  The file is replaced in one move, so the app never reads half of it. */
+export function runChatHookSettings(statusFile: string): string {
+  const file = shellQuote(statusFile);
+  const replace = (writer: string) => `${writer} > ${file}.$$ && mv -f ${file}.$$ ${file}`;
+  const hook = (command: string) => [{ hooks: [{ type: "command", command }] }];
+  const working = (event: string) => hook(replace(`printf '{"hook_event_name":"${event}"}'`));
+  return JSON.stringify({
+    hooks: {
+      UserPromptSubmit: working("UserPromptSubmit"),
+      PostToolUse: working("PostToolUse"),
+      Stop: hook(replace("cat")),
+      Notification: hook(replace("cat")),
+    },
+  });
+}
+
+const REPLY_PREVIEW_CHARS = 140;
+
+function replyPreview(reply: unknown): string | undefined {
+  if (typeof reply !== "string") return undefined;
+  const line = reply.split("\n").map((text) => text.replace(/^[#>*\-\s]+/, "").replace(/\*\*/g, "").trim()).find(Boolean);
+  if (!line) return undefined;
+  return line.length > REPLY_PREVIEW_CHARS ? `${line.slice(0, REPLY_PREVIEW_CHARS - 1).trimEnd()}…` : line;
+}
+
+/** What a hook's file says about the chat, or undefined for an event that changes nothing (like Claude idling). */
+export function parseRunChatHook(text: string): RunChatReport | undefined {
+  let event: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    if (!parsed || typeof parsed !== "object") return undefined;
+    event = parsed as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+  switch (event.hook_event_name) {
+    case "UserPromptSubmit":
+    case "PostToolUse":
+      return { state: "working" };
+    case "Stop": {
+      const message = replyPreview(event.last_assistant_message);
+      return { state: "done", ...(message && { message }) };
+    }
+    case "Notification": {
+      const type = event.notification_type;
+      const asks = type === "permission_prompt" || type === "elicitation_dialog"
+        || (type === undefined && typeof event.message === "string" && /permission/i.test(event.message));
+      return asks ? { state: "needs-you" } : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
 /** Resumes the run's chat when Claude saved one, otherwise starts it under the id the app keeps. */
-export function claudeLaunchArgs(chatId: string, instructions: string, resume: boolean, mcpConfigFile: string): string[] {
-  return [resume ? "--resume" : "--session-id", chatId, "--mcp-config", mcpConfigFile, "--append-system-prompt", instructions];
+export function claudeLaunchArgs(chatId: string, instructions: string, resume: boolean, mcpConfigFile: string, settingsFile: string): string[] {
+  return [resume ? "--resume" : "--session-id", chatId, "--mcp-config", mcpConfigFile, "--settings", settingsFile, "--append-system-prompt", instructions];
 }
 
 /** The same chat in the person's own terminal app, with the same tools and instructions. */
 export function terminalLaunchScript(cwd: string, claudePath: string, args: string[]): string {
-  const quote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
   return [
     "#!/bin/sh",
-    `cd ${quote(cwd)} || exit 1`,
-    `exec ${[claudePath, ...args].map(quote).join(" ")}`,
+    `cd ${shellQuote(cwd)} || exit 1`,
+    `exec ${[claudePath, ...args].map(shellQuote).join(" ")}`,
     "",
   ].join("\n");
 }

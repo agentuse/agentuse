@@ -1,6 +1,8 @@
 import type { Ref } from 'preact';
 import { useState } from 'preact/hooks';
 import { noAutofill } from '../lib/form';
+import type { RunChatStatus } from '../../types';
+import { RunChatStatusLine } from './run-chat-status';
 
 /** The one box on a run's card: "What should change?". Enter sends, Shift+Enter
  *  adds a line. What a message does depends on the card, so the parent decides. */
@@ -14,6 +16,8 @@ export function ChangeBox(props: {
   /** Offered beside the box, for talking the change over before sending it.
    *  A failure shows under the button, where the person is looking. */
   onOpenClaude?: (() => Promise<void>) | undefined;
+  /** Where the Claude chat beside the run stands, shown above the box. */
+  chat?: RunChatStatus | undefined;
 }) {
   const [claudeError, setClaudeError] = useState('');
   const send = (field: HTMLTextAreaElement | null) => {
@@ -61,9 +65,11 @@ export function ChangeBox(props: {
       </button>
     </form>
   );
-  if (!props.onOpenClaude) return box;
+  const status = props.chat && <RunChatStatusLine chat={props.chat} />;
+  if (!props.onOpenClaude) return <>{status}{box}</>;
   return (
     <>
+      {status}
       {box}
       <button
         type="button"
@@ -73,7 +79,7 @@ export function ChangeBox(props: {
           props.onOpenClaude?.().catch((err: unknown) => setClaudeError((err as Error).message || String(err)));
         }}
         title="Open Claude Code beside this run. It reads the run and can ask it to redo; only you approve.">
-        Talk it over with Claude
+        {props.chat ? 'Open the Claude chat' : 'Talk it over with Claude'}
       </button>
       {claudeError && <p class="change-box-error" role="alert">{claudeError}</p>}
     </>

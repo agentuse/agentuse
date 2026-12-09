@@ -3,8 +3,8 @@ import { autoUpdater } from "electron-updater";
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { chmod, mkdir, open, writeFile } from "node:fs/promises";
+import { existsSync, watch, type FSWatcher } from "node:fs";
+import { chmod, mkdir, open, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pendingApprovalCount, pendingApprovalTitle, pendingApprovalTooltip, type ApprovalBucketsPayload } from "./approval-status";
@@ -12,7 +12,7 @@ import { bundledCliCommand } from "./bundled-cli";
 import { createEditMenu, createNavigationMenu, createTrayMenu, createViewMenu, type BrowserPaneCommands, type FindCommands, type NavigationCommands, type ShareCommands, type ViewCommands } from "./menus";
 import { isDashboardPath, isFinishedRunStatus, isLinkPaneUrl, isSessionArtifactPath, paneScopeFor, runOfPaneScope } from "./link-pane";
 import { LinkPane } from "./link-pane-view";
-import { claudeLaunchArgs, claudeTranscriptPath, findClaude, parseRunChatInfo, runChatInstructions, runChatMcpConfig, RunChatStore, terminalLaunchScript } from "./run-chat";
+import { claudeLaunchArgs, claudeTranscriptPath, findClaude, parseRunChatHook, parseRunChatInfo, runChatHookSettings, runChatInstructions, runChatMcpConfig, RunChatStore, terminalLaunchScript, type RunChatInfo, type RunChatReport } from "./run-chat";
 import { notificationTargetUrl, parseNotificationFrames, type NativeNotificationEvent } from "./notification-stream";
 import { encodeNativeSettingsMessage, isNativeSettingsPipeClosure, parseNativeSettingsCommand, type NativeSettingsMessage } from "./native-settings";
 import {
@@ -1794,7 +1794,10 @@ async function openRunChat(sessionId: string): Promise<void> {
   const mcpConfigFile = join(chatDirectory, "mcp.json");
   await writeFile(mcpConfigFile, runChatMcpConfig(dashboardUrl, dashboardApiKey), { mode: 0o600 });
   await chmod(mcpConfigFile, 0o600);
-  const args = claudeLaunchArgs(chatId, runChatInstructions(info), resume, mcpConfigFile);
+  const statusFile = await watchRunChat(info);
+  const settingsFile = join(chatDirectory, `${runChatFileName(sessionId)}.settings.json`);
+  await writeFile(settingsFile, runChatHookSettings(statusFile));
+  const args = claudeLaunchArgs(chatId, runChatInstructions(info), resume, mcpConfigFile, settingsFile);
   const env = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => typeof entry[1] === "string" && !entry[0].startsWith("ELECTRON_")));
   linkPane.openTerminal({
     key: sessionId,
@@ -1805,14 +1808,73 @@ async function openRunChat(sessionId: string): Promise<void> {
     cwd: info.projectPath,
     env: { ...env, PATH: loginPath, TERM: "xterm-256color", COLORTERM: "truecolor" },
     openOutside: () => void openChatInTerminal(sessionId, info.projectPath, claude, args),
+    onExit: () => void reportRunChat(sessionId, "closed"),
   });
+}
+
+const runChatFileName = (sessionId: string) => sessionId.replace(/[^\w.-]/g, "_");
+
+/** The runs whose Claude chat the app listens to, by status file name. */
+const watchedRunChats = new Map<string, { info: RunChatInfo; last?: RunChatReport }>();
+let runChatWatcher: FSWatcher | undefined;
+
+/** Listens to the hooks of a run's Claude chat, wherever the chat runs. Returns the file the hooks write. */
+async function watchRunChat(info: RunChatInfo): Promise<string> {
+  const directory = join(app.getPath("userData"), "run-chats", "status");
+  await mkdir(directory, { recursive: true });
+  const name = `${runChatFileName(info.sessionId)}.json`;
+  const statusFile = join(directory, name);
+  await rm(statusFile, { force: true });
+  watchedRunChats.set(name, { info });
+  runChatWatcher ??= watch(directory, (_event, changed) => {
+    if (changed && watchedRunChats.has(changed)) void readRunChatStatus(join(directory, changed), changed);
+  });
+  return statusFile;
+}
+
+async function readRunChatStatus(statusFile: string, name: string): Promise<void> {
+  const watched = watchedRunChats.get(name);
+  const report = parseRunChatHook(await readFile(statusFile, "utf8").catch(() => ""));
+  if (!watched || !report) return;
+  if (watched.last?.state === report.state && watched.last.message === report.message) return;
+  watched.last = report;
+  const { sessionId, agentName } = watched.info;
+  linkPane?.setTerminalChat(sessionId, report.state);
+  void reportRunChat(sessionId, report.state, report.message);
+  if (report.state === "working" || BaseWindow.getFocusedWindow() || !dashboardUrl) return;
+  const project = watched.info.project ? `?project=${encodeURIComponent(watched.info.project)}` : "";
+  showNativeNotification({
+    category: "sessions",
+    payload: {
+      title: report.state === "done" ? "Claude is done" : "Claude needs you",
+      body: report.state === "done" ? `${agentName}: ${report.message ?? "Finished in the chat beside the run."}` : `${agentName}: answer it in the chat beside the run.`,
+      url: new URL(`/sessions/${encodeURIComponent(sessionId)}${project}`, dashboardUrl).toString(),
+      tag: `run-chat:${sessionId}`,
+    },
+  }, undefined);
+}
+
+/** Tells the dashboard where the chat stands, so the run page shows it. */
+async function reportRunChat(sessionId: string, state: RunChatReport["state"] | "closed", message?: string): Promise<void> {
+  if (!dashboardUrl) return;
+  const project = [...watchedRunChats.values()].find((watched) => watched.info.sessionId === sessionId)?.info.project;
+  try {
+    await fetch(new URL(`/api/sessions/${encodeURIComponent(sessionId)}/chat-status`, dashboardUrl), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(dashboardApiKey && { Authorization: `Bearer ${dashboardApiKey}` }) },
+      body: JSON.stringify({ state, ...(message && { message }), ...(project && { project }) }),
+      signal: AbortSignal.timeout(5_000),
+    });
+  } catch (error) {
+    console.warn("Could not report the run chat's status:", error);
+  }
 }
 
 /** The same chat in the person's own terminal app, through a script Terminal runs. */
 async function openChatInTerminal(sessionId: string, cwd: string, claude: string, args: string[]): Promise<void> {
   const directory = join(app.getPath("userData"), "run-chats");
   await mkdir(directory, { recursive: true });
-  const script = join(directory, `${sessionId.replace(/[^\w.-]/g, "_")}.command`);
+  const script = join(directory, `${runChatFileName(sessionId)}.command`);
   await writeFile(script, terminalLaunchScript(cwd, claude, args));
   await chmod(script, 0o700);
   const failure = await shell.openPath(script);
