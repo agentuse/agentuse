@@ -12,7 +12,7 @@ import { bundledCliCommand } from "./bundled-cli";
 import { createEditMenu, createNavigationMenu, createTrayMenu, createViewMenu, type BrowserPaneCommands, type FindCommands, type NavigationCommands, type ShareCommands, type ViewCommands } from "./menus";
 import { isDashboardPath, isFinishedRunStatus, isLinkPaneUrl, isSessionArtifactPath, paneScopeFor, runOfPaneScope } from "./link-pane";
 import { LinkPane } from "./link-pane-view";
-import { claudeLaunchArgs, claudeTranscriptPath, findClaude, parseRunChatInfo, runChatInstructions, RunChatStore, terminalLaunchScript } from "./run-chat";
+import { claudeLaunchArgs, claudeTranscriptPath, findClaude, parseRunChatInfo, runChatInstructions, runChatMcpConfig, RunChatStore, terminalLaunchScript } from "./run-chat";
 import { notificationTargetUrl, parseNotificationFrames, type NativeNotificationEvent } from "./notification-stream";
 import { encodeNativeSettingsMessage, isNativeSettingsPipeClosure, parseNativeSettingsCommand, type NativeSettingsMessage } from "./native-settings";
 import {
@@ -1787,25 +1787,31 @@ async function openRunChat(sessionId: string): Promise<void> {
   runChats ??= new RunChatStore(join(app.getPath("userData"), "run-chats.json"));
   const chatId = await runChats.chatFor(sessionId);
   const resume = existsSync(claudeTranscriptPath(info.projectPath, chatId));
+  const chatDirectory = join(app.getPath("userData"), "run-chats");
+  await mkdir(chatDirectory, { recursive: true });
+  const mcpConfigFile = join(chatDirectory, "mcp.json");
+  await writeFile(mcpConfigFile, runChatMcpConfig(dashboardUrl, dashboardApiKey), { mode: 0o600 });
+  await chmod(mcpConfigFile, 0o600);
+  const args = claudeLaunchArgs(chatId, runChatInstructions(info), resume, mcpConfigFile);
   const env = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => typeof entry[1] === "string" && !entry[0].startsWith("ELECTRON_")));
   linkPane.openTerminal({
     key: sessionId,
     title: "Claude",
     detail: info.projectPath.replace(homedir(), "~"),
     command: claude,
-    args: claudeLaunchArgs(chatId, runChatInstructions(info), resume),
+    args,
     cwd: info.projectPath,
     env: { ...env, PATH: loginPath, TERM: "xterm-256color", COLORTERM: "truecolor" },
-    openOutside: () => void openChatInTerminal(sessionId, info.projectPath, claude, chatId),
+    openOutside: () => void openChatInTerminal(sessionId, info.projectPath, claude, args),
   });
 }
 
 /** The same chat in the person's own terminal app, through a script Terminal runs. */
-async function openChatInTerminal(sessionId: string, cwd: string, claude: string, chatId: string): Promise<void> {
+async function openChatInTerminal(sessionId: string, cwd: string, claude: string, args: string[]): Promise<void> {
   const directory = join(app.getPath("userData"), "run-chats");
   await mkdir(directory, { recursive: true });
   const script = join(directory, `${sessionId.replace(/[^\w.-]/g, "_")}.command`);
-  await writeFile(script, terminalLaunchScript(cwd, claude, chatId, existsSync(claudeTranscriptPath(cwd, chatId))));
+  await writeFile(script, terminalLaunchScript(cwd, claude, args));
   await chmod(script, 0o700);
   const failure = await shell.openPath(script);
   if (failure) console.warn("Could not open the chat in Terminal:", failure);

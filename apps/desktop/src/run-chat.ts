@@ -7,6 +7,8 @@ import { randomUUID } from "node:crypto";
 /** What the app needs from a run to start Claude beside it. */
 export interface RunChatInfo {
   sessionId: string;
+  /** The project id AgentUse files the run under. */
+  project?: string;
   agentName: string;
   agentFile?: string;
   projectPath: string;
@@ -22,6 +24,7 @@ export function parseRunChatInfo(payload: unknown): RunChatInfo | undefined {
   const agentName = typeof agent.name === "string" && agent.name ? agent.name : typeof agent.id === "string" ? agent.id : "this agent";
   return {
     sessionId: session.sessionId,
+    ...(typeof session.project === "string" && session.project && { project: session.project }),
     agentName,
     ...(typeof agent.filePath === "string" && agent.filePath && { agentFile: agent.filePath }),
     projectPath: session.projectPath,
@@ -35,8 +38,9 @@ export function runChatInstructions(info: RunChatInfo): string {
     `You are open beside AgentUse run ${info.sessionId} of the work agent "${info.agentName}", in the AgentUse Mac app.`,
     info.agentFile ? `The agent's file is ${info.agentFile}.` : "",
     `The run's status when this chat opened: ${info.status}.`,
-    "Read the run, its draft and its log with the AgentUse MCP tools (get_session) before answering about it.",
+    `For this run, use the ${RUN_CHAT_MCP_NAME} MCP tools. They talk to the AgentUse on this Mac directly, so they need no choose_context: call get_session with session_id "${info.sessionId}"${info.project ? ` and project "${info.project}"` : ""} to read the run, its draft and its log before answering about it.`,
     "To have the run change its work, use message_run; the person approves on the run's card. You never approve, reject or pick an option for them.",
+    "To change the agent itself, edit its file and the files it uses, like any change in this project.",
     "Wait for the person to say what they want.",
   ].filter(Boolean).join("\n");
 }
@@ -46,18 +50,34 @@ export function claudeTranscriptPath(cwd: string, chatId: string, home = homedir
   return join(home, ".claude", "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"), `${chatId}.jsonl`);
 }
 
-/** Resumes the run's chat when Claude saved one, otherwise starts it under the id the app keeps. */
-export function claudeLaunchArgs(chatId: string, instructions: string, resume: boolean): string[] {
-  return [resume ? "--resume" : "--session-id", chatId, "--append-system-prompt", instructions];
+/** The MCP server the run chat adds, so Claude reaches this Mac's AgentUse without going through Cloud. */
+export const RUN_CHAT_MCP_NAME = "agentuse-run";
+
+/** Claude's --mcp-config file for the run chat: the dashboard's own /mcp, with its key when it has one. */
+export function runChatMcpConfig(dashboardUrl: string, apiKey?: string): string {
+  return JSON.stringify({
+    mcpServers: {
+      [RUN_CHAT_MCP_NAME]: {
+        type: "http",
+        url: new URL("/mcp", dashboardUrl).toString(),
+        ...(apiKey && { headers: { Authorization: `Bearer ${apiKey}` } }),
+      },
+    },
+  }, null, 2);
 }
 
-/** The same chat in the person's own terminal app. */
-export function terminalLaunchScript(cwd: string, claudePath: string, chatId: string, resume: boolean): string {
+/** Resumes the run's chat when Claude saved one, otherwise starts it under the id the app keeps. */
+export function claudeLaunchArgs(chatId: string, instructions: string, resume: boolean, mcpConfigFile: string): string[] {
+  return [resume ? "--resume" : "--session-id", chatId, "--mcp-config", mcpConfigFile, "--append-system-prompt", instructions];
+}
+
+/** The same chat in the person's own terminal app, with the same tools and instructions. */
+export function terminalLaunchScript(cwd: string, claudePath: string, args: string[]): string {
   const quote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
   return [
     "#!/bin/sh",
     `cd ${quote(cwd)} || exit 1`,
-    `exec ${quote(claudePath)} ${resume ? "--resume" : "--session-id"} ${quote(chatId)}`,
+    `exec ${[claudePath, ...args].map(quote).join(" ")}`,
     "",
   ].join("\n");
 }
