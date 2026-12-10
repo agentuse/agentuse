@@ -1,8 +1,8 @@
 import type { Ref } from 'preact';
 import { useState } from 'preact/hooks';
 import { noAutofill } from '../lib/form';
-import type { RunChatStatus } from '../../types';
-import { RunChatStatusLine } from './run-chat-status';
+import type { CodingAgentActivity, RunChatStatus } from '../../types';
+import { RunCodingAgents } from './run-chat-status';
 
 /** The one box on a run's card: "What should change?". Enter sends, Shift+Enter
  *  adds a line. What a message does depends on the card, so the parent decides. */
@@ -18,6 +18,8 @@ export function ChangeBox(props: {
   onOpenClaude?: (() => Promise<void>) | undefined;
   /** Where the Claude chat beside the run stands, shown above the box. */
   chat?: RunChatStatus | undefined;
+  /** Other coding agents seen on the run through their tool calls. */
+  codingAgents?: CodingAgentActivity[] | undefined;
 }) {
   const [claudeError, setClaudeError] = useState('');
   const send = (field: HTMLTextAreaElement | null) => {
@@ -65,7 +67,7 @@ export function ChangeBox(props: {
       </button>
     </form>
   );
-  const status = props.chat && <RunChatStatusLine chat={props.chat} />;
+  const status = <RunCodingAgents chat={props.chat} agents={props.codingAgents} />;
   if (!props.onOpenClaude) return <>{status}{box}</>;
   return (
     <>

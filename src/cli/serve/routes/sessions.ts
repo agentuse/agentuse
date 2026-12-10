@@ -11,9 +11,11 @@ import { selectSessionProjects } from "../project";
 import { isEndedSessionStatus, sessionListStreamKey, sessionLogLimit } from "../session-lists";
 import { logsWithChildSessions } from "../session-log";
 import { renderWebAssetsMissingPage } from "../static";
-import type { RunChatStatus, SessionContextPayload } from "../types";
+import type { CodingAgentActivity, RunChatStatus, SessionContextPayload } from "../types";
 
 const RUN_CHAT_STALE_MS = 12 * 60 * 60 * 1000;
+const CODING_AGENT_CLIENT_MAX_CHARS = 40;
+const CODING_AGENT_ACTION_MAX_CHARS = 140;
 import { escapeHtml } from "../ui";
 import type { ServeContext, ServeRequest } from "../context";
 
@@ -37,6 +39,7 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
     buildSessionsPayload,
     activeApprovalResumes,
     runChatStatuses,
+    codingAgentActivity,
     activeSessionContinuations,
     approvalActionSessionId,
     applyResumeError,
@@ -52,11 +55,15 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
   // "request answered", exactly as it did inside the server callback; falling
   // off the end means nothing matched and the next group gets its turn.
   let matched = true;
-  const chatOf = (key: string): { chat?: RunChatStatus } => {
+  const chatOf = (key: string): { chat?: RunChatStatus; codingAgents?: CodingAgentActivity[] } => {
     const entry = runChatStatuses.get(key);
-    if (!entry) return {};
-    const { project: _project, sessionId: _sessionId, ...chat } = entry;
-    return { chat };
+    const since = Date.now() - RUN_CHAT_STALE_MS;
+    const codingAgents = [...codingAgentActivity.values()]
+      .filter((activity) => `${activity.project}:${activity.sessionId}` === key && activity.at >= since)
+      .sort((a, b) => b.at - a.at)
+      .map(({ project: _project, sessionId: _sessionId, ...activity }) => activity);
+    const chat = entry && (({ project: _project, sessionId: _sessionId, ...rest }) => rest)(entry);
+    return { ...(chat && { chat }), ...(codingAgents.length > 0 && { codingAgents }) };
   };
   const run = async (): Promise<void> => {
 
@@ -66,7 +73,47 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
     if (req.method === "GET" && isApi && routePath === '/run-chats') {
       const since = Date.now() - RUN_CHAT_STALE_MS;
       const chats = [...runChatStatuses.values()].filter((chat) => chat.at >= since).sort((a, b) => b.at - a.at);
-      sendJSON(res, 200, { success: true, chats });
+      const agents = [...codingAgentActivity.values()].filter((activity) => activity.at >= since).sort((a, b) => b.at - a.at);
+      sendJSON(res, 200, { success: true, chats, agents });
+      return;
+    }
+
+    // POST /sessions/:id/agent-activity: the MCP tools note which coding agent
+    // just read or messaged this run, so home and the run page can show it.
+    // Any client counts (Codex, Claude Code in a terminal, a Cloud chat); the
+    // Mac app's own Claude tab reports through chat-status instead.
+    const activityMatch = req.method === "POST" ? routePath.match(/^\/sessions\/([^/?#]+)\/agent-activity$/) : null;
+    if (activityMatch) {
+      try {
+        const sessionId = decodeURIComponent(activityMatch[1]);
+        const body = await parseJSONBody(req);
+        if (!isOperatorRequest(req.headers.authorization, apiKey)) {
+          sendError(res, 403, "OPERATOR_REQUIRED", "Reporting coding agent activity needs the API key");
+          return;
+        }
+        const client = typeof body.client === 'string' ? body.client.trim().slice(0, CODING_AGENT_CLIENT_MAX_CHARS) : '';
+        const action = typeof body.action === 'string' ? body.action.trim().slice(0, CODING_AGENT_ACTION_MAX_CHARS) : '';
+        if (!client || !action) {
+          sendError(res, 400, "INVALID_REQUEST", "client and action are required");
+          return;
+        }
+        const projectId = typeof body.project === 'string' ? body.project : requestUrl.searchParams.get('project') ?? undefined;
+        const found = await findSessionInfo(sessionId, projectId);
+        if (!found.success) {
+          sendError(res, found.status, found.code, found.message);
+          return;
+        }
+        const since = Date.now() - RUN_CHAT_STALE_MS;
+        for (const [key, activity] of codingAgentActivity) if (activity.at < since) codingAgentActivity.delete(key);
+        const agentName = found.info.approval.agent?.name || found.info.approval.agent?.id;
+        codingAgentActivity.set(`${found.project.id}:${sessionId}:${client}`, {
+          project: found.project.id, sessionId, client, action, at: Date.now(), ...(agentName && { agentName }),
+        });
+        sendJSON(res, 200, { success: true });
+      } catch (err) {
+        if (sendRequestParseError(res, err)) return;
+        sendError(res, 400, "INVALID_REQUEST", toErrorMessage(err));
+      }
       return;
     }
 

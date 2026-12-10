@@ -299,6 +299,44 @@ describe('agentuse MCP server', () => {
     expect(result.content[0]!.text).toContain('Only they can approve');
   });
 
+  it('notes on the run which coding agent read it, unless it is the Mac app\'s own chat', async () => {
+    const routes = {
+      'GET ': serverInfo,
+      'GET /sessions/run1': () => ({ session: { project: 'eng', status: 'error', logs: [{ id: 'l1', type: 'text', message: 'Failed.' }] } }),
+      'POST /sessions/run1/agent-activity': () => ({ success: true }),
+    };
+    const open = async (quietActivity: boolean) => {
+      const fake = fakeDaemon(routes);
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      await createAgentUseMcpServer(fake.daemon, { quietActivity }).connect(serverTransport);
+      client = new Client({ name: 'codex-mcp-client', version: '1.0.0' });
+      await client.connect(clientTransport);
+      return fake.calls;
+    };
+
+    const calls = await open(false);
+    await call('get_session', { session_id: 'run1' });
+    await call('get_run_step', { session_id: 'run1', steps: [1] });
+    expect(calls.filter((c) => c.path.endsWith('/agent-activity')).map((c) => c.body)).toEqual([
+      { client: 'Codex', action: 'Read the run', project: 'eng' },
+      { client: 'Codex', action: 'Read step 1', project: 'eng' },
+    ]);
+    await client.close();
+
+    const quietCalls = await open(true);
+    await call('get_session', { session_id: 'run1' });
+    expect(quietCalls.some((c) => c.path.endsWith('/agent-activity'))).toBe(false);
+  });
+
+  it('still answers when the daemon cannot note activity', async () => {
+    client = await connect(fakeDaemon({
+      'GET ': serverInfo,
+      'GET /sessions/run1': () => ({ session: { project: 'eng', status: 'error', logs: [] } }),
+    }).daemon);
+    const result = await call('get_session', { session_id: 'run1' });
+    expect(result.isError).toBeUndefined();
+  });
+
   it('names the coding agent from its User-Agent when the request carries no client name', async () => {
     const { daemon, calls } = fakeDaemon({
       'GET ': serverInfo,

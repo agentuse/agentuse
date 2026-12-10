@@ -60,7 +60,9 @@ export function runChatMcpConfig(dashboardUrl: string, apiKey?: string): string 
       [RUN_CHAT_MCP_NAME]: {
         type: "http",
         url: new URL("/mcp", dashboardUrl).toString(),
-        ...(apiKey && { headers: { Authorization: `Bearer ${apiKey}` } }),
+        // The run-chat header tells the daemon not to list this chat's tool calls
+        // as coding-agent activity: its hooks already report where it stands.
+        headers: { "X-AgentUse-Run-Chat": "1", ...(apiKey && { Authorization: `Bearer ${apiKey}` }) },
       },
     },
   }, null, 2);

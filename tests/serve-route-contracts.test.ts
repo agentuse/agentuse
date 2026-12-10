@@ -98,6 +98,7 @@ function contextStub(overrides: Partial<ServeContext> = {}): ServeContext {
     activeApprovalResumes: new Map(),
     activeSessionContinuations: new Map(),
     runChatStatuses: new Map(),
+    codingAgentActivity: new Map(),
     activeCascadeRecoveries: new Set(),
     loggedApprovalRequests: new Map(),
     notifiedFinishedSessions: new Map(),
@@ -534,6 +535,35 @@ describe('every-time rule route', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('coding agent activity route', () => {
+  it('notes which coding agent touched a run and shows it on the run and on home', async () => {
+    const ctx = contextStub();
+    const note = (body: unknown) => invokeRoute(sessionRoutes, ctx, { method: 'POST', path: '/api/sessions/session-1/agent-activity', isApi: true, body });
+
+    expect((await note({ client: 'Codex', action: 'Read the run' })).json).toEqual({ success: true });
+    await note({ client: 'Codex', action: 'Read steps 3, 4' });
+    await note({ client: 'Claude Code', action: 'Sent the run a message' });
+
+    const read = await invokeRoute(sessionRoutes, ctx, { method: 'GET', path: '/api/sessions/session-1', isApi: true });
+    expect(read.json.session.codingAgents).toHaveLength(2);
+    expect(read.json.session.codingAgents).toContainEqual(expect.objectContaining({ client: 'Codex', action: 'Read steps 3, 4' }));
+    expect(read.json.session.codingAgents[0]).not.toHaveProperty('sessionId');
+
+    const list = await invokeRoute(sessionRoutes, ctx, { method: 'GET', path: '/api/run-chats', isApi: true });
+    expect(list.json.chats).toEqual([]);
+    expect(list.json.agents).toContainEqual(expect.objectContaining({ project: 'project-a', sessionId: 'session-1', client: 'Codex', agentName: 'contract-agent' }));
+
+    expect((await note({ client: 'Codex' })).response.status).toBe(400);
+  });
+
+  it('needs the API key when the server has one', async () => {
+    const result = await invokeRoute(sessionRoutes, contextStub({ apiKey: 'secret' }), {
+      method: 'POST', path: '/api/sessions/session-1/agent-activity', isApi: true, body: { client: 'Codex', action: 'Read the run' },
+    });
+    expect(result.response.status).toBe(403);
   });
 });
 

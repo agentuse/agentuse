@@ -1,7 +1,7 @@
 import { activeDuration } from '../../../../session/timing';
 import { failureLabel } from '../../../../session/failure-label';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { RunChatSummary } from '../../types';
+import type { CodingAgentActivitySummary, RunChatSummary } from '../../types';
 import type { AgentHealth, ApprovalRow, AutoPausedSchedule, DeliveryPaceAgent, HeldSchedule, ProjectInfo, SerializedSchedule, SessionRow } from '../lib/api';
 import { fetchRunChats, fetchInfo, fetchAgents, fetchAgentHealth, fetchProjectChangesets, fetchSchedules, fetchSessions, fetchStoreRows, postSessionStop, setAgentSchedulePaused } from '../lib/api';
 import { useFetch } from '../hooks/use-fetch';
@@ -90,28 +90,43 @@ function RunningRow(props: { row: SessionRow; now: number; ticker: boolean }) {
 
 const RUN_CHAT_LABELS = { working: 'Claude is working', done: 'Claude finished', 'needs-you': 'Claude needs you' } as const;
 
-/** The Claude chats beside runs, so the home page shows them while the runs are out of sight. */
-export function ClaudeChats(props: { chats: RunChatSummary[] }) {
+type CodingAgentRow =
+  | { kind: 'chat'; key: string; at: number; item: RunChatSummary }
+  | { kind: 'activity'; key: string; at: number; item: CodingAgentActivitySummary };
+
+/** Coding agents on runs: the Mac app's Claude chats with their exact state, and any other
+ *  coding agent seen through its AgentUse tool calls, so home shows them while the runs are out of sight. */
+export function CodingAgents(props: { chats: RunChatSummary[]; agents: CodingAgentActivitySummary[] }) {
+  const rows: CodingAgentRow[] = [
+    ...props.chats.map((item) => ({ kind: 'chat' as const, key: `chat:${item.project}:${item.sessionId}`, at: item.at, item })),
+    ...props.agents.map((item) => ({ kind: 'activity' as const, key: `activity:${item.project}:${item.sessionId}:${item.client}`, at: item.at, item })),
+  ].sort((a, b) => b.at - a.at);
   return (
     <section class="group">
-      <h2 class="group-title"><span>Claude chats</span><span class="count">{props.chats.length}</span><span class="rule"></span></h2>
+      <h2 class="group-title"><span>Coding agents on your runs</span><span class="count">{rows.length}</span><span class="rule"></span></h2>
       <div class="now-grid">
-        {props.chats.map((chat) => (
+        {rows.map((row) => (
           <a
-            key={`${chat.project}:${chat.sessionId}`}
-            class={`now-row run-chat-row is-${chat.state}`}
-            href={`/sessions/${encodeURIComponent(chat.sessionId)}?project=${encodeURIComponent(chat.project)}`}
+            key={row.key}
+            class={`now-row run-chat-row is-${row.kind === 'chat' ? row.item.state : 'activity'}`}
+            href={`/sessions/${encodeURIComponent(row.item.sessionId)}?project=${encodeURIComponent(row.item.project)}`}
           >
             <span class="now-dot" aria-hidden="true"></span>
             <div class="now-body">
               <div class="now-head">
-                <span class="now-agent">{chat.agentName ?? chat.sessionId}</span>
-                <span class="now-meta">{chat.project}</span>
+                <span class="now-agent">{row.item.agentName ?? row.item.sessionId}</span>
+                <span class="now-meta">{row.item.project}</span>
               </div>
-              <div class="now-desc">{RUN_CHAT_LABELS[chat.state]}</div>
-              {chat.state === 'done' && chat.message && <div class="run-chat-row-message">{chat.message}</div>}
+              {row.kind === 'chat' ? (
+                <>
+                  <div class="now-desc" title={`${RUN_CHAT_LABELS[row.item.state]} in the AgentUse tab`}>{RUN_CHAT_LABELS[row.item.state]}</div>
+                  {row.item.state === 'done' && row.item.message && <div class="run-chat-row-message">{row.item.message}</div>}
+                </>
+              ) : (
+                <div class="now-desc" title={`${row.item.client} last did: ${row.item.action}`}>{row.item.client}: {row.item.action}</div>
+              )}
             </div>
-            <span class="now-elapsed" title={formatApprovalTime(chat.at)}>{formatRelativeTime(chat.at)}</span>
+            <span class="now-elapsed" title={formatApprovalTime(row.at)}>{formatRelativeTime(row.at)}</span>
           </a>
         ))}
       </div>
@@ -977,7 +992,9 @@ export default function Home() {
 
         {sections.isVisible('running') && running.length > 0 && <WorkingNow running={running} />}
 
-        {sections.isVisible('running') && (runChats.data?.chats.length ?? 0) > 0 && <ClaudeChats chats={runChats.data!.chats} />}
+        {sections.isVisible('running') && runChats.data && runChats.data.chats.length + runChats.data.agents.length > 0 && (
+          <CodingAgents chats={runChats.data.chats} agents={runChats.data.agents} />
+        )}
 
         {sections.isVisible('attention') && (
           <AttentionSection

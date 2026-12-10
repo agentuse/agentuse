@@ -422,6 +422,23 @@ export interface RunChatSummary extends RunChatStatus {
   sessionId: string;
 }
 
+/** A coding agent seen working on a run through its AgentUse tool calls. Unlike the
+ *  Mac app's chat there is no "done": only what it last did, and when. */
+export interface CodingAgentActivity {
+  /** "Codex", "Claude Code", or the client's own name. */
+  client: string;
+  /** What it last did, e.g. "Read the run". */
+  action: string;
+  /** Epoch ms of that call. */
+  at: number;
+  agentName?: string;
+}
+
+export interface CodingAgentActivitySummary extends CodingAgentActivity {
+  project: string;
+  sessionId: string;
+}
+
 export interface ApprovalPageInfo {
   executionBudget?: import('../../runner/execution-budget').ExecutionBudgetState;
   sessionId: string;
@@ -539,6 +556,8 @@ export interface ApprovalPageInfo {
   parentHref?: string;
   /** What the Claude chat beside this run in the Mac app last reported. */
   chat?: RunChatStatus;
+  /** Coding agents that worked on this run through AgentUse's tools, newest first. */
+  codingAgents?: CodingAgentActivity[];
   tokenUsage?: SessionTokenUsage;
   /** Wall time split so human review latency is not reported as execution. */
   timing?: SessionTimingSummary;

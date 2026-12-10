@@ -35,9 +35,9 @@ describe("run chat", () => {
 
   it("points Claude at this Mac's AgentUse, with the key only when there is one", () => {
     expect(JSON.parse(runChatMcpConfig("http://127.0.0.1:12233/sessions/x"))).toEqual({
-      mcpServers: { "agentuse-run": { type: "http", url: "http://127.0.0.1:12233/mcp" } },
+      mcpServers: { "agentuse-run": { type: "http", url: "http://127.0.0.1:12233/mcp", headers: { "X-AgentUse-Run-Chat": "1" } } },
     });
-    expect(JSON.parse(runChatMcpConfig("http://127.0.0.1:12233", "k")).mcpServers["agentuse-run"].headers).toEqual({ Authorization: "Bearer k" });
+    expect(JSON.parse(runChatMcpConfig("http://127.0.0.1:12233", "k")).mcpServers["agentuse-run"].headers).toEqual({ "X-AgentUse-Run-Chat": "1", Authorization: "Bearer k" });
   });
 
   it("finds the chat file where Claude keeps it", () => {

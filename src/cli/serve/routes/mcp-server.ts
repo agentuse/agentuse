@@ -11,6 +11,9 @@ import { cloudEnabled, readCloudConnection } from "../../../cloud/config";
 import { activeTunnel } from "../../../cloud/tunnel";
 import type { ServeContext, ServeRequest } from "../context";
 
+/** Sent by the Mac app's Claude tab, which reports its own state, so its tool calls are not noted as activity. */
+const RUN_CHAT_HEADER = "x-agentuse-run-chat";
+
 /**
  * `/mcp`: AgentUse as a remote MCP server (Streamable HTTP, stateless), for
  * Claude Code and other clients that can reach this daemon. It sits behind the
@@ -53,6 +56,7 @@ export async function mcpServerRoutes(ctx: ServeContext, rq: ServeRequest): Prom
   const server = createAgentUseMcpServer(daemon, {
     ...(connection && { link: (url: string) => cloudDashboardLink(url, connection) }),
     ...(userAgent && { userAgent }),
+    ...(req.headers[RUN_CHAT_HEADER] === "1" && { quietActivity: true }),
   });
   const transport = new StreamableHTTPServerTransport({ enableJsonResponse: true });
   res.on("close", () => {

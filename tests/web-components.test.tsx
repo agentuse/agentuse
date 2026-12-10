@@ -16,8 +16,8 @@ import { shellSessionsFromRows } from '../src/cli/serve/web/hooks/use-shell-sess
 import { pendingNewestFirst, PendingApprovalGroups, PendingApprovalRow } from '../src/cli/serve/web/components/pending-approval-card';
 import { StoreTable, type StoreTableColumn } from '../src/cli/serve/web/components/store-table';
 import { ChangeBox } from '../src/cli/serve/web/components/change-box';
-import { RunChatStatusLine } from '../src/cli/serve/web/components/run-chat-status';
-import { ClaudeChats } from '../src/cli/serve/web/routes/home';
+import { CodingAgentActivityLine, RunChatStatusLine } from '../src/cli/serve/web/components/run-chat-status';
+import { CodingAgents } from '../src/cli/serve/web/routes/home';
 import { EveryTimePrompt } from '../src/cli/serve/web/components/every-time-prompt';
 import { DecisionDialog } from '../src/cli/serve/web/components/comment-dialog';
 import { escapeHtml, renderLogContentValue, renderMarkdownBlock } from '../src/cli/serve/web/lib/content-html';
@@ -3171,17 +3171,38 @@ describe('RunChatStatusLine', () => {
   });
 });
 
-describe('ClaudeChats on home', () => {
-  it('lists each Claude chat with its agent, state and a link to the run', () => {
-    const html = renderToString(<ClaudeChats chats={[
-      { project: 'cs', sessionId: 'run 1', agentName: 'process-fastmail-support', state: 'working', at: Date.now() },
-      { project: 'cs', sessionId: 'run2', agentName: 'image-inspiration', state: 'done', message: 'Redid the image.', at: Date.now() },
-    ]} />);
-    expect(html).toContain('Claude chats');
+describe('CodingAgents on home', () => {
+  it('lists the Mac app\'s Claude chats and other coding agents, newest first, each linking to its run', () => {
+    const now = Date.now();
+    const html = renderToString(<CodingAgents
+      chats={[
+        { project: 'cs', sessionId: 'run 1', agentName: 'process-fastmail-support', state: 'working', at: now - 60_000 },
+        { project: 'cs', sessionId: 'run2', agentName: 'image-inspiration', state: 'done', message: 'Redid the image.', at: now - 120_000 },
+      ]}
+      agents={[{ project: 'cs', sessionId: 'run3', agentName: 'x-news-post', client: 'Codex', action: 'Read the run', at: now }]}
+    />);
+    expect(html).toContain('Coding agents on your runs');
     expect(html).toContain('process-fastmail-support');
     expect(html).toContain('Claude is working');
     expect(html).toContain('Claude finished');
     expect(html).toContain('Redid the image.');
     expect(html).toContain('href="/sessions/run%201?project=cs"');
+    expect(html).toContain('Codex: Read the run');
+    expect(html.indexOf('x-news-post')).toBeLessThan(html.indexOf('process-fastmail-support'));
+  });
+});
+
+describe('CodingAgentActivityLine', () => {
+  it('says what the coding agent last did on the run, never that it is done', () => {
+    const html = renderToString(<CodingAgentActivityLine activity={{ client: 'Codex', action: 'Read steps 3, 4', at: Date.now() }} />);
+    expect(html).toContain('Codex worked on this run');
+    expect(html).toContain('Last did: Read steps 3, 4');
+    expect(html).not.toContain('finished');
+  });
+
+  it('shows under the change box next to the Claude chat', () => {
+    const html = renderToString(<ChangeBox id="x" onSend={() => {}} chat={{ state: 'working', at: 0 }} codingAgents={[{ client: 'Codex', action: 'Read the run', at: 0 }]} />);
+    expect(html.indexOf('Claude is working')).toBeLessThan(html.indexOf('Codex worked on this run'));
+    expect(html.indexOf('Codex worked on this run')).toBeLessThan(html.indexOf('change-box'));
   });
 });

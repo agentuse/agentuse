@@ -54,6 +54,8 @@ const ALLOWED_DAEMON_ROUTES: ReadonlyArray<readonly ['GET' | 'POST', RegExp]> = 
   ['POST', /^\/run$/u],
   // A message only: the route takes no status or choice, so it cannot approve.
   ['POST', /^\/sessions\/[^/]+\/message$/u],
+  // A note of which coding agent touched the run, for home and the run page.
+  ['POST', /^\/sessions\/[^/]+\/agent-activity$/u],
   ['GET', /^\/projects\/[^/]+\/changesets$/u],
   ['POST', /^\/projects\/[^/]+\/changesets$/u],
   // mock-test only: never test-run, which runs non-gated tools for real.
@@ -301,6 +303,8 @@ export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: {
   link?: (url: string) => string;
   /** The caller's User-Agent. A stateless HTTP request carries no initialize, so this is how a message is labelled. */
   userAgent?: string;
+  /** The Mac app's Claude tab, which reports where it stands itself, so its tool calls are not noted again. */
+  quietActivity?: boolean;
 } = {}): McpServer {
   const daemon = allowlisted(rawDaemon);
   const link = options.link ?? ((url: string) => url);
@@ -324,6 +328,15 @@ export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: {
     { name: 'agentuse', version: packageVersion },
     { instructions: SERVER_INSTRUCTIONS },
   );
+
+  const clientLabel = () => chatClientLabel(server.server.getClientVersion()?.name || options.userAgent);
+  /** Note on the run that this coding agent just worked on it. Best effort: an older daemon without the route must not fail the tool. */
+  const noteActivity = async (sessionId: string, project: string | undefined, action: string) => {
+    if (options.quietActivity) return;
+    await daemon.post(`/sessions/${encodeURIComponent(sessionId)}/agent-activity`, {
+      client: clientLabel(), action, ...(project && { project }),
+    }).catch(() => undefined);
+  };
 
   const serverInfo = () => daemon.get<ServerInfoPayload>('');
   const projectRoots = async () => new Map((await serverInfo()).projects.map((p) => [p.id, p.path]));
@@ -482,6 +495,7 @@ export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: {
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, guarded(async ({ session_id, project }) => {
     const [{ session }, roots] = await Promise.all([runSession(session_id, project), projectRoots()]);
+    await noteActivity(session_id, session.project, 'Read the run');
     const { logs = [], ...rest } = session;
     const url = sessionLink(session_id, roots.get(session.project));
     const outline = runOutline(logs);
@@ -518,6 +532,7 @@ export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: {
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, guarded(async ({ session_id, project, steps }) => {
     const { session } = await runSession(session_id, project);
+    await noteActivity(session_id, session.project, `Read step${steps.length > 1 || String(steps[0]).includes('-') ? 's' : ''} ${steps.join(', ')}`);
     const logs = session.logs ?? [];
     const sent: RunStepDetail[] = [];
     const notSent: number[] = [];
@@ -626,9 +641,10 @@ export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: {
   }, guarded(async ({ session_id, message, project }) => {
     await daemon.post(`/sessions/${encodeURIComponent(session_id)}/message`, {
       message,
-      from: chatClientLabel(server.server.getClientVersion()?.name || options.userAgent),
+      from: clientLabel(),
       ...(project && { project }),
     });
+    await noteActivity(session_id, project, 'Sent the run a message');
     const deadline = Date.now() + MESSAGE_WAIT_MS;
     let { session } = await runSession(session_id, project);
     while (BUSY_RUN_STATUSES.has(String(session.status)) && Date.now() < deadline) {
@@ -829,6 +845,7 @@ export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: {
       ...(from_session && { originSessionId: from_session }),
       ...(fix_id && { changesetId: fix_id }),
     });
+    if (from_session) await noteActivity(from_session, project, 'Proposed a fix');
     const { id, ...rest } = fix;
     return ok(`Fix proposed. The user reviews and applies it here:\n${fix.review_url}`, { fix_id: id, ...rest });
   }));
