@@ -2,7 +2,7 @@ import type { Ref } from 'preact';
 import { useState } from 'preact/hooks';
 import { noAutofill } from '../lib/form';
 import type { CodingAgentActivity, RunChatStatus } from '../../types';
-import { RunCodingAgents, runChatClient, useRunChatAgentName } from './run-chat-status';
+import { RunChatButton, RunCodingAgents, runChatClient, useRunChatAgentName } from './run-chat-status';
 
 /** The one box on a run's card: "What should change?". Enter sends, Shift+Enter
  *  adds a line. What a message does depends on the card, so the parent decides. */
@@ -22,7 +22,9 @@ export function ChangeBox(props: {
   codingAgents?: CodingAgentActivity[] | undefined;
 }) {
   const [chatError, setChatError] = useState('');
-  const agentName = useRunChatAgentName();
+  const [pickedName, setPickedName] = useState<string | null>(null);
+  const installedName = useRunChatAgentName();
+  const agentName = pickedName ?? installedName;
   const send = (field: HTMLTextAreaElement | null) => {
     if (!field || props.disabled || props.busy) return;
     const text = field.value.trim();
@@ -75,16 +77,17 @@ export function ChangeBox(props: {
     <>
       {status}
       {box}
-      <button
-        type="button"
-        class="change-box-claude"
-        onClick={() => {
+      <RunChatButton
+        label={props.chat ? `Open the ${chatName} chat` : `Talk it over with ${chatName ?? 'a coding agent'}`}
+        title={`Open ${chatName ?? 'a coding agent'} beside this run. It reads the run and can ask it to redo; only you approve.`}
+        canSwitch={!props.chat && agentName !== undefined}
+        onOpen={() => {
           setChatError('');
           props.onOpenChat?.().catch((err: unknown) => setChatError((err as Error).message || String(err)));
         }}
-        title={`Open ${chatName ?? 'a coding agent'} beside this run. It reads the run and can ask it to redo; only you approve.`}>
-        {props.chat ? `Open the ${chatName} chat` : `Talk it over with ${chatName ?? 'a coding agent'}`}
-      </button>
+        onPicked={setPickedName}
+        onError={setChatError}
+      />
       {chatError && <p class="change-box-error" role="alert">{chatError}</p>}
     </>
   );

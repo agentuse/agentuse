@@ -16,7 +16,7 @@ import { shellSessionsFromRows } from '../src/cli/serve/web/hooks/use-shell-sess
 import { pendingNewestFirst, PendingApprovalGroups, PendingApprovalRow } from '../src/cli/serve/web/components/pending-approval-card';
 import { StoreTable, type StoreTableColumn } from '../src/cli/serve/web/components/store-table';
 import { ChangeBox } from '../src/cli/serve/web/components/change-box';
-import { CodingAgentActivityLine, RunChatStatusLine } from '../src/cli/serve/web/components/run-chat-status';
+import { CodingAgentActivityLine, RunChatButton, RunChatStatusLine } from '../src/cli/serve/web/components/run-chat-status';
 import { CodingAgents } from '../src/cli/serve/web/routes/home';
 import { EveryTimePrompt } from '../src/cli/serve/web/components/every-time-prompt';
 import { DecisionDialog } from '../src/cli/serve/web/components/comment-dialog';
@@ -3168,6 +3168,12 @@ describe('RunChatStatusLine', () => {
     expect(renderToString(<RunChatStatusLine chat={{ state: 'working', at, client: 'Codex' }} />)).toContain('Codex is working in the chat');
     expect(renderToString(<RunChatStatusLine chat={{ state: 'done', at, client: 'Pi' }} />)).toContain('Pi finished at 10:30');
     expect(renderToString(<ChangeBox id="x" onSend={() => {}} onOpenChat={async () => {}} chat={{ state: 'done', at, client: 'Codex' }} />)).toContain('Open the Codex chat');
+  });
+
+  it('opens the coding agent from a plain button until the list of others arrives', () => {
+    const html = renderToString(<RunChatButton label="Talk it over with Codex" title="t" canSwitch onOpen={() => {}} onPicked={() => {}} onError={() => {}} />);
+    expect(html).toContain('Talk it over with Codex');
+    expect(html).not.toContain('run-chat-button-arrow');
   });
 
   it('offers the coding agent the Mac app would open, or any one when none is installed', () => {

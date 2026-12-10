@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { CodingAgentActivity, RunChatStatus } from '../../types';
+import { fetchCodingAgentClis, saveChatAgent, type CodingAgentCliId, type CodingAgentCliOption } from '../lib/api';
 import { formatApprovalTime, formatRelativeTime } from '../lib/format';
 
 /** The coding agent in a run's chat. Mac apps before Codex and Pi only ran Claude, and did not say. */
@@ -77,5 +78,85 @@ export function RunCodingAgents(props: { chat?: RunChatStatus | undefined; agent
       {props.chat && <RunChatStatusLine chat={props.chat} onOpen={props.onOpen} />}
       {agents.map((activity) => <CodingAgentActivityLine key={activity.client} activity={activity} />)}
     </>
+  );
+}
+
+/** The run chat's short name for a coding agent program, as the Mac app's tab shows it. */
+const chatNameOf = (cli: CodingAgentCliOption): string => cli.id === 'claude-code' ? 'Claude' : cli.name;
+
+/**
+ * "Talk it over with Codex", with an arrow beside it that lists the other coding agents
+ * installed. Picking one saves it for every run (the same setting as in Settings) and
+ * renames the button; pressing the button opens it.
+ */
+export function RunChatButton(props: {
+  label: string;
+  title: string;
+  /** The arrow shows only before a chat exists, in a Mac app that can open another agent. */
+  canSwitch: boolean;
+  onOpen: () => void;
+  onPicked: (name: string) => void;
+  onError: (message: string) => void;
+}) {
+  const [menu, setMenu] = useState<{ clis: CodingAgentCliOption[]; chosen?: CodingAgentCliId | undefined } | null>(null);
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!props.canSwitch) return;
+    let cancelled = false;
+    void fetchCodingAgentClis().then((payload) => {
+      if (!cancelled && payload.canLaunch) setMenu({ clis: payload.clis, chosen: payload.chatAgent });
+    }, () => { /* no list: the button still opens the agent the app picks */ });
+    return () => { cancelled = true; };
+  }, [props.canSwitch]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [open]);
+  const pick = (cli: CodingAgentCliOption) => {
+    setOpen(false);
+    if (!menu || cli.id === menu.chosen) return;
+    const previous = menu.chosen;
+    setMenu({ ...menu, chosen: cli.id });
+    props.onPicked(chatNameOf(cli));
+    saveChatAgent(cli.id).catch((caught: Error) => {
+      setMenu((current) => current && { ...current, chosen: previous });
+      props.onError(caught.message || 'Could not switch the coding agent.');
+    });
+  };
+  const switchable = props.canSwitch && menu && menu.clis.length > 1;
+  return (
+    <div class={`run-chat-button${switchable ? ' is-split' : ''}`} ref={root}>
+      <button type="button" class="run-chat-button-main" onClick={props.onOpen} title={props.title}>{props.label}</button>
+      {switchable && (
+        <button
+          type="button"
+          class="run-chat-button-arrow"
+          aria-label="Choose the coding agent"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+        </button>
+      )}
+      {switchable && open && (
+        <div class="run-chat-button-menu" role="menu" aria-label="Talk runs over with">
+          {menu.clis.map((cli) => (
+            <button key={cli.id} type="button" role="menuitemradio" aria-checked={cli.id === menu.chosen} class="run-chat-button-option" onClick={() => pick(cli)}>
+              <span class="run-chat-button-check" aria-hidden="true">{cli.id === menu.chosen ? '✓' : ''}</span>
+              {cli.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

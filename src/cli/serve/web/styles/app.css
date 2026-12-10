@@ -12132,9 +12132,19 @@ html[data-page="draft-panel"] .app-route {
 .change-box .change-box-send:disabled { background: var(--line-strong); color: var(--muted); }
 .change-box .change-box-send svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .log-actions > .change-box { flex-basis: 100%; }
-.change-box-claude { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--cyan); font: inherit; font-size: 0.92em; cursor: pointer; }
-.change-box-claude:hover { text-decoration: underline; }
-.log-actions > .change-box-claude { margin-right: auto; }
+.run-chat-button { position: relative; display: inline-flex; align-self: flex-start; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); font-size: 0.92em; }
+.log-actions > .run-chat-button { margin-right: auto; }
+.run-chat-button > button { min-height: 0; border: 0; background: none; color: var(--fg); font: inherit; cursor: pointer; }
+.run-chat-button > button:hover { background: var(--panel-hover); }
+.run-chat-button-main { padding: 6px 12px; border-radius: 7px; }
+.run-chat-button.is-split .run-chat-button-main { border-radius: 7px 0 0 7px; }
+.run-chat-button-arrow { display: flex; align-items: center; padding: 0 8px; border-left: 1px solid var(--line-strong) !important; border-radius: 0 7px 7px 0; }
+.run-chat-button-arrow svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.run-chat-button-arrow[aria-expanded="true"] { background: var(--panel-hover); }
+.run-chat-button-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; display: flex; flex-direction: column; min-width: 100%; padding: 4px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); }
+.run-chat-button-option { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border: 0; border-radius: 5px; background: none; color: var(--fg); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.run-chat-button-option:hover, .run-chat-button-option:focus-visible { background: var(--panel-hover); }
+.run-chat-button-check { width: 14px; color: var(--cyan); }
 .change-box-error { margin: 0; color: var(--red); font-size: var(--font-size-caption); }
 
 /* Where the Claude chat beside a run stands, from the Mac app. */
