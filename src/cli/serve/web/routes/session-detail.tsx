@@ -1977,9 +1977,9 @@ export default function SessionDetail() {
   // tool approval takes no comment, and an escalated review keeps its own
   // Guide revision dialog.
   const gateTakesChanges = approval?.approvalKind !== 'tool_approval' && !gateEntry?.details?.reviewEscalation;
-  // Only the Mac app can start Claude, and only for a run whose project is on this Mac.
+  // Only the Mac app can start a coding agent chat, and only for a run whose project is on this Mac.
   const openRunChat = typeof window !== 'undefined' ? window.agentuseDesktop?.openRunChat : undefined;
-  const openClaude = openRunChat && approval?.projectPath && !isRevisionSession
+  const openChat = openRunChat && approval?.projectPath && !isRevisionSession
     ? () => openRunChat(sessionId)
     : undefined;
   const sendGateChange = (text: string) => {
@@ -2607,7 +2607,7 @@ export default function SessionDetail() {
             busy={submittingDecision === 'comment'}
             disabled={decisionLocked}
             onSend={sendGateChange}
-            onOpenClaude={openClaude}
+            onOpenChat={openChat}
             chat={approval?.chat}
             codingAgents={approval?.codingAgents}
           />
@@ -2703,7 +2703,7 @@ export default function SessionDetail() {
         </div>
 
         {(approval?.chat || approval?.codingAgents?.length) && !(actionable && gateTakesChanges) && !continueActionable && (
-          <div class="run-chat-standalone"><RunCodingAgents chat={approval.chat} agents={approval.codingAgents} onOpen={openClaude} /></div>
+          <div class="run-chat-standalone"><RunCodingAgents chat={approval.chat} agents={approval.codingAgents} onOpen={openChat} /></div>
         )}
         {continueActionable && <div class="agent-update-standalone">{agentUpdateNotice('ended')}</div>}
         {continueActionable && (
@@ -2732,7 +2732,7 @@ export default function SessionDetail() {
                 inputRef={followUpRef}
                 busy={submittingContinue}
                 disabled={submittingContinue}
-                onOpenClaude={openClaude}
+                onOpenChat={openChat}
                 chat={approval?.chat}
                 codingAgents={approval?.codingAgents}
                 placeholder={alreadyActed && canRememberLearning ? 'What should change next time?' : 'What should change?'}

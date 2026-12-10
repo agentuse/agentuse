@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useFetch } from '../hooks/use-fetch';
-import { fetchCloudState, fetchCodingAgentClis, saveHandoffTerminal, type TerminalAppOption } from '../lib/api';
+import { fetchCloudState, fetchCodingAgentClis, saveChatAgent, saveHandoffTerminal, type CodingAgentCliId, type CodingAgentCliOption, type TerminalAppOption } from '../lib/api';
 import { CodingAgentList, useCodingAgents } from './coding-agent-list';
 import { SettingsGroup as Group, SettingsRow as Row } from './settings-layout';
 
@@ -20,22 +20,51 @@ export function CopyField(props: { value: string }) {
   );
 }
 
-/** Which terminal app "Continue in Claude Code" or Codex opens in. Only this computer can start one, so only it shows the row. */
-function HandoffTerminalRow() {
-  const [terminals, setTerminals] = useState<TerminalAppOption[]>([]);
-  const [terminal, setTerminal] = useState('');
-  const [error, setError] = useState<string | null>(null);
+type CodingAgentClis = Awaited<ReturnType<typeof fetchCodingAgentClis>>;
+
+/** The coding agent programs on this computer. Another device gets nothing, since only this computer can start one. */
+function useCodingAgentClis(): CodingAgentClis | undefined {
+  const [payload, setPayload] = useState<CodingAgentClis>();
   useEffect(() => {
     let cancelled = false;
     void fetchCodingAgentClis()
-      .then((payload) => {
-        if (cancelled || !payload.canLaunch) return;
-        setTerminals(payload.terminals ?? []);
-        setTerminal(payload.terminal ?? '');
-      })
+      .then((found) => { if (!cancelled && found.canLaunch) setPayload(found); })
       .catch(() => { /* another device: nothing to choose here */ });
     return () => { cancelled = true; };
   }, []);
+  return payload;
+}
+
+/** Which coding agent the Mac app's "Talk it over" opens beside a run. Only the Mac app opens one, so only it shows the row. */
+export function ChatAgentRow(props: { clis: CodingAgentCliOption[]; chosen: CodingAgentCliId | undefined }) {
+  const [agent, setAgent] = useState(props.chosen ?? '');
+  const [error, setError] = useState<string | null>(null);
+  if (props.clis.length === 0) {
+    return <Row label="Talk runs over with" hint="Install Claude Code, Codex or Pi to talk a run over beside it."><span class="settings-hint">None installed</span></Row>;
+  }
+  const choose = (next: CodingAgentCliId) => {
+    const previous = agent;
+    setAgent(next);
+    setError(null);
+    saveChatAgent(next).catch((caught: Error) => {
+      setAgent(previous);
+      setError(caught.message || 'Could not save the coding agent.');
+    });
+  };
+  return (
+    <Row label="Talk runs over with" hint={error ?? 'Which coding agent opens beside a run when you press Talk it over.'}>
+      <select class="settings-select" aria-label="Coding agent for run chats" value={agent} onChange={(event) => choose(event.currentTarget.value as CodingAgentCliId)}>
+        {props.clis.map((cli) => <option key={cli.id} value={cli.id}>{cli.name}</option>)}
+      </select>
+    </Row>
+  );
+}
+
+/** Which terminal app "Continue in Claude Code" or Codex opens in. Only this computer can start one, so only it shows the row. */
+function HandoffTerminalRow(props: { terminals: TerminalAppOption[]; chosen: string | undefined }) {
+  const { terminals } = props;
+  const [terminal, setTerminal] = useState(props.chosen ?? '');
+  const [error, setError] = useState<string | null>(null);
   if (terminals.length < 2) return null;
 
   const choose = (next: string) => {
@@ -49,13 +78,11 @@ function HandoffTerminalRow() {
   };
 
   return (
-    <div class="handoff-terminal">
     <Row label="Open in" hint={error ?? 'Where Continue in Claude Code or Codex opens when the reviser can’t fix an agent itself.'}>
       <select class="settings-select" aria-label="Terminal app" value={terminal} onChange={(event) => choose(event.currentTarget.value)}>
         {terminals.map((app) => <option key={app.id} value={app.id}>{app.name}</option>)}
       </select>
     </Row>
-    </div>
   );
 }
 
@@ -69,6 +96,8 @@ export function ConnectAppsSettingsGroup() {
   const agents = useCodingAgents();
   const cloud = useFetch('settings-cloud', () => fetchCloudState());
   const isDesktop = typeof window !== 'undefined' && Boolean(window.agentuseDesktop);
+  const clis = useCodingAgentClis();
+  const canChat = isDesktop && Boolean(window.agentuseDesktop?.runChatAgentName);
   const mcpUrl = cloud.data?.mcpUrl;
   const localUrl = `${location.origin}/mcp`;
 
@@ -78,7 +107,12 @@ export function ConnectAppsSettingsGroup() {
         <Group title="Claude Code and Codex">
           <p class="settings-group-hint">Set up once, then say “Use AgentUse to…” in either one. Works in their apps and in the terminal. {agents.via === 'cloud' ? 'They use AgentUse Cloud, like your chat apps.' : 'They use this Mac directly.'}</p>
           <CodingAgentList agents={agents} />
-          <HandoffTerminalRow />
+          {clis && (
+            <div class="handoff-terminal">
+              {canChat && <ChatAgentRow clis={clis.clis} chosen={clis.chatAgent} />}
+              <HandoffTerminalRow terminals={clis.terminals ?? []} chosen={clis.terminal} />
+            </div>
+          )}
         </Group>
       )}
 

@@ -23,20 +23,23 @@ const CLOSE_WINDOW_HINT = "To close only the window, press Command+W.";
 
 /**
  * What to ask before quitting, or undefined to just quit. The app asks when
- * quitting stops work: the agents a server it runs is running, or a Claude
- * chat in a tab that is in the middle of a task. A Claude chat waiting for
+ * quitting stops work: the agents a server it runs is running, or a coding
+ * agent chat in a tab that is in the middle of a task. A chat waiting for
  * the next message loses nothing, since it comes back from the run.
+ * busyChats names the coding agent of each busy chat, like "Claude" or "Codex".
  */
-export function quitWarning(state: { ownsServer: boolean; busyClaudeChats: number }): QuitWarning | undefined {
-  const claude = state.busyClaudeChats > 0;
-  if (!state.ownsServer && !claude) return undefined;
-  const chats = state.busyClaudeChats === 1 ? "A Claude chat is" : `${state.busyClaudeChats} Claude chats are`;
-  const claudeDetail = `${chats} still working, and quitting stops ${state.busyClaudeChats === 1 ? "it" : "them"} mid-task. The chat is saved, so you can pick it up again from its run. To keep it going, wait until it finishes, or move it to Terminal with the button at the top right of its tab.`;
+export function quitWarning(state: { ownsServer: boolean; busyChats: string[] }): QuitWarning | undefined {
+  const count = state.busyChats.length;
+  if (!state.ownsServer && count === 0) return undefined;
+  const names = [...new Set(state.busyChats)];
+  const one = names.length === 1 ? names[0] : undefined;
+  const chats = count === 1 ? `A ${one} chat is` : `${count} ${one ?? "coding agent"} chats are`;
+  const chatDetail = `${chats} still working, and quitting stops ${count === 1 ? "it" : "them"} mid-task. The chat is saved, so you can pick it up again from its run. To keep it going, wait until it finishes, or move it to Terminal with the button at the top right of its tab.`;
   const serverDetail = "This app is what runs your agents on this Mac. Scheduled runs and approvals stop until you open AgentUse again. Work in progress gets time to finish.";
-  if (state.ownsServer && claude) {
-    return { message: "Quit AgentUse? Your agents and Claude will stop.", detail: `${serverDetail}\n\n${claudeDetail}\n\n${CLOSE_WINDOW_HINT}` };
+  if (state.ownsServer && count > 0) {
+    return { message: `Quit AgentUse? Your agents and ${one ?? "your coding agents"} will stop.`, detail: `${serverDetail}\n\n${chatDetail}\n\n${CLOSE_WINDOW_HINT}` };
   }
-  if (claude) return { message: "Quit AgentUse? Claude is still working.", detail: `${claudeDetail}\n\n${CLOSE_WINDOW_HINT}` };
+  if (count > 0) return { message: one ? `Quit AgentUse? ${one} is still working.` : "Quit AgentUse? Your coding agents are still working.", detail: `${chatDetail}\n\n${CLOSE_WINDOW_HINT}` };
   return { message: "Quit AgentUse? Your agents will stop.", detail: `${serverDetail}\n\n${CLOSE_WINDOW_HINT}` };
 }
 

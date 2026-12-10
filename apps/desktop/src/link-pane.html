@@ -194,7 +194,8 @@
     function tabIcon(tab) {
       if (tab.chat) {
         const mark = Object.assign(document.createElement("span"), { className: `tab-icon chat-${tab.chat}` });
-        mark.setAttribute("aria-label", { working: "Claude is working", done: "Claude is done", "needs-you": "Claude needs you" }[tab.chat]);
+        const agent = tab.agent || "Claude";
+        mark.setAttribute("aria-label", { working: `${agent} is working`, done: `${agent} is done`, "needs-you": `${agent} needs you` }[tab.chat]);
         if (tab.chat === "working") mark.classList.add("spinner");
         return mark;
       }
@@ -221,7 +222,8 @@
         item.setAttribute("role", "tab");
         item.setAttribute("aria-selected", String(tab.id === state.activeTabId));
         item.tabIndex = 0;
-        const keep = tab.kind === "terminal" ? (tab.exited ? "Claude stopped. Close the tab and open Claude from the run to pick the chat back up." : "Closing this tab stops Claude. The chat comes back when you open Claude from the run again.") : tab.pinned ? "Pinned. Double-click to unpin." : tab.kind === "web" ? "Double-click to pin, so new links open beside it." : "";
+        const agent = tab.agent || "Claude";
+        const keep = tab.kind === "terminal" ? (tab.exited ? `${agent} stopped. Close the tab and open ${agent} from the run to pick the chat back up.` : `Closing this tab stops ${agent}. The chat comes back when you open ${agent} from the run again.`) : tab.pinned ? "Pinned. Double-click to unpin." : tab.kind === "web" ? "Double-click to pin, so new links open beside it." : "";
         item.title = [tab.title, tab.url && tab.url !== tab.title ? tab.url : "", keep].filter(Boolean).join("\n");
         item.classList.toggle("pinned", tab.pinned);
         const title = Object.assign(document.createElement("span"), { className: "tab-title", textContent: tab.exited ? `${tab.title} (stopped)` : tab.title });

@@ -81,7 +81,7 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
     // POST /sessions/:id/agent-activity: the MCP tools note which coding agent
     // just read or messaged this run, so home and the run page can show it.
     // Any client counts (Codex, Claude Code in a terminal, a Cloud chat); the
-    // Mac app's own Claude tab reports through chat-status instead.
+    // Mac app's own chat tab reports through chat-status instead.
     const activityMatch = req.method === "POST" ? routePath.match(/^\/sessions\/([^/?#]+)\/agent-activity$/) : null;
     if (activityMatch) {
       try {
@@ -117,8 +117,8 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
       return;
     }
 
-    // POST /sessions/:id/chat-status: the Mac app reports where the Claude
-    // chat beside this run stands, so the run page can show it.
+    // POST /sessions/:id/chat-status: the Mac app reports where the coding
+    // agent chat beside this run stands, so the run page can show it.
     const chatStatusMatch = req.method === "POST" ? routePath.match(/^\/sessions\/([^/?#]+)\/chat-status$/) : null;
     if (chatStatusMatch) {
       try {
@@ -144,7 +144,8 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
         else {
           const message = state === 'done' && typeof body.message === 'string' ? body.message.trim().slice(0, 300) : '';
           const agentName = found.info.approval.agent?.name || found.info.approval.agent?.id;
-          runChatStatuses.set(key, { project: found.project.id, sessionId, state, ...(message && { message }), at: Date.now(), ...(agentName && { agentName }) });
+          const client = typeof body.client === 'string' ? body.client.trim().slice(0, CODING_AGENT_CLIENT_MAX_CHARS) : '';
+          runChatStatuses.set(key, { project: found.project.id, sessionId, state, ...(message && { message }), at: Date.now(), ...(agentName && { agentName }), ...(client && { client }) });
         }
         sendJSON(res, 200, { success: true });
       } catch (err) {

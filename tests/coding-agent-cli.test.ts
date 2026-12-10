@@ -7,10 +7,11 @@ import { mkdir } from 'node:fs/promises';
 import { cliDetectScript, installedTerminalApps, isTerminalAppId, parseCliDetectOutput, terminalLaunchScript, terminalOpenArgs } from '../src/onboarding/coding-agent-cli';
 
 describe('coding agent CLI detection', () => {
-  it('asks the shell for both CLIs', () => {
+  it('asks the shell for every CLI', () => {
     const script = cliDetectScript();
     expect(script).toContain('command -v claude');
     expect(script).toContain('command -v codex');
+    expect(script).toContain('command -v pi');
   });
 
   it('keeps only absolute paths from the marker lines, ignoring shell noise', () => {
@@ -18,10 +19,12 @@ describe('coding agent CLI detection', () => {
       'zsh: no such option: zle',
       '__agentuse_cli__claude-code=/Users/me/.local/bin/claude',
       '__agentuse_cli__codex=',
+      '__agentuse_cli__pi=/Users/me/.nvm/bin/pi',
       'Welcome back!',
     ].join('\n');
     expect(parseCliDetectOutput(output)).toEqual([
       { id: 'claude-code', name: 'Claude Code', path: '/Users/me/.local/bin/claude' },
+      { id: 'pi', name: 'Pi', path: '/Users/me/.nvm/bin/pi' },
     ]);
   });
 

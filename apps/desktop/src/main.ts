@@ -12,7 +12,7 @@ import { bundledCliCommand } from "./bundled-cli";
 import { createEditMenu, createNavigationMenu, createTrayMenu, createViewMenu, type BrowserPaneCommands, type FindCommands, type NavigationCommands, type ShareCommands, type ViewCommands } from "./menus";
 import { isDashboardPath, isFinishedRunStatus, isLinkPaneUrl, isSessionArtifactPath, paneScopeFor, runOfPaneScope } from "./link-pane";
 import { LinkPane } from "./link-pane-view";
-import { claudeLaunchArgs, claudeTranscriptPath, findClaude, parseRunChatHook, parseRunChatInfo, runChatHookSettings, runChatInstructions, runChatMcpConfig, RunChatStore, terminalLaunchScript, type RunChatInfo, type RunChatReport } from "./run-chat";
+import { claudeLaunchArgs, claudeTranscriptPath, codexLaunchArgs, findRunChatAgent, NO_RUN_CHAT_AGENT, parseRunChatHook, parseRunChatInfo, piLaunchArgs, piRunChatExtension, RUN_CHAT_KEY_ENV, runChatHookSettings, runChatInstructions, runChatMcpConfig, RunChatStore, terminalLaunchScript, type RunChatAgent, type RunChatInfo, type RunChatReport } from "./run-chat";
 import { notificationTargetUrl, parseNotificationFrames, type NativeNotificationEvent } from "./notification-stream";
 import { encodeNativeSettingsMessage, isNativeSettingsPipeClosure, parseNativeSettingsCommand, type NativeSettingsMessage } from "./native-settings";
 import {
@@ -397,6 +397,10 @@ function registerDesktopIpc(): void {
     if (!isDashboardPageSender(event.sender)) throw new Error("This request did not come from the AgentUse dashboard.");
     if (!dashboardUrl || !isDashboardPath(href)) return;
     withLinkPane((pane) => pane.openDashboard(new URL(href, dashboardUrl).toString()));
+  });
+  ipcMain.handle("agentuse:desktop:run-chat-agent-name", async (event) => {
+    if (!isDashboardPageSender(event.sender)) throw new Error("This request did not come from the AgentUse dashboard.");
+    return (await runChatAgent()).agent?.name ?? null;
   });
   ipcMain.handle("agentuse:desktop:open-run-chat", async (event, sessionId: unknown) => {
     if (!isDashboardPageSender(event.sender)) throw new Error("This request did not come from the AgentUse dashboard.");
@@ -1717,7 +1721,7 @@ function requestFullQuit(): void {
  *  app runs the agents itself: then it asks first, since quitting stops them. */
 async function confirmQuit(): Promise<void> {
   if (quitConfirmationInFlight) return;
-  const warning = quitWarning({ ownsServer: shouldWarnBeforeFullQuit(ownedServer), busyClaudeChats: linkPane?.busyClaudeChats() ?? 0 });
+  const warning = quitWarning({ ownsServer: shouldWarnBeforeFullQuit(ownedServer), busyChats: linkPane?.busyChats() ?? [] });
   if (!warning) {
     requestFullQuit();
     return;
@@ -1772,7 +1776,13 @@ function broadcastBrowserPaneState(): void {
 
 let runChats: RunChatStore | undefined;
 
-/** Opens Claude in the run's own pane tab set, knowing the run; the same chat comes back after the tab closes. */
+/** The coding agent a run chat opens: the one chosen in Settings while it is installed, else the first one installed. */
+async function runChatAgent(): Promise<{ agent: RunChatAgent | undefined; loginPath: string }> {
+  const loginPath = await resolveUserLoginPath();
+  return { agent: findRunChatAgent(loginPath, loadGlobalConfig()?.codingAgents?.chat), loginPath };
+}
+
+/** Opens the chosen coding agent in the run's own pane tab set, knowing the run; the same chat comes back after the tab closes. */
 async function openRunChat(sessionId: string): Promise<void> {
   const contents = dashboardContents();
   if (!linkPane || !contents || !dashboardUrl) throw new Error("The dashboard is not open.");
@@ -1784,49 +1794,74 @@ async function openRunChat(sessionId: string): Promise<void> {
   if (!response.ok) throw new Error(`Could not read the run (${response.status}).`);
   const info = parseRunChatInfo(await response.json());
   if (!info) throw new Error("This run's project is not on this Mac.");
-  const loginPath = await resolveUserLoginPath();
-  const claude = findClaude(loginPath);
-  if (!claude) throw new Error("Claude Code is not installed, or not on your shell's PATH.");
+  const { agent, loginPath } = await runChatAgent();
+  if (!agent) throw new Error(NO_RUN_CHAT_AGENT);
   runChats ??= new RunChatStore(join(app.getPath("userData"), "run-chats.json"));
-  const chatId = await runChats.chatFor(sessionId);
-  const resume = existsSync(claudeTranscriptPath(info.projectPath, chatId));
   const chatDirectory = join(app.getPath("userData"), "run-chats");
   await mkdir(chatDirectory, { recursive: true });
-  const mcpConfigFile = join(chatDirectory, "mcp.json");
-  await writeFile(mcpConfigFile, runChatMcpConfig(dashboardUrl, dashboardApiKey), { mode: 0o600 });
-  await chmod(mcpConfigFile, 0o600);
-  const statusFile = await watchRunChat(info);
-  const settingsFile = join(chatDirectory, `${runChatFileName(sessionId)}.settings.json`);
-  await writeFile(settingsFile, runChatHookSettings(statusFile));
-  const args = claudeLaunchArgs(chatId, runChatInstructions(info), resume, mcpConfigFile, settingsFile);
+  const statusFile = await watchRunChat(info, agent);
+  const instructions = runChatInstructions(info);
+  const keyEnv: Record<string, string> = dashboardApiKey && agent.id !== "claude-code" ? { [RUN_CHAT_KEY_ENV]: dashboardApiKey } : {};
+  const args = await runChatArgs(agent, info, { chatDirectory, statusFile, instructions, dashboardUrl });
   const env = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => typeof entry[1] === "string" && !entry[0].startsWith("ELECTRON_")));
   linkPane.openTerminal({
     key: sessionId,
-    title: "Claude",
+    title: agent.name,
     detail: info.projectPath.replace(homedir(), "~"),
-    command: claude,
+    command: agent.path,
     args,
     cwd: info.projectPath,
-    env: { ...env, PATH: loginPath, TERM: "xterm-256color", COLORTERM: "truecolor" },
-    openOutside: () => void openChatInTerminal(sessionId, info.projectPath, claude, args),
+    env: { ...env, ...keyEnv, PATH: loginPath, TERM: "xterm-256color", COLORTERM: "truecolor" },
+    openOutside: () => void openChatInTerminal(sessionId, info.projectPath, agent.path, args, keyEnv),
     onExit: () => void reportRunChat(sessionId, "closed"),
   });
 }
 
+/** Each coding agent's own way to get the run's tools and instructions, report where it stands, and come back to the same chat. */
+async function runChatArgs(agent: RunChatAgent, info: RunChatInfo, input: { chatDirectory: string; statusFile: string; instructions: string; dashboardUrl: string }): Promise<string[]> {
+  const store = runChats ??= new RunChatStore(join(app.getPath("userData"), "run-chats.json"));
+  const name = runChatFileName(info.sessionId);
+  switch (agent.id) {
+    case "claude-code": {
+      const chatId = await store.chatFor(info.sessionId);
+      const resume = existsSync(claudeTranscriptPath(info.projectPath, chatId));
+      const mcpConfigFile = join(input.chatDirectory, "mcp.json");
+      await writeFile(mcpConfigFile, runChatMcpConfig(input.dashboardUrl, dashboardApiKey), { mode: 0o600 });
+      await chmod(mcpConfigFile, 0o600);
+      const settingsFile = join(input.chatDirectory, `${name}.settings.json`);
+      await writeFile(settingsFile, runChatHookSettings(input.statusFile));
+      return claudeLaunchArgs(chatId, input.instructions, resume, mcpConfigFile, settingsFile);
+    }
+    case "codex":
+      return codexLaunchArgs({
+        threadId: await store.get(`codex:${info.sessionId}`),
+        dashboardUrl: input.dashboardUrl,
+        withKey: Boolean(dashboardApiKey),
+        instructions: input.instructions,
+        statusFile: input.statusFile,
+      });
+    case "pi": {
+      const extensionFile = join(input.chatDirectory, `${name}.pi-extension.js`);
+      await writeFile(extensionFile, piRunChatExtension(input.dashboardUrl, input.statusFile));
+      return piLaunchArgs(await store.chatFor(`pi:${info.sessionId}`), input.instructions, extensionFile);
+    }
+  }
+}
+
 const runChatFileName = (sessionId: string) => sessionId.replace(/[^\w.-]/g, "_");
 
-/** The runs whose Claude chat the app listens to, by status file name. */
-const watchedRunChats = new Map<string, { info: RunChatInfo; last?: RunChatReport }>();
+/** The runs whose coding agent chat the app listens to, by status file name. */
+const watchedRunChats = new Map<string, { info: RunChatInfo; agent: RunChatAgent; last?: RunChatReport }>();
 let runChatWatcher: FSWatcher | undefined;
 
-/** Listens to the hooks of a run's Claude chat, wherever the chat runs. Returns the file the hooks write. */
-async function watchRunChat(info: RunChatInfo): Promise<string> {
+/** Listens to the hooks of a run's coding agent chat, wherever the chat runs. Returns the file the hooks write. */
+async function watchRunChat(info: RunChatInfo, agent: RunChatAgent): Promise<string> {
   const directory = join(app.getPath("userData"), "run-chats", "status");
   await mkdir(directory, { recursive: true });
   const name = `${runChatFileName(info.sessionId)}.json`;
   const statusFile = join(directory, name);
   await rm(statusFile, { force: true });
-  watchedRunChats.set(name, { info });
+  watchedRunChats.set(name, { info, agent });
   runChatWatcher ??= watch(directory, (_event, changed) => {
     if (changed && watchedRunChats.has(changed)) void readRunChatStatus(join(directory, changed), changed);
   });
@@ -1840,14 +1875,15 @@ async function readRunChatStatus(statusFile: string, name: string): Promise<void
   if (watched.last?.state === report.state && watched.last.message === report.message) return;
   watched.last = report;
   const { sessionId, agentName } = watched.info;
+  if (report.chatId && watched.agent.id === "codex") void runChats?.set(`codex:${sessionId}`, report.chatId);
   linkPane?.setTerminalChat(sessionId, report.state);
-  void reportRunChat(sessionId, report.state, report.message);
+  void reportRunChat(sessionId, report.state, report.message, watched.agent.name);
   if (report.state === "working" || BaseWindow.getFocusedWindow() || !dashboardUrl) return;
   const project = watched.info.project ? `?project=${encodeURIComponent(watched.info.project)}` : "";
   showNativeNotification({
     category: "sessions",
     payload: {
-      title: report.state === "done" ? "Claude is done" : "Claude needs you",
+      title: report.state === "done" ? `${watched.agent.name} is done` : `${watched.agent.name} needs you`,
       body: report.state === "done" ? `${agentName}: ${report.message ?? "Finished in the chat beside the run."}` : `${agentName}: answer it in the chat beside the run.`,
       url: new URL(`/sessions/${encodeURIComponent(sessionId)}${project}`, dashboardUrl).toString(),
       tag: `run-chat:${sessionId}`,
@@ -1856,14 +1892,14 @@ async function readRunChatStatus(statusFile: string, name: string): Promise<void
 }
 
 /** Tells the dashboard where the chat stands, so the run page shows it. */
-async function reportRunChat(sessionId: string, state: RunChatReport["state"] | "closed", message?: string): Promise<void> {
+async function reportRunChat(sessionId: string, state: RunChatReport["state"] | "closed", message?: string, client?: string): Promise<void> {
   if (!dashboardUrl) return;
   const project = [...watchedRunChats.values()].find((watched) => watched.info.sessionId === sessionId)?.info.project;
   try {
     await fetch(new URL(`/api/sessions/${encodeURIComponent(sessionId)}/chat-status`, dashboardUrl), {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(dashboardApiKey && { Authorization: `Bearer ${dashboardApiKey}` }) },
-      body: JSON.stringify({ state, ...(message && { message }), ...(project && { project }) }),
+      body: JSON.stringify({ state, ...(message && { message }), ...(project && { project }), ...(client && { client }) }),
       signal: AbortSignal.timeout(5_000),
     });
   } catch (error) {
@@ -1872,11 +1908,11 @@ async function reportRunChat(sessionId: string, state: RunChatReport["state"] | 
 }
 
 /** The same chat in the person's own terminal app, through a script Terminal runs. */
-async function openChatInTerminal(sessionId: string, cwd: string, claude: string, args: string[]): Promise<void> {
+async function openChatInTerminal(sessionId: string, cwd: string, program: string, args: string[], env: Record<string, string>): Promise<void> {
   const directory = join(app.getPath("userData"), "run-chats");
   await mkdir(directory, { recursive: true });
   const script = join(directory, `${runChatFileName(sessionId)}.command`);
-  await writeFile(script, terminalLaunchScript(cwd, claude, args));
+  await writeFile(script, terminalLaunchScript(cwd, program, args, env), { mode: 0o700 });
   await chmod(script, 0o700);
   const failure = await shell.openPath(script);
   if (failure) console.warn("Could not open the chat in Terminal:", failure);

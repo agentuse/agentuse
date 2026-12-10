@@ -55,8 +55,10 @@ declare global {
       openInDashboard?: (href: string) => Promise<void>;
       /** In the main window: a side-pane tab asked to show this dashboard page. */
       onOpenInDashboard?: (listener: (href: string) => void) => () => void;
-      /** Opens Claude Code in this run's side pane. Absent in older Mac apps. */
+      /** Opens the chosen coding agent in this run's side pane. Absent in older Mac apps. */
       openRunChat?: (sessionId: string) => Promise<void>;
+      /** The coding agent openRunChat would open ("Claude", "Codex", "Pi"), or null when none is installed. Absent in apps before Codex and Pi. */
+      runChatAgentName?: () => Promise<string | null>;
     };
   }
 }

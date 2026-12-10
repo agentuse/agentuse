@@ -26,6 +26,7 @@ import { formatElapsedClock } from '../lib/format';
 import { useNow } from '../hooks/use-now';
 import { waitingChangesetEntries, type ChangesetEntry } from '../lib/changeset-entry';
 import { sessionDestinationHref } from '../lib/links';
+import { runChatLabel } from '../components/run-chat-status';
 
 function formatCountdown(ms: number): string {
   if (ms <= 0) return 'now';
@@ -88,13 +89,11 @@ function RunningRow(props: { row: SessionRow; now: number; ticker: boolean }) {
   );
 }
 
-const RUN_CHAT_LABELS = { working: 'Claude is working', done: 'Claude finished', 'needs-you': 'Claude needs you' } as const;
-
 type CodingAgentRow =
   | { kind: 'chat'; key: string; at: number; item: RunChatSummary }
   | { kind: 'activity'; key: string; at: number; item: CodingAgentActivitySummary };
 
-/** Coding agents on runs: the Mac app's Claude chats with their exact state, and any other
+/** Coding agents on runs: the Mac app's chats with their exact state, and any other
  *  coding agent seen through its AgentUse tool calls, so home shows them while the runs are out of sight. */
 export function CodingAgents(props: { chats: RunChatSummary[]; agents: CodingAgentActivitySummary[] }) {
   const rows: CodingAgentRow[] = [
@@ -119,7 +118,7 @@ export function CodingAgents(props: { chats: RunChatSummary[]; agents: CodingAge
               </div>
               {row.kind === 'chat' ? (
                 <>
-                  <div class="now-desc" title={`${RUN_CHAT_LABELS[row.item.state]} in the AgentUse tab`}>{RUN_CHAT_LABELS[row.item.state]}</div>
+                  <div class="now-desc" title={`${runChatLabel(row.item)} in the AgentUse tab`}>{runChatLabel(row.item)}</div>
                   {row.item.state === 'done' && row.item.message && <div class="run-chat-row-message">{row.item.message}</div>}
                 </>
               ) : (

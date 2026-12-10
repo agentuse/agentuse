@@ -48,19 +48,27 @@ describe("desktop quit policy", () => {
 
 describe("quitWarning", () => {
   it("just quits when nothing would stop", () => {
-    expect(quitWarning({ ownsServer: false, busyClaudeChats: 0 })).toBeUndefined();
+    expect(quitWarning({ ownsServer: false, busyChats: [] })).toBeUndefined();
   });
 
   it("asks before stopping a Claude chat mid-task, and says how to keep it", () => {
-    const warning = quitWarning({ ownsServer: false, busyClaudeChats: 1 });
+    const warning = quitWarning({ ownsServer: false, busyChats: ["Claude"] });
     expect(warning?.message).toBe("Quit AgentUse? Claude is still working.");
     expect(warning?.detail).toContain("A Claude chat is still working");
     expect(warning?.detail).toContain("move it to Terminal");
-    expect(quitWarning({ ownsServer: false, busyClaudeChats: 2 })?.detail).toContain("2 Claude chats are still working");
+    expect(quitWarning({ ownsServer: false, busyChats: ["Claude", "Claude"] })?.detail).toContain("2 Claude chats are still working");
+  });
+
+  it("names the coding agent that is working, or all of them together", () => {
+    expect(quitWarning({ ownsServer: false, busyChats: ["Codex"] })?.message).toBe("Quit AgentUse? Codex is still working.");
+    const mixed = quitWarning({ ownsServer: false, busyChats: ["Codex", "Pi"] });
+    expect(mixed?.message).toBe("Quit AgentUse? Your coding agents are still working.");
+    expect(mixed?.detail).toContain("2 coding agent chats are still working");
   });
 
   it("names both when the app also runs the agents", () => {
-    expect(quitWarning({ ownsServer: true, busyClaudeChats: 0 })?.message).toBe("Quit AgentUse? Your agents will stop.");
-    expect(quitWarning({ ownsServer: true, busyClaudeChats: 1 })?.message).toBe("Quit AgentUse? Your agents and Claude will stop.");
+    expect(quitWarning({ ownsServer: true, busyChats: [] })?.message).toBe("Quit AgentUse? Your agents will stop.");
+    expect(quitWarning({ ownsServer: true, busyChats: ["Claude"] })?.message).toBe("Quit AgentUse? Your agents and Claude will stop.");
+    expect(quitWarning({ ownsServer: true, busyChats: ["Pi"] })?.message).toBe("Quit AgentUse? Your agents and Pi will stop.");
   });
 });

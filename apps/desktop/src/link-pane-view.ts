@@ -31,7 +31,7 @@ const FRAME_MS = 16;
 /** Whether the page's focus is in something a person types into. An iframe counts, since its field cannot be seen from here. */
 const FOCUSED_FIELD_CHECK = `(() => { const e = document.activeElement; return Boolean(e && (e.isContentEditable || /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(e.tagName))); })()`;
 
-/** A Claude chat in a pane tab: what to run, and how to hand the same chat to the person's own terminal. */
+/** A coding agent chat in a pane tab: what to run, and how to hand the same chat to the person's own terminal. Its title is the agent's name. */
 export interface TerminalTabSpec {
   /** One chat per key, so opening it again shows the same tab. */
   key: string;
@@ -299,7 +299,7 @@ export class LinkPane {
     contents.on("will-attach-webview", (event) => event.preventDefault());
     contents.on("focus", () => this.options.onChange());
     contents.on("context-menu", () => Menu.buildFromTemplate([{ role: "copy" }, { role: "paste" }, { role: "selectAll" }]).popup({ window: this.options.window }));
-    // Closing the tab stops Claude; the chat comes back with --resume.
+    // Closing the tab stops the coding agent; the chat comes back when the run opens it again.
     contents.once("destroyed", () => tab.terminal?.pty?.kill());
     void contents.loadFile(join(__dirname, "terminal.html"));
     this.tabs.push(tab);
@@ -307,12 +307,12 @@ export class LinkPane {
     this.show();
   }
 
-  /** Claude chats in the middle of a task, in every tab set, so quitting can ask first. */
-  busyClaudeChats(): number {
-    return this.tabs.filter((tab) => tab.terminal && !tab.terminal.exited && (tab.terminal.chat === "working" || tab.terminal.chat === "needs-you")).length;
+  /** The coding agents of chats in the middle of a task, in every tab set, so quitting can ask first. */
+  busyChats(): string[] {
+    return this.tabs.flatMap((tab) => tab.terminal && !tab.terminal.exited && (tab.terminal.chat === "working" || tab.terminal.chat === "needs-you") ? [tab.terminal.spec.title] : []);
   }
 
-  /** Shows where a run's Claude chat stands on its tab, in whichever tab set it is. */
+  /** Shows where a run's coding agent chat stands on its tab, in whichever tab set it is. */
   setTerminalChat(key: string, chat: "working" | "done" | "needs-you"): void {
     const terminal = this.tabs.find((tab) => tab.terminal?.spec.key === key && !tab.terminal.exited)?.terminal;
     if (!terminal || terminal.chat === chat) return;
@@ -714,7 +714,7 @@ export class LinkPane {
           pinned,
           typed,
           url,
-          ...(terminal && { detail: terminal.spec.detail, exited: terminal.exited }),
+          ...(terminal && { detail: terminal.spec.detail, exited: terminal.exited, agent: terminal.spec.title }),
           ...(terminal?.chat && { chat: terminal.chat }),
           title: terminal ? terminal.title || terminal.spec.title : contents.getTitle() || url || "New Tab",
           ...(favicon && { favicon }),

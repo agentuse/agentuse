@@ -1778,7 +1778,7 @@ describe('ChangeBox component', () => {
   });
   it('offers Claude only when the Mac app can open it', () => {
     expect(renderToString(<ChangeBox id="box" onSend={noop} />)).not.toContain('Talk it over with Claude');
-    const html = renderToString(<ChangeBox id="box" onSend={noop} onOpenClaude={async () => undefined} />);
+    const html = renderToString(<ChangeBox id="box" onSend={noop} onOpenChat={async () => undefined} />);
     expect(html).toContain('Talk it over with Claude');
     expect(html).not.toContain('role="alert"');
   });
@@ -3163,11 +3163,28 @@ describe('RunChatStatusLine', () => {
     expect(done).toContain('Open chat');
   });
 
+  it('names the coding agent in the chat', () => {
+    const at = new Date('2026-12-09T10:30:00').getTime();
+    expect(renderToString(<RunChatStatusLine chat={{ state: 'working', at, client: 'Codex' }} />)).toContain('Codex is working in the chat');
+    expect(renderToString(<RunChatStatusLine chat={{ state: 'done', at, client: 'Pi' }} />)).toContain('Pi finished at 10:30');
+    expect(renderToString(<ChangeBox id="x" onSend={() => {}} onOpenChat={async () => {}} chat={{ state: 'done', at, client: 'Codex' }} />)).toContain('Open the Codex chat');
+  });
+
+  it('offers the coding agent the Mac app would open, or any one when none is installed', () => {
+    const original = (globalThis as { window?: unknown }).window;
+    try {
+      (globalThis as { window?: unknown }).window = { agentuseDesktop: { runChatAgentName: async () => null } };
+      expect(renderToString(<ChangeBox id="x" onSend={() => {}} onOpenChat={async () => {}} />)).toContain('Talk it over with a coding agent');
+    } finally {
+      (globalThis as { window?: unknown }).window = original;
+    }
+  });
+
   it('sits above the change box, which then offers the open chat', () => {
-    const html = renderToString(<ChangeBox id="x" onSend={() => {}} onOpenClaude={async () => {}} chat={{ state: 'done', at: 0 }} />);
+    const html = renderToString(<ChangeBox id="x" onSend={() => {}} onOpenChat={async () => {}} chat={{ state: 'done', at: 0 }} />);
     expect(html.indexOf('run-chat-status')).toBeLessThan(html.indexOf('change-box'));
     expect(html).toContain('Open the Claude chat');
-    expect(renderToString(<ChangeBox id="x" onSend={() => {}} onOpenClaude={async () => {}} />)).toContain('Talk it over with Claude');
+    expect(renderToString(<ChangeBox id="x" onSend={() => {}} onOpenChat={async () => {}} />)).toContain('Talk it over with Claude');
   });
 });
 
@@ -3178,6 +3195,7 @@ describe('CodingAgents on home', () => {
       chats={[
         { project: 'cs', sessionId: 'run 1', agentName: 'process-fastmail-support', state: 'working', at: now - 60_000 },
         { project: 'cs', sessionId: 'run2', agentName: 'image-inspiration', state: 'done', message: 'Redid the image.', at: now - 120_000 },
+        { project: 'cs', sessionId: 'run4', agentName: 'weekly-digest', state: 'needs-you', client: 'Pi', at: now - 180_000 },
       ]}
       agents={[{ project: 'cs', sessionId: 'run3', agentName: 'x-news-post', client: 'Codex', action: 'Read the run', at: now }]}
     />);
@@ -3185,6 +3203,7 @@ describe('CodingAgents on home', () => {
     expect(html).toContain('process-fastmail-support');
     expect(html).toContain('Claude is working');
     expect(html).toContain('Claude finished');
+    expect(html).toContain('Pi needs you');
     expect(html).toContain('Redid the image.');
     expect(html).toContain('href="/sessions/run%201?project=cs"');
     expect(html).toContain('Codex: Read the run');

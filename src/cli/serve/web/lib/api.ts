@@ -1,5 +1,6 @@
 import type { AgentSummary, ApprovalLogEntry, ApprovalPageInfo, ApprovalSummary, CodingAgentActivitySummary, RunChatSummary, SessionContextPayload, SessionSummary } from "../../types";
 import type { CodingAgentId, CodingAgentStatus } from "../../../../onboarding/coding-agents";
+import type { CodingAgentCliId } from "../../../../onboarding/coding-agent-cli";
 import type { StoreBrowserRows, StoreBrowserSummary, StoreItemRef } from "../../stores";
 import type { StoreItem } from "../../../../store/types";
 import type { SerializedSchedule } from "../../../../scheduler";
@@ -677,7 +678,7 @@ export function fetchCloudState(): Promise<{ status: string; enabled?: boolean; 
   return getJson('/api/cloud');
 }
 
-export type { CodingAgentId, CodingAgentStatus };
+export type { CodingAgentCliId, CodingAgentId, CodingAgentStatus };
 
 /** `via`: whether coding agents reach AgentUse through AgentUse Cloud or this computer's own address. */
 export type CodingAgentsVia = 'cloud' | 'this-mac';
@@ -691,7 +692,7 @@ export function setUpCodingAgent(id: CodingAgentId): Promise<{ success: true; ag
 }
 
 export interface CodingAgentCliOption {
-  id: CodingAgentId;
+  id: CodingAgentCliId;
   name: string;
 }
 
@@ -701,7 +702,7 @@ export interface TerminalAppOption {
 }
 
 /** The coding agent programs and terminal apps this computer has. A remote dashboard gets a 403 and offers the prompt to copy instead. */
-export function fetchCodingAgentClis(): Promise<{ success: true; canLaunch: boolean; clis: CodingAgentCliOption[]; terminals?: TerminalAppOption[]; terminal?: string }> {
+export function fetchCodingAgentClis(): Promise<{ success: true; canLaunch: boolean; clis: CodingAgentCliOption[]; terminals?: TerminalAppOption[]; terminal?: string; chatAgent?: CodingAgentCliId }> {
   return getJson('/api/coding-agents/clis');
 }
 
@@ -710,8 +711,13 @@ export function saveHandoffTerminal(terminal: string): Promise<{ success: true; 
   return postJson('/api/coding-agents/terminal', { terminal });
 }
 
+/** Saves the coding agent the Mac app opens beside a run. */
+export function saveChatAgent(agent: CodingAgentCliId): Promise<{ success: true; chatAgent: CodingAgentCliId }> {
+  return postJson('/api/coding-agents/chat', { agent });
+}
+
 /** Opens the coding agent in Terminal on this computer with the reviser's findings for one change set. */
-export function handOffChangeset(projectId: string, changesetId: string, cli: CodingAgentId): Promise<{ success: true; cli: CodingAgentCliOption; terminal?: TerminalAppOption }> {
+export function handOffChangeset(projectId: string, changesetId: string, cli: CodingAgentCliId): Promise<{ success: true; cli: CodingAgentCliOption; terminal?: TerminalAppOption }> {
   return postJson('/api/coding-agents/handoff', { projectId, changesetId, cli });
 }
 

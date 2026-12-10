@@ -3,8 +3,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { claudeLaunchArgs, claudeTranscriptPath, findClaude, parseRunChatHook, parseRunChatInfo, runChatHookSettings, runChatInstructions, runChatMcpConfig, RunChatStore, terminalLaunchScript } from "./run-chat";
+import { readFileSync, writeFileSync } from "node:fs";
+import { claudeLaunchArgs, claudeTranscriptPath, codexLaunchArgs, findProgram, findRunChatAgent, parseRunChatHook, parseRunChatInfo, piLaunchArgs, piRunChatExtension, runChatHookSettings, runChatInstructions, runChatMcpConfig, RunChatStore, terminalLaunchScript } from "./run-chat";
 
 describe("run chat", () => {
   const project = mkdtempSync(join(tmpdir(), "run-chat-"));
@@ -78,8 +78,56 @@ describe("run chat", () => {
     expect(await new RunChatStore(file).chatFor("s2")).not.toBe(first);
   });
 
-  it("finds claude on the login PATH", () => {
-    expect(findClaude("/a:/b", (path) => path === "/b/claude")).toBe("/b/claude");
-    expect(findClaude("/a", () => false)).toBeUndefined();
+  it("finds a program on the login PATH", () => {
+    expect(findProgram("/a:/b", "claude", (path) => path === "/b/claude")).toBe("/b/claude");
+    expect(findProgram("/a", "claude", () => false)).toBeUndefined();
+  });
+
+  it("opens the chosen coding agent while it is installed, else the first one installed", () => {
+    const installed = (paths: string[]) => (path: string) => paths.includes(path);
+    expect(findRunChatAgent("/bin", "codex", installed(["/bin/claude", "/bin/codex"]))).toEqual({ id: "codex", name: "Codex", path: "/bin/codex" });
+    expect(findRunChatAgent("/bin", "codex", installed(["/bin/claude"]))?.id).toBe("claude-code");
+    expect(findRunChatAgent("/bin", undefined, installed(["/bin/pi"]))).toEqual({ id: "pi", name: "Pi", path: "/bin/pi" });
+    expect(findRunChatAgent("/bin", "pi", installed([]))).toBeUndefined();
+  });
+
+  it("gives Codex the run's tools, the instructions and a notify that lands in the status file", () => {
+    const statusFile = join(project, "it's status.json");
+    const args = codexLaunchArgs({ dashboardUrl: "http://127.0.0.1:12233", withKey: true, instructions: 'Say "hi".\nThen wait.', statusFile });
+    const config = args.filter((_, index) => args[index - 1] === "-c");
+    expect(config).toContain('mcp_servers.agentuse-run.url="http://127.0.0.1:12233/mcp"');
+    expect(config).toContain('mcp_servers.agentuse-run.http_headers={"X-AgentUse-Run-Chat"="1"}');
+    expect(config).toContain('mcp_servers.agentuse-run.bearer_token_env_var="AGENTUSE_RUN_KEY"');
+    expect(config).toContain('developer_instructions="Say \\"hi\\".\\nThen wait."');
+    expect(args.join(" ")).not.toContain("Bearer");
+    // The notify entry is a TOML array of strings, which JSON reads too: run it as Codex would.
+    const notify = JSON.parse(config.find((entry) => entry.startsWith("notify="))!.slice("notify=".length)) as string[];
+    const report = JSON.stringify({ type: "agent-turn-complete", "thread-id": "t-1", "last-assistant-message": "All done." });
+    execFileSync(notify[0]!, [...notify.slice(1), report]);
+    expect(parseRunChatHook(readFileSync(statusFile, "utf8"))).toEqual({ state: "done", message: "All done.", chatId: "t-1" });
+    expect(codexLaunchArgs({ threadId: "t-1", dashboardUrl: "http://127.0.0.1:12233", withKey: false, instructions: "x", statusFile }).slice(0, 2)).toEqual(["resume", "t-1"]);
+    expect(codexLaunchArgs({ dashboardUrl: "http://127.0.0.1:12233", withKey: false, instructions: "x", statusFile }).join(" ")).not.toContain("bearer_token_env_var");
+  });
+
+  it("gives Pi the same session every time, and an extension that reports like Claude's hooks", async () => {
+    expect(piLaunchArgs("c-1", "Wait.", "/x/ext.js")).toEqual(["--session-id", "c-1", "--append-system-prompt", "Wait.", "-e", "/x/ext.js"]);
+    const statusFile = join(project, "pi-status.json");
+    const extensionFile = join(project, "pi-extension.mjs");
+    writeFileSync(extensionFile, piRunChatExtension("http://127.0.0.1:12233", statusFile));
+    const handlers = new Map<string, (event: unknown) => void>();
+    const servers: Array<[string, { url: string; headers: Record<string, string> }]> = [];
+    process.env.AGENTUSE_RUN_KEY = "k-1";
+    try {
+      const { default: register } = await import(extensionFile) as { default: (pi: unknown) => void };
+      register({ registerMcpServer: (name: string, config: { url: string; headers: Record<string, string> }) => servers.push([name, config]), on: (name: string, handler: (event: unknown) => void) => handlers.set(name, handler) });
+    } finally {
+      delete process.env.AGENTUSE_RUN_KEY;
+    }
+    expect(servers).toEqual([["agentuse-run", { url: "http://127.0.0.1:12233/mcp", headers: { "X-AgentUse-Run-Chat": "1", Authorization: "Bearer k-1" } }]]);
+    handlers.get("agent_start")!({});
+    expect(parseRunChatHook(readFileSync(statusFile, "utf8"))).toEqual({ state: "working" });
+    handlers.get("agent_end")!({ messages: [{ role: "user", content: "hi" }, { role: "assistant", content: [{ type: "text", text: "Read the run." }] }] });
+    handlers.get("agent_settled")!({ aborted: false });
+    expect(parseRunChatHook(readFileSync(statusFile, "utf8"))).toEqual({ state: "done", message: "Read the run." });
   });
 });

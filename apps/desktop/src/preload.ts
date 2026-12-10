@@ -29,6 +29,7 @@ export interface AgentUseDesktopContext {
   openInDashboard: (href: string) => Promise<void>;
   onOpenInDashboard: (listener: (href: string) => void) => () => void;
   openRunChat: (sessionId: string) => Promise<void>;
+  runChatAgentName: () => Promise<string | null>;
 }
 
 /** Electron prefixes errors from the main process with the channel name; the page shows only the message. */
@@ -37,7 +38,7 @@ function rethrowPlain(error: unknown): never {
   throw new Error(message.replace(/^Error invoking remote method '[^']+': (?:\w*Error: )?/u, ""));
 }
 
-const context = ipcRenderer.sendSync("agentuse:desktop-context") as Omit<AgentUseDesktopContext, "getProviderStatus" | "openSettings" | "chooseProjectFolder" | "getNavigationState" | "goBack" | "goForward" | "onNavigationStateChange" | "getBrowserPaneState" | "toggleBrowserPane" | "onBrowserPaneStateChange" | "openPanel" | "openInDashboard" | "onOpenInDashboard" | "openRunChat">;
+const context = ipcRenderer.sendSync("agentuse:desktop-context") as Omit<AgentUseDesktopContext, "getProviderStatus" | "openSettings" | "chooseProjectFolder" | "getNavigationState" | "goBack" | "goForward" | "onNavigationStateChange" | "getBrowserPaneState" | "toggleBrowserPane" | "onBrowserPaneStateChange" | "openPanel" | "openInDashboard" | "onOpenInDashboard" | "openRunChat" | "runChatAgentName">;
 contextBridge.exposeInMainWorld("agentuseDesktop", Object.freeze({
   ...context,
   getProviderStatus: () => ipcRenderer.invoke("agentuse:desktop:get-provider-status") as Promise<ProviderStatus>,
@@ -61,6 +62,7 @@ contextBridge.exposeInMainWorld("agentuseDesktop", Object.freeze({
   openPanel: (href: string) => ipcRenderer.invoke("agentuse:desktop:open-panel", href) as Promise<void>,
   openInDashboard: (href: string) => ipcRenderer.invoke("agentuse:desktop:open-in-dashboard", href) as Promise<void>,
   openRunChat: (sessionId: string) => ipcRenderer.invoke("agentuse:desktop:open-run-chat", sessionId).catch(rethrowPlain) as Promise<void>,
+  runChatAgentName: () => ipcRenderer.invoke("agentuse:desktop:run-chat-agent-name") as Promise<string | null>,
   onOpenInDashboard: (listener: (href: string) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, href: string) => listener(href);
     ipcRenderer.on("agentuse:desktop:open-in-dashboard", handler);

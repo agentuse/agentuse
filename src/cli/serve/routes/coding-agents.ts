@@ -1,6 +1,6 @@
 import { codingAgentStatuses, codingAgentTarget, isCodingAgentId, setUpCodingAgent } from "../../../onboarding/coding-agents";
-import { DEFAULT_TERMINAL_APP, detectCodingAgentClis, installedTerminalApps, isTerminalAppId, launchCodingAgentInTerminal, type TerminalAppId } from "../../../onboarding/coding-agent-cli";
-import { loadGlobalConfig, persistCodingAgentTerminal } from "../../../utils/global-config";
+import { DEFAULT_TERMINAL_APP, detectCodingAgentClis, installedTerminalApps, isCodingAgentCliId, isTerminalAppId, launchCodingAgentInTerminal, type CodingAgentCliId, type TerminalAppId } from "../../../onboarding/coding-agent-cli";
+import { loadGlobalConfig, persistCodingAgentsConfig } from "../../../utils/global-config";
 import { readChangesetRecord } from "../../../agents/changeset";
 import { changesetHandoffPrompt, changesetNeedsCodingAgent } from "../../../agents/changeset-handoff";
 import { CHANGESET_ID_PATTERN, discardProjectChangeset } from "../changesets";
@@ -11,7 +11,13 @@ import { canUseHostFolderPicker } from "../../../utils/local-request";
 import { parseJSONBody, sendError, sendJSON, sendRequestParseError } from "../http";
 import type { ServeContext, ServeRequest } from "../context";
 
-const CODING_AGENT_PATHS = new Set(["/coding-agents", "/coding-agents/setup", "/coding-agents/clis", "/coding-agents/handoff", "/coding-agents/terminal"]);
+const CODING_AGENT_PATHS = new Set(["/coding-agents", "/coding-agents/setup", "/coding-agents/clis", "/coding-agents/handoff", "/coding-agents/terminal", "/coding-agents/chat"]);
+
+/** The coding agent the Mac app opens beside a run: the saved one while it is installed, else the first one installed. */
+function chosenChatAgent(installed: { id: CodingAgentCliId }[]): CodingAgentCliId | undefined {
+  const saved = loadGlobalConfig()?.codingAgents?.chat;
+  return (installed.find((cli) => cli.id === saved) ?? installed[0])?.id;
+}
 
 /** The saved terminal when it is still installed, else Terminal, else whatever is there. */
 function chosenTerminal(installed: { id: TerminalAppId }[]): TerminalAppId {
@@ -39,17 +45,24 @@ export async function codingAgentRoutes(ctx: ServeContext, rq: ServeRequest): Pr
   }
   if (req.method === "GET" && routePath === "/coding-agents/clis") {
     const terminals = installedTerminalApps();
+    const clis = (await detectCodingAgentClis()).map(({ id, name }) => ({ id, name }));
+    const chatAgent = chosenChatAgent(clis);
     sendJSON(res, 200, {
       success: true,
       canLaunch: process.platform === "darwin",
-      clis: (await detectCodingAgentClis()).map(({ id, name }) => ({ id, name })),
+      clis,
       terminals,
       terminal: chosenTerminal(terminals),
+      ...(chatAgent && { chatAgent }),
     });
     return true;
   }
   if (req.method === "POST" && routePath === "/coding-agents/terminal") {
     await saveTerminal(ctx, rq);
+    return true;
+  }
+  if (req.method === "POST" && routePath === "/coding-agents/chat") {
+    await saveChatAgent(ctx, rq);
     return true;
   }
   if (req.method === "POST" && routePath === "/coding-agents/handoff") {
@@ -120,8 +133,26 @@ async function saveTerminal(ctx: ServeContext, rq: ServeRequest): Promise<void> 
     sendError(res, 400, "TERMINAL_NOT_INSTALLED", "That terminal app is not installed on this computer");
     return;
   }
-  persistCodingAgentTerminal(body.terminal);
+  persistCodingAgentsConfig({ terminal: body.terminal });
   sendJSON(res, 200, { success: true, terminal: body.terminal });
+}
+
+async function saveChatAgent(ctx: ServeContext, rq: ServeRequest): Promise<void> {
+  const { req, res } = rq;
+  if (refuseUnlessOperatorJson(ctx, rq)) return;
+  let body: { agent?: unknown };
+  try {
+    body = await parseJSONBody(req);
+  } catch (err) {
+    sendRequestParseError(res, err);
+    return;
+  }
+  if (!isCodingAgentCliId(body.agent) || !(await detectCodingAgentClis()).some((cli) => cli.id === body.agent)) {
+    sendError(res, 400, "CODING_AGENT_CLI_NOT_FOUND", "That coding agent is not installed on this computer");
+    return;
+  }
+  persistCodingAgentsConfig({ chat: body.agent });
+  sendJSON(res, 200, { success: true, chatAgent: body.agent });
 }
 
 async function handOffChangeset(ctx: ServeContext, rq: ServeRequest): Promise<void> {

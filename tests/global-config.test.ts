@@ -13,7 +13,7 @@ import {
   expandHome,
   loadModelSettings,
   resetModelSettingsCache,
-  persistCodingAgentTerminal,
+  persistCodingAgentsConfig,
 } from '../src/utils/global-config';
 
 function makeTmpConfig(content: string | object): string {
@@ -529,16 +529,18 @@ describe('loadModelSettings', () => {
   });
 });
 
-describe('persistCodingAgentTerminal', () => {
+describe('persistCodingAgentsConfig', () => {
   it('saves the hand-off terminal and keeps every other field', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentuse-terminal-config-'));
     try {
       const configPath = path.join(dir, 'config.json');
       fs.writeFileSync(configPath, JSON.stringify({ serve: { port: 12233 }, future: { kept: true } }));
-      persistCodingAgentTerminal('ghostty', configPath);
+      persistCodingAgentsConfig({ terminal: 'ghostty' }, configPath);
       const saved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
       expect(saved).toEqual({ serve: { port: 12233 }, future: { kept: true }, codingAgents: { terminal: 'ghostty' } });
       expect(loadGlobalConfig(configPath)?.codingAgents).toEqual({ terminal: 'ghostty' });
+      persistCodingAgentsConfig({ chat: 'codex' }, configPath);
+      expect(loadGlobalConfig(configPath)?.codingAgents).toEqual({ terminal: 'ghostty', chat: 'codex' });
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

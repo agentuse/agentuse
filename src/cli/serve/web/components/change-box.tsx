@@ -2,7 +2,7 @@ import type { Ref } from 'preact';
 import { useState } from 'preact/hooks';
 import { noAutofill } from '../lib/form';
 import type { CodingAgentActivity, RunChatStatus } from '../../types';
-import { RunCodingAgents } from './run-chat-status';
+import { RunCodingAgents, runChatClient, useRunChatAgentName } from './run-chat-status';
 
 /** The one box on a run's card: "What should change?". Enter sends, Shift+Enter
  *  adds a line. What a message does depends on the card, so the parent decides. */
@@ -15,13 +15,14 @@ export function ChangeBox(props: {
   onSend: (text: string) => void;
   /** Offered beside the box, for talking the change over before sending it.
    *  A failure shows under the button, where the person is looking. */
-  onOpenClaude?: (() => Promise<void>) | undefined;
-  /** Where the Claude chat beside the run stands, shown above the box. */
+  onOpenChat?: (() => Promise<void>) | undefined;
+  /** Where the coding agent chat beside the run stands, shown above the box. */
   chat?: RunChatStatus | undefined;
   /** Other coding agents seen on the run through their tool calls. */
   codingAgents?: CodingAgentActivity[] | undefined;
 }) {
-  const [claudeError, setClaudeError] = useState('');
+  const [chatError, setChatError] = useState('');
+  const agentName = useRunChatAgentName();
   const send = (field: HTMLTextAreaElement | null) => {
     if (!field || props.disabled || props.busy) return;
     const text = field.value.trim();
@@ -68,7 +69,8 @@ export function ChangeBox(props: {
     </form>
   );
   const status = <RunCodingAgents chat={props.chat} agents={props.codingAgents} />;
-  if (!props.onOpenClaude) return <>{status}{box}</>;
+  if (!props.onOpenChat) return <>{status}{box}</>;
+  const chatName = props.chat ? runChatClient(props.chat) : agentName === undefined ? 'Claude' : agentName;
   return (
     <>
       {status}
@@ -77,13 +79,13 @@ export function ChangeBox(props: {
         type="button"
         class="change-box-claude"
         onClick={() => {
-          setClaudeError('');
-          props.onOpenClaude?.().catch((err: unknown) => setClaudeError((err as Error).message || String(err)));
+          setChatError('');
+          props.onOpenChat?.().catch((err: unknown) => setChatError((err as Error).message || String(err)));
         }}
-        title="Open Claude Code beside this run. It reads the run and can ask it to redo; only you approve.">
-        {props.chat ? 'Open the Claude chat' : 'Talk it over with Claude'}
+        title={`Open ${chatName ?? 'a coding agent'} beside this run. It reads the run and can ask it to redo; only you approve.`}>
+        {props.chat ? `Open the ${chatName} chat` : `Talk it over with ${chatName ?? 'a coding agent'}`}
       </button>
-      {claudeError && <p class="change-box-error" role="alert">{claudeError}</p>}
+      {chatError && <p class="change-box-error" role="alert">{chatError}</p>}
     </>
   );
 }

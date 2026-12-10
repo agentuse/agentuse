@@ -403,20 +403,22 @@ export interface SessionTokenUsage {
   context?: ActiveContextUsage;
 }
 
-/** Where the Claude chat beside a run stands, as its hooks report it. */
+/** Where the coding agent chat beside a run stands, as its hooks report it. */
 export type RunChatState = 'working' | 'done' | 'needs-you';
 
 export interface RunChatStatus {
   state: RunChatState;
-  /** The first line of Claude's last reply, once it is done. */
+  /** The first line of the coding agent's last reply, once it is done. */
   message?: string;
   /** Epoch ms of the report. */
   at: number;
   /** The run's agent, for lists that show chats away from their run. */
   agentName?: string;
+  /** The coding agent in the chat: "Claude", "Codex" or "Pi". Missing means Claude, from an app before Codex and Pi. */
+  client?: string;
 }
 
-/** A Claude chat beside a run, for the home page. */
+/** A coding agent chat beside a run, for the home page. */
 export interface RunChatSummary extends RunChatStatus {
   project: string;
   sessionId: string;

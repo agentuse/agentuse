@@ -577,6 +577,7 @@ describe('run chat status route', () => {
     expect(done.response.status).toBe(200);
     const read = await invokeRoute(sessionRoutes, ctx, { method: 'GET', path: '/api/sessions/session-1', isApi: true });
     expect(read.json.session.chat).toMatchObject({ state: 'done', message: 'Redid the image.' });
+    expect(read.json.session.chat.client).toBeUndefined();
 
     const list = await invokeRoute(sessionRoutes, ctx, { method: 'GET', path: '/api/run-chats', isApi: true });
     expect(list.json.chats).toEqual([expect.objectContaining({ project: 'project-a', sessionId: 'session-1', state: 'done', agentName: 'contract-agent' })]);
@@ -585,6 +586,13 @@ describe('run chat status route', () => {
     await report({ state: 'closed' });
     expect(ctx.runChatStatuses.size).toBe(0);
     expect((await report({ state: 'sleeping' })).response.status).toBe(400);
+  });
+
+  it('keeps which coding agent is in the chat', async () => {
+    const ctx = contextStub();
+    await invokeRoute(sessionRoutes, ctx, { method: 'POST', path: '/api/sessions/session-1/chat-status', isApi: true, body: { state: 'working', client: 'Codex' } });
+    const read = await invokeRoute(sessionRoutes, ctx, { method: 'GET', path: '/api/sessions/session-1', isApi: true });
+    expect(read.json.session.chat).toMatchObject({ state: 'working', client: 'Codex' });
   });
 
   it('needs the API key when the server has one', async () => {

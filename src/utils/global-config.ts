@@ -97,6 +97,8 @@ export interface GlobalConfig {
 export interface GlobalCodingAgentsConfig {
   /** The terminal app a hand-off opens in, by id (see onboarding/coding-agent-cli). */
   terminal?: string;
+  /** The coding agent the Mac app opens beside a run, by id (see onboarding/coding-agent-cli). */
+  chat?: string;
 }
 
 /**
@@ -257,8 +259,8 @@ export function persistServeProject(
   atomicWriteFileSync(configPath, `${JSON.stringify(root, null, 2)}\n`, { mkdir: true, mode: 0o600 });
 }
 
-/** Save the terminal app hand-offs open in, keeping every other config field as it is. */
-export function persistCodingAgentTerminal(terminal: string, configPath = getGlobalConfigPath()): void {
+/** Save how coding agents open (terminal app, chat agent), keeping every other config field as it is. */
+export function persistCodingAgentsConfig(patch: GlobalCodingAgentsConfig, configPath = getGlobalConfigPath()): void {
   let root: Record<string, unknown> = {};
   if (existsSync(configPath)) {
     const raw = JSON.parse(readFileSync(configPath, 'utf8')) as unknown;
@@ -271,7 +273,7 @@ export function persistCodingAgentTerminal(terminal: string, configPath = getGlo
   if (existing !== undefined && (existing === null || typeof existing !== 'object' || Array.isArray(existing))) {
     fail(configPath, '`codingAgents` must be an object');
   }
-  root.codingAgents = { ...((existing as Record<string, unknown> | undefined) ?? {}), terminal };
+  root.codingAgents = { ...((existing as Record<string, unknown> | undefined) ?? {}), ...patch };
   atomicWriteFileSync(configPath, `${JSON.stringify(root, null, 2)}\n`, { mkdir: true, mode: 0o600 });
 }
 
@@ -455,9 +457,10 @@ function validate(input: unknown, configPath: string): GlobalConfig {
     if (section === null || typeof section !== 'object' || Array.isArray(section)) {
       fail(configPath, '`codingAgents` must be an object');
     }
-    const terminal = (section as Record<string, unknown>).terminal;
+    const { terminal, chat } = section as Record<string, unknown>;
     if (terminal !== undefined && typeof terminal !== 'string') fail(configPath, '`codingAgents.terminal` must be a string');
-    out.codingAgents = terminal === undefined ? {} : { terminal };
+    if (chat !== undefined && typeof chat !== 'string') fail(configPath, '`codingAgents.chat` must be a string');
+    out.codingAgents = { ...(terminal !== undefined && { terminal }), ...(chat !== undefined && { chat }) };
   }
 
   if (root.serve === undefined) return out;

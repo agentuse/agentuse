@@ -3,7 +3,6 @@ import { existsSync } from 'node:fs';
 import { chmod, mkdtemp, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
-import type { CodingAgentId } from './coding-agents';
 
 /**
  * The coding agent programs (CLIs) on this computer, and opening one in
@@ -15,9 +14,18 @@ import type { CodingAgentId } from './coding-agents';
  * Terminal finds would look missing here.
  */
 
-const CLI_BINARIES: Record<CodingAgentId, { bin: string; name: string }> = {
+/** Coding agent programs AgentUse can open: for a hand-off, and in the Mac app's chat beside a run. */
+export const CODING_AGENT_CLI_IDS = ['claude-code', 'codex', 'pi'] as const;
+export type CodingAgentCliId = typeof CODING_AGENT_CLI_IDS[number];
+
+export function isCodingAgentCliId(value: unknown): value is CodingAgentCliId {
+  return typeof value === 'string' && (CODING_AGENT_CLI_IDS as readonly string[]).includes(value);
+}
+
+const CLI_BINARIES: Record<CodingAgentCliId, { bin: string; name: string }> = {
   'claude-code': { bin: 'claude', name: 'Claude Code' },
   codex: { bin: 'codex', name: 'Codex' },
+  pi: { bin: 'pi', name: 'Pi' },
 };
 
 const DETECT_TIMEOUT_MS = 5_000;
@@ -25,7 +33,7 @@ const DETECT_CACHE_MS = 60_000;
 const MARKER = '__agentuse_cli__';
 
 export interface CodingAgentCli {
-  id: CodingAgentId;
+  id: CodingAgentCliId;
   name: string;
   /** Absolute path the login shell resolved, so Terminal runs the same program. */
   path: string;
@@ -45,10 +53,10 @@ export function parseCliDetectOutput(output: string): CodingAgentCli[] {
     const at = line.indexOf(MARKER);
     if (at === -1) continue;
     const [id, resolved] = line.slice(at + MARKER.length).split('=', 2) as [string, string | undefined];
-    const cli = CLI_BINARIES[id as CodingAgentId];
+    const cli = CLI_BINARIES[id as CodingAgentCliId];
     const target = resolved?.trim();
     if (!cli || !target || !path.isAbsolute(target)) continue;
-    found.push({ id: id as CodingAgentId, name: cli.name, path: target });
+    found.push({ id: id as CodingAgentCliId, name: cli.name, path: target });
   }
   return found;
 }
