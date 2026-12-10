@@ -22,6 +22,7 @@ import {
   isDesktopOnboardingComplete,
   markDesktopOnboardingComplete,
 } from "./onboarding-state";
+import { BUNDLE_REPLACED_MESSAGE, BundleWatch } from "./bundle-watch";
 import { createDesktopQuitPolicy, deferDesktopQuitAfterDrain, quitWarning, shouldWarnBeforeFullQuit } from "./quit-policy";
 import { shouldHideDashboardWindow } from "./dashboard-presentation";
 import { isAbandonedDesktopServer, isDashboardNavigation, isSafeExternalUrl, listRegisteredServers, selectServer, serverAcquisitionMode, serverRegistryDirectory, serverUrl, type RegisteredServer, type ServerEndpoint } from "./runtime";
@@ -147,6 +148,15 @@ const pendingDesktopTelemetry: Array<{
   clientSurface: "mac_app" | "mac_setup";
 }> = [];
 const quitPolicy = createDesktopQuitPolicy();
+const bundleWatch = new BundleWatch(() => {
+  if (!app.isPackaged) return undefined;
+  // Electron's own fs reads app.asar as a folder; the plain one sees the file.
+  const { statSync } = require("original-fs") as typeof import("node:fs");
+  const stat = statSync(join(process.resourcesPath, "app.asar"), { throwIfNoEntry: false });
+  return stat && { ino: stat.ino, size: stat.size, mtimeMs: stat.mtimeMs };
+});
+let restartPromptInFlight = false;
+let restartPromptDeclined = false;
 
 function queueDesktopTelemetry(
   payload: Record<string, unknown>,
@@ -1717,6 +1727,37 @@ function requestFullQuit(): void {
   app.quit();
 }
 
+/**
+ * Once a new copy of the app has replaced this one on disk, pages this app
+ * loads fresh come out broken, so offer the restart that fixes it. It asks
+ * once on its own; after "Later" only an action that cannot work asks again.
+ */
+async function offerRestartIfBundleReplaced(asked = false): Promise<void> {
+  if (restartPromptInFlight || isQuitting || (restartPromptDeclined && !asked) || !bundleWatch.replaced()) return;
+  restartPromptInFlight = true;
+  try {
+    const warning = quitWarning({ ownsServer: shouldWarnBeforeFullQuit(ownedServer), busyChats: linkPane?.busyChats() ?? [] });
+    const { response } = await dialog.showMessageBox({
+      type: "info",
+      title: "Restart AgentUse",
+      message: BUNDLE_REPLACED_MESSAGE,
+      detail: `Until it restarts, new tabs and windows may not load.${warning ? `\n\n${warning.detail}` : ""}`,
+      buttons: ["Restart Now", "Later"],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (response === 0) {
+      app.relaunch();
+      requestFullQuit();
+    } else {
+      restartPromptDeclined = true;
+    }
+  } finally {
+    restartPromptInFlight = false;
+  }
+}
+
 /** Every quit (Command+Q, Dock, menu bar) lands here. It quits right away, unless this
  *  app runs the agents itself: then it asks first, since quitting stops them. */
 async function confirmQuit(): Promise<void> {
@@ -1786,6 +1827,10 @@ async function runChatAgent(): Promise<{ agent: RunChatAgent | undefined; loginP
 async function openRunChat(sessionId: string): Promise<void> {
   const contents = dashboardContents();
   if (!linkPane || !contents || !dashboardUrl) throw new Error("The dashboard is not open.");
+  if (bundleWatch.replaced()) {
+    void offerRestartIfBundleReplaced(true);
+    throw new Error(BUNDLE_REPLACED_MESSAGE);
+  }
   if (runOfPaneScope(paneScopeFor(contents.getURL())) !== sessionId) throw new Error("Open the run first, so its chat sits beside it.");
   const response = await fetch(new URL(`/api/sessions/${encodeURIComponent(sessionId)}`, dashboardUrl), {
     headers: dashboardApiKey ? { Authorization: `Bearer ${dashboardApiKey}` } : {},
@@ -2135,6 +2180,8 @@ if (!app.requestSingleInstanceLock()) {
     });
   });
   app.on("activate", () => void openPrimaryWindow());
+  // The dashboard is a BaseWindow, which sends no browser-window-focus.
+  app.on("did-become-active", () => void offerRestartIfBundleReplaced());
   app.whenReady().then(async () => {
     // Finder-launched apps do not inherit shell setup. Load the same AgentUse
     // global .env and config.json env block as the CLI before any provider
