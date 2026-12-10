@@ -104,7 +104,11 @@ describe('serve tunnel', () => {
     // A stand-in for this daemon's own /mcp.
     local = Bun.serve({
       port: 0,
-      fetch: async (request) => new Response(JSON.stringify({ echoed: await request.text(), auth: request.headers.get('authorization') }), {
+      fetch: async (request) => new Response(JSON.stringify({
+        echoed: await request.text(),
+        auth: request.headers.get('authorization'),
+        ...(request.headers.get('x-agentuse-client-ua') && { client: request.headers.get('x-agentuse-client-ua') }),
+      }), {
         headers: { 'Content-Type': 'application/json' },
       }),
     });
@@ -145,6 +149,17 @@ describe('serve tunnel', () => {
     const result = JSON.parse(frames.find((frame) => frame.includes('mcp_result'))!);
     expect(result).toMatchObject({ type: 'mcp_result', id: 'r1', status: 200 });
     expect(JSON.parse(result.body)).toEqual({ echoed: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}', auth: 'Bearer operator-key' });
+  });
+
+  it('passes the coding agent Cloud names on to the local /mcp', async () => {
+    writeCloudConnection(connection(`http://127.0.0.1:${cloud.port}`, 'auc_secret'));
+    tunnel = new CloudTunnel({ selfUrl: `http://127.0.0.1:${local.port}`, log: () => {} });
+    tunnel.start();
+    await until(() => tunnel!.state.status === 'connected');
+    cloudSocket!.send(JSON.stringify({ type: 'mcp', id: 'r2', client: 'codex_cli_rs/0.80', body: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' }));
+    await until(() => frames.some((frame) => frame.includes('"r2"')));
+    const result = JSON.parse(frames.find((frame) => frame.includes('"r2"'))!);
+    expect(JSON.parse(result.body).client).toBe('codex_cli_rs/0.80');
   });
 
   it('stops retrying when the cloud disconnects this computer', async () => {

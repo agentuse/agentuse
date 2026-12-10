@@ -2,7 +2,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { httpDaemonClient } from "../../../mcp-server/daemon";
 import { createAgentUseMcpServer } from "../../../mcp-server/server";
-import { cloudDashboardLink, requestActor } from "../../../cloud/relay";
+import { cloudDashboardLink, MCP_CLIENT_HEADER, requestActor } from "../../../cloud/relay";
 import { serverBaseUrl } from "../../../utils/server-registry";
 import { toErrorMessage } from "../../../utils/error-message";
 import { logger } from "../../../utils/logger";
@@ -49,10 +49,14 @@ export async function mcpServerRoutes(ctx: ServeContext, rq: ServeRequest): Prom
 
   // Stateless: a fresh server and transport per request. No sessionIdGenerator
   // means no Mcp-Session-Id, which the relay relies on.
-  const connection = requestActor(req.headers).via === "cloud"
+  const viaCloud = requestActor(req.headers).via === "cloud";
+  const connection = viaCloud
     ? (() => { try { return readCloudConnection(); } catch { return undefined; } })()
     : undefined;
-  const userAgent = typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : undefined;
+  // Through Cloud the request comes from the tunnel, so the coding agent's own
+  // User-Agent rides in a header the tunnel sets; without it the agent stays unnamed.
+  const userAgentHeader = req.headers[viaCloud ? MCP_CLIENT_HEADER : "user-agent"];
+  const userAgent = typeof userAgentHeader === "string" ? userAgentHeader : undefined;
   const server = createAgentUseMcpServer(daemon, {
     ...(connection && { link: (url: string) => cloudDashboardLink(url, connection) }),
     ...(userAgent && { userAgent }),

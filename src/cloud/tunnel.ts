@@ -2,14 +2,16 @@ import { watch, type FSWatcher } from 'node:fs';
 import path from 'node:path';
 import { cloudConfigPath, readCloudConnection, type CloudConnection } from './config.js';
 import type { AccessEntry, AccessLog } from './access-log.js';
-import { isRelayablePath, RELAY_SECRET_HEADER, relayedActionName, relayedSessionId, relaySecret } from './relay.js';
+import { isRelayablePath, MCP_CLIENT_HEADER, RELAY_SECRET_HEADER, relayedActionName, relayedSessionId, relaySecret } from './relay.js';
 
 /**
  * `agentuse serve`'s line to AgentUse Cloud. The computer dials out, so it
  * needs no open port. Two kinds of request travel down it, both answered by
  * this daemon's own handlers with the same checks a local client gets:
  *
- *   cloud → computer  { type: 'mcp', id, body }    one MCP request, answered by `/mcp`
+ *   cloud → computer  { type: 'mcp', id, body, client? }
+ *                     one MCP request, answered by `/mcp`; client is the
+ *                     coding agent's User-Agent, so runs can name who asked
  *   computer → cloud  { type: 'mcp_result', id, status, contentType, body }
  *
  *   cloud → computer  { type: 'http', id, method, path, headers, body? }
@@ -366,7 +368,7 @@ export class CloudTunnel {
   }
 
   private async onFrame(socket: WebSocket, text: string): Promise<void> {
-    let frame: { type?: string; id?: string; body?: string; features?: unknown };
+    let frame: { type?: string; id?: string; body?: string; client?: unknown; features?: unknown };
     try {
       frame = JSON.parse(text);
     } catch {
@@ -424,6 +426,7 @@ export class CloudTunnel {
           'Content-Type': 'application/json',
           Accept: 'application/json, text/event-stream',
           [RELAY_SECRET_HEADER]: relaySecret(),
+          ...(typeof frame.client === 'string' && frame.client && { [MCP_CLIENT_HEADER]: frame.client.slice(0, 300) }),
           ...(this.options.apiKey && { Authorization: `Bearer ${this.options.apiKey}` }),
         },
         body: frame.body,

@@ -12,6 +12,8 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
  */
 
 export const RELAY_SECRET_HEADER = 'x-agentuse-relay';
+/** The coding agent's User-Agent on an MCP request relayed from Cloud, which otherwise arrives as the tunnel's own. */
+export const MCP_CLIENT_HEADER = 'x-agentuse-client-ua';
 const USER_HEADER = 'x-agentuse-user';
 const ROLE_HEADER = 'x-agentuse-role';
 
