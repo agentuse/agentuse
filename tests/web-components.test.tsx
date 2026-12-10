@@ -3214,6 +3214,8 @@ describe('CodingAgents on home', () => {
     expect(html).toContain('href="/sessions/run%201?project=cs"');
     expect(html).toContain('Codex: Read the run');
     expect(html.indexOf('x-news-post')).toBeLessThan(html.indexOf('process-fastmail-support'));
+    expect(html.match(/class="attn-dismiss"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Close Codex on x-news-post"');
   });
 });
 

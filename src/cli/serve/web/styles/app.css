@@ -5265,7 +5265,10 @@ a.metric-row:hover .metric-row-open { opacity: 1; }
   transition: opacity 120ms ease, color 120ms ease, border-color 120ms ease, background 120ms ease;
 }
 .page-home a.attn-run:hover .attn-dismiss,
-.page-home a.attn-run:focus-within .attn-dismiss { opacity: 1; }
+.page-home a.attn-run:focus-within .attn-dismiss,
+.page-home a.run-chat-row:hover .attn-dismiss,
+.page-home a.run-chat-row:focus-within .attn-dismiss { opacity: 1; }
+.page-home .run-chat-row .attn-dismiss { margin: -3px -8px 0 -6px; }
 .page-home .attn-dismiss:hover { color: var(--red); border-color: var(--line-strong); background: var(--panel-hover); }
 /* Touch screens have no hover: keep the control faintly visible. */
 @media (hover: none) { .page-home .attn-dismiss { opacity: 0.55; } }

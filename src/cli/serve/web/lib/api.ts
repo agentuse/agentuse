@@ -711,6 +711,11 @@ export function saveHandoffTerminal(terminal: string): Promise<{ success: true; 
   return postJson('/api/coding-agents/terminal', { terminal });
 }
 
+/** Closes one coding agent's card on a run. It comes back if that agent works on the run again. */
+export function dismissCodingAgentActivity(project: string, sessionId: string, client: string): Promise<{ success: true }> {
+  return postJson(`/api/sessions/${encodeURIComponent(sessionId)}/agent-activity/dismiss`, { project, client });
+}
+
 /** Saves the coding agent the Mac app opens beside a run. */
 export function saveChatAgent(agent: CodingAgentCliId): Promise<{ success: true; chatAgent: CodingAgentCliId }> {
   return postJson('/api/coding-agents/chat', { agent });

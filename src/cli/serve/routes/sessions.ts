@@ -14,6 +14,8 @@ import { renderWebAssetsMissingPage } from "../static";
 import type { CodingAgentActivity, RunChatStatus, SessionContextPayload } from "../types";
 
 const RUN_CHAT_STALE_MS = 12 * 60 * 60 * 1000;
+/** A coding agent seen only through its tool calls never says it closed, so its card goes after an hour without a call. */
+const CODING_AGENT_ACTIVITY_STALE_MS = 60 * 60 * 1000;
 const CODING_AGENT_CLIENT_MAX_CHARS = 40;
 const CODING_AGENT_ACTION_MAX_CHARS = 140;
 import { escapeHtml } from "../ui";
@@ -57,7 +59,7 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
   let matched = true;
   const chatOf = (key: string): { chat?: RunChatStatus; codingAgents?: CodingAgentActivity[] } => {
     const entry = runChatStatuses.get(key);
-    const since = Date.now() - RUN_CHAT_STALE_MS;
+    const since = Date.now() - CODING_AGENT_ACTIVITY_STALE_MS;
     const codingAgents = [...codingAgentActivity.values()]
       .filter((activity) => `${activity.project}:${activity.sessionId}` === key && activity.at >= since)
       .sort((a, b) => b.at - a.at)
@@ -73,8 +75,32 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
     if (req.method === "GET" && isApi && routePath === '/run-chats') {
       const since = Date.now() - RUN_CHAT_STALE_MS;
       const chats = [...runChatStatuses.values()].filter((chat) => chat.at >= since).sort((a, b) => b.at - a.at);
-      const agents = [...codingAgentActivity.values()].filter((activity) => activity.at >= since).sort((a, b) => b.at - a.at);
+      const agents = [...codingAgentActivity.values()].filter((activity) => activity.at >= Date.now() - CODING_AGENT_ACTIVITY_STALE_MS).sort((a, b) => b.at - a.at);
       sendJSON(res, 200, { success: true, chats, agents });
+      return;
+    }
+
+    // POST /sessions/:id/agent-activity/dismiss: the person closes a coding agent's
+    // card. Nothing tells AgentUse when that agent quits, so this is how it goes early.
+    const dismissActivityMatch = req.method === "POST" ? routePath.match(/^\/sessions\/([^/?#]+)\/agent-activity\/dismiss$/) : null;
+    if (dismissActivityMatch) {
+      try {
+        const sessionId = decodeURIComponent(dismissActivityMatch[1]);
+        const body = await parseJSONBody(req);
+        if (!isOperatorRequest(req.headers.authorization, apiKey)) {
+          sendError(res, 403, "OPERATOR_REQUIRED", "Closing a coding agent card needs the API key");
+          return;
+        }
+        if (typeof body.project !== 'string' || typeof body.client !== 'string') {
+          sendError(res, 400, "INVALID_REQUEST", "project and client are required");
+          return;
+        }
+        codingAgentActivity.delete(`${body.project}:${sessionId}:${body.client}`);
+        sendJSON(res, 200, { success: true });
+      } catch (err) {
+        if (sendRequestParseError(res, err)) return;
+        sendError(res, 400, "INVALID_REQUEST", toErrorMessage(err));
+      }
       return;
     }
 
@@ -103,7 +129,7 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
           sendError(res, found.status, found.code, found.message);
           return;
         }
-        const since = Date.now() - RUN_CHAT_STALE_MS;
+        const since = Date.now() - CODING_AGENT_ACTIVITY_STALE_MS;
         for (const [key, activity] of codingAgentActivity) if (activity.at < since) codingAgentActivity.delete(key);
         const agentName = found.info.approval.agent?.name || found.info.approval.agent?.id;
         codingAgentActivity.set(`${found.project.id}:${sessionId}:${client}`, {

@@ -3,7 +3,7 @@ import { failureLabel } from '../../../../session/failure-label';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CodingAgentActivitySummary, RunChatSummary } from '../../types';
 import type { AgentHealth, ApprovalRow, AutoPausedSchedule, DeliveryPaceAgent, HeldSchedule, ProjectInfo, SerializedSchedule, SessionRow } from '../lib/api';
-import { fetchRunChats, fetchInfo, fetchAgents, fetchAgentHealth, fetchProjectChangesets, fetchSchedules, fetchSessions, fetchStoreRows, postSessionStop, setAgentSchedulePaused } from '../lib/api';
+import { dismissCodingAgentActivity, fetchRunChats, fetchInfo, fetchAgents, fetchAgentHealth, fetchProjectChangesets, fetchSchedules, fetchSessions, fetchStoreRows, postSessionStop, setAgentSchedulePaused } from '../lib/api';
 import { useFetch } from '../hooks/use-fetch';
 import { useHomeSections } from '../hooks/use-home-sections';
 import { useLiveHome, sessionRowKey, ORPHANED_LABEL, type ActivityEvent } from '../hooks/use-live-home';
@@ -95,11 +95,23 @@ type CodingAgentRow =
 
 /** Coding agents on runs: the Mac app's chats with their exact state, and any other
  *  coding agent seen through its AgentUse tool calls, so home shows them while the runs are out of sight. */
-export function CodingAgents(props: { chats: RunChatSummary[]; agents: CodingAgentActivitySummary[] }) {
+export function CodingAgents(props: { chats: RunChatSummary[]; agents: CodingAgentActivitySummary[]; onDismissed?: () => void }) {
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const rows: CodingAgentRow[] = [
     ...props.chats.map((item) => ({ kind: 'chat' as const, key: `chat:${item.project}:${item.sessionId}`, at: item.at, item })),
-    ...props.agents.map((item) => ({ kind: 'activity' as const, key: `activity:${item.project}:${item.sessionId}:${item.client}`, at: item.at, item })),
-  ].sort((a, b) => b.at - a.at);
+    ...props.agents.map((item) => ({ kind: 'activity' as const, key: `activity:${item.project}:${item.sessionId}:${item.client}:${item.at}`, at: item.at, item })),
+  ].filter((row) => !closed.has(row.key)).sort((a, b) => b.at - a.at);
+  if (rows.length === 0) return null;
+  const close = (row: Extract<CodingAgentRow, { kind: 'activity' }>) => {
+    setClosed((current) => new Set(current).add(row.key));
+    dismissCodingAgentActivity(row.item.project, row.item.sessionId, row.item.client).then(props.onDismissed, () => {
+      setClosed((current) => {
+        const next = new Set(current);
+        next.delete(row.key);
+        return next;
+      });
+    });
+  };
   return (
     <section class="group">
       <h2 class="group-title"><span>Coding agents on your runs</span><span class="count">{rows.length}</span><span class="rule"></span></h2>
@@ -126,6 +138,23 @@ export function CodingAgents(props: { chats: RunChatSummary[]; agents: CodingAge
               )}
             </div>
             <span class="now-elapsed" title={formatApprovalTime(row.at)}>{formatRelativeTime(row.at)}</span>
+            {row.kind === 'activity' && (
+              <button
+                type="button"
+                class="attn-dismiss"
+                title="Close this card. It comes back if the coding agent works on the run again."
+                aria-label={`Close ${row.item.client} on ${row.item.agentName ?? row.item.sessionId}`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  close(row);
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18" /><path d="M6 6 18 18" />
+                </svg>
+              </button>
+            )}
           </a>
         ))}
       </div>
@@ -992,7 +1021,7 @@ export default function Home() {
         {sections.isVisible('running') && running.length > 0 && <WorkingNow running={running} />}
 
         {sections.isVisible('running') && runChats.data && runChats.data.chats.length + runChats.data.agents.length > 0 && (
-          <CodingAgents chats={runChats.data.chats} agents={runChats.data.agents} />
+          <CodingAgents chats={runChats.data.chats} agents={runChats.data.agents} onDismissed={runChats.refetch} />
         )}
 
         {sections.isVisible('attention') && (

@@ -565,6 +565,20 @@ describe('coding agent activity route', () => {
     });
     expect(result.response.status).toBe(403);
   });
+
+  it('lets the person close one coding agent card, and drops a card after an hour without a call', async () => {
+    const ctx = contextStub();
+    await invokeRoute(sessionRoutes, ctx, { method: 'POST', path: '/api/sessions/session-1/agent-activity', isApi: true, body: { client: 'Codex', action: 'Read the run' } });
+    await invokeRoute(sessionRoutes, ctx, { method: 'POST', path: '/api/sessions/session-1/agent-activity', isApi: true, body: { client: 'Claude Code', action: 'Read the run' } });
+    const agents = async () => (await invokeRoute(sessionRoutes, ctx, { method: 'GET', path: '/api/run-chats', isApi: true })).json.agents.map((a: { client: string }) => a.client);
+
+    const closed = await invokeRoute(sessionRoutes, ctx, { method: 'POST', path: '/api/sessions/session-1/agent-activity/dismiss', isApi: true, body: { project: 'project-a', client: 'Codex' } });
+    expect(closed.json).toEqual({ success: true });
+    expect(await agents()).toEqual(['Claude Code']);
+
+    for (const activity of ctx.codingAgentActivity.values()) activity.at = Date.now() - 61 * 60 * 1000;
+    expect(await agents()).toEqual([]);
+  });
 });
 
 describe('run chat status route', () => {
