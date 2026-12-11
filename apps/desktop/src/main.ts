@@ -1741,7 +1741,7 @@ async function offerRestartIfBundleReplaced(asked = false): Promise<void> {
       type: "info",
       title: "Restart AgentUse",
       message: BUNDLE_REPLACED_MESSAGE,
-      detail: `Until it restarts, new tabs and windows may not load.${warning ? `\n\n${warning.detail}` : ""}`,
+      detail: `Until it restarts, new tabs and windows may not load.${warning ? `\n\n${warning.stops}` : ""}`,
       buttons: ["Restart Now", "Later"],
       defaultId: 0,
       cancelId: 1,

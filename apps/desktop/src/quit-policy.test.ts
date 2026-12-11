@@ -68,6 +68,11 @@ describe("quitWarning", () => {
 
   it("names both when the app also runs the agents", () => {
     expect(quitWarning({ ownsServer: true, busyChats: [] })?.message).toBe("Quit AgentUse? Your agents will stop.");
+    const both = quitWarning({ ownsServer: true, busyChats: ["Claude"] });
+    expect(both?.detail).toContain("press Command+W");
+    expect(both?.stops).toContain("Scheduled runs and approvals stop");
+    expect(both?.stops).toContain("A Claude chat is still working");
+    expect(both?.stops).not.toContain("Command+W");
     expect(quitWarning({ ownsServer: true, busyChats: ["Claude"] })?.message).toBe("Quit AgentUse? Your agents and Claude will stop.");
     expect(quitWarning({ ownsServer: true, busyChats: ["Pi"] })?.message).toBe("Quit AgentUse? Your agents and Pi will stop.");
   });

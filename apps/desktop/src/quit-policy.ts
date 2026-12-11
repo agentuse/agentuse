@@ -17,6 +17,8 @@ export function shouldWarnBeforeFullQuit(server: OwnedServerState | undefined): 
 export interface QuitWarning {
   message: string;
   detail: string;
+  /** What stops, without the quit dialog's own hint, for other prompts that end in a quit. */
+  stops: string;
 }
 
 const CLOSE_WINDOW_HINT = "To close only the window, press Command+W.";
@@ -37,10 +39,14 @@ export function quitWarning(state: { ownsServer: boolean; busyChats: string[] })
   const chatDetail = `${chats} still working, and quitting stops ${count === 1 ? "it" : "them"} mid-task. The chat is saved, so you can pick it up again from its run. To keep it going, wait until it finishes, or move it to Terminal with the button at the top right of its tab.`;
   const serverDetail = "This app is what runs your agents on this Mac. Scheduled runs and approvals stop until you open AgentUse again. Work in progress gets time to finish.";
   if (state.ownsServer && count > 0) {
-    return { message: `Quit AgentUse? Your agents and ${one ?? "your coding agents"} will stop.`, detail: `${serverDetail}\n\n${chatDetail}\n\n${CLOSE_WINDOW_HINT}` };
+    return withHint(`Quit AgentUse? Your agents and ${one ?? "your coding agents"} will stop.`, `${serverDetail}\n\n${chatDetail}`);
   }
-  if (count > 0) return { message: one ? `Quit AgentUse? ${one} is still working.` : "Quit AgentUse? Your coding agents are still working.", detail: `${chatDetail}\n\n${CLOSE_WINDOW_HINT}` };
-  return { message: "Quit AgentUse? Your agents will stop.", detail: `${serverDetail}\n\n${CLOSE_WINDOW_HINT}` };
+  if (count > 0) return withHint(one ? `Quit AgentUse? ${one} is still working.` : "Quit AgentUse? Your coding agents are still working.", chatDetail);
+  return withHint("Quit AgentUse? Your agents will stop.", serverDetail);
+}
+
+function withHint(message: string, stops: string): QuitWarning {
+  return { message, stops, detail: `${stops}\n\n${CLOSE_WINDOW_HINT}` };
 }
 
 export async function deferDesktopQuitAfterDrain(
