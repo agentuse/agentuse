@@ -8,6 +8,7 @@ import {
   CalendarDays,
   CircleCheck,
   Database,
+  Ellipsis,
   House,
   Menu,
   MessageSquare,
@@ -115,6 +116,9 @@ function NavIcon({ page }: { page: NavigationPage }) {
   if (page === 'stores') return <Database aria-hidden="true" strokeWidth={1.7} />;
   return <CircleCheck aria-hidden="true" strokeWidth={1.7} />;
 }
+
+/** Pages a phone reaches through More rather than its own tab. */
+const MORE_PAGES = new Set<NavigationPage | undefined>(['schedules', 'stores']);
 
 function sessionHref(session: { sessionId: string; project: string }): string {
   return `/sessions/${encodeURIComponent(session.sessionId)}?project=${encodeURIComponent(session.project)}`;
@@ -411,6 +415,20 @@ export function AppShell({ children }: { children: ComponentChildren }) {
     );
   };
 
+  const tabbarItem = (page: NavigationPage, label: string) => {
+    const active = currentPage === page && !drawerOpen;
+    const badge = page === 'approvals' && pending > 0 ? pending : null;
+    const running = page === 'sessions' ? shellSessions.running : 0;
+    return (
+      <a class={`mobile-tabbar-item${active ? ' is-active' : ''}`} href={navHref(page)} aria-current={active ? 'page' : undefined}>
+        <NavIcon page={page} />
+        <span>{label}</span>
+        {running > 0 && <span class="mobile-tabbar-dot" aria-label={`${running} running`} />}
+        {badge !== null && <span class="mobile-tabbar-badge" aria-label={`${badge} pending`}>{badge > 99 ? '99+' : badge}</span>}
+      </a>
+    );
+  };
+
   const recentSessions = sidebarCollapsed && !isMobile ? [] : shellSessions.recent;
 
   if (inPanel) {
@@ -440,7 +458,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
         ) : (
           <>
             <button
-              ref={menuButtonRef}
+              {...(isMobile ? {} : { ref: menuButtonRef })}
               type="button"
               class="toolbar-button mobile-menu-button"
               aria-label={drawerOpen ? 'Close navigation' : 'Open navigation'}
@@ -545,6 +563,24 @@ export function AppShell({ children }: { children: ComponentChildren }) {
       </aside>
 
       <div class="app-route">{children}</div>
+
+      {isMobile && (
+        <nav class="mobile-tabbar" aria-label="AgentUse">
+          {tabbarItem('home', 'Home')}
+          {tabbarItem('sessions', 'Sessions')}
+          {tabbarItem('agents', 'Agents')}
+          {tabbarItem('approvals', 'Approvals')}
+          <button
+            ref={menuButtonRef}
+            type="button"
+            class={`mobile-tabbar-item${drawerOpen || MORE_PAGES.has(currentPage) || pathname === '/settings' ? ' is-active' : ''}`}
+            aria-label={drawerOpen ? 'Close navigation' : 'More'}
+            aria-expanded={drawerOpen}
+            aria-controls="app-sidebar"
+            onClick={() => setDrawerOpen((open) => !open)}
+          ><Ellipsis aria-hidden="true" strokeWidth={1.7} /><span>More</span></button>
+        </nav>
+      )}
 
       {sidePanelHref && (
         <aside class="side-panel" aria-label="Side pane">

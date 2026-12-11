@@ -1,5 +1,6 @@
 import type { ComponentChildren, ComponentProps } from 'preact';
-import { ArrowLeft, PanelRight, Search } from 'lucide-preact';
+import { useEffect, useState } from 'preact/hooks';
+import { ArrowLeft, PanelRight, Search, SlidersHorizontal } from 'lucide-preact';
 import { openAgentPalette } from './agent-palette';
 import { usePaneState, togglePane } from '../lib/pane';
 import { useDeveloperDebug } from '../hooks/use-developer-debug';
@@ -163,6 +164,38 @@ export function PageTabs({ cta, tabs = [], active, onSelect, end, label = 'Views
         </div>
       )}
       {end && <div class="page-tabs-end">{end}</div>}
+    </div>
+  );
+}
+
+/**
+ * A page's secondary filters. Wide screens show them inline, as if this
+ * wrapper were not there; a phone folds them behind one Filters button that
+ * opens them as a sheet from the bottom. Search stays outside, always visible.
+ */
+export function FilterSheet({ count = 0, children, class: extra }: { count?: number | undefined; children: ComponentChildren; class?: string | undefined }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+  return (
+    <div class={`filter-sheet${open ? ' is-open' : ''}${extra ? ` ${extra}` : ''}`}>
+      <button type="button" class="filter-sheet-toggle" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <SlidersHorizontal aria-hidden="true" strokeWidth={1.8} />
+        Filters
+        {count > 0 && <span class="filter-sheet-count" aria-label={`${count} on`}>{count}</span>}
+      </button>
+      <button type="button" class="filter-sheet-scrim" aria-label="Close filters" tabIndex={-1} onClick={() => setOpen(false)} />
+      <div class="filter-sheet-body" role={open ? 'dialog' : undefined} aria-modal={open ? 'true' : undefined} aria-label="Filters">
+        <div class="filter-sheet-head">
+          <h2 class="filter-sheet-title">Filters</h2>
+          <button type="button" class="filter-sheet-done" onClick={() => setOpen(false)}>Done</button>
+        </div>
+        <div class="filter-sheet-fields">{children}</div>
+      </div>
     </div>
   );
 }

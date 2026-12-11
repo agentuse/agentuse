@@ -307,6 +307,12 @@ main[tabindex="-1"]:focus,
 .toolbar-button:disabled { opacity: 0.3; cursor: default; }
 .toolbar-button svg { width: 18px; height: 18px; }
 .toolbar-drag-region { align-self: stretch; flex: 1; }
+.mobile-tabbar { display: none; }
+
+/* Filters a phone folds into a sheet (FilterSheet); wide screens lay its
+   children out inline, as if the wrapper were not there. */
+.filter-sheet, .filter-sheet-body, .filter-sheet-fields { display: contents; }
+.filter-sheet-toggle, .filter-sheet-scrim, .filter-sheet-head, .filter-sheet-only { display: none; }
 .toolbar-button.is-on { background: var(--well); color: var(--fg); }
 .mobile-brand { display: none; color: var(--fg); text-decoration: none; }
 

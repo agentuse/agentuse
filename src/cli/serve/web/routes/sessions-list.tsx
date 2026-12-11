@@ -15,7 +15,7 @@ import { useSessionsStream } from '../hooks/use-sessions-stream';
 import { useTitle } from '../hooks/use-title';
 import { Loading } from '../components/loading';
 import { PushBell } from '../components/push-bell';
-import { AgentAvatar, Card, PageHead, PageTabs, PageWell, StatusPill, type PageTab, type Tone } from '../components/page-chrome';
+import { AgentAvatar, Card, FilterSheet, PageHead, PageTabs, PageWell, StatusPill, type PageTab, type Tone } from '../components/page-chrome';
 import { DashboardSelect, type DashboardSelectOption } from '../components/dashboard-select';
 import { AgentFilterSelect } from '../components/agent-filter-select';
 import { LogContent } from '../components/content';
@@ -931,6 +931,16 @@ export default function SessionsList() {
   const windowOptions = [...WINDOWS, ...(EXTRA_WINDOWS.includes(win) ? [win] : [])]
     .map((value) => ({ value, label: WINDOW_LABELS[value] ?? value }));
 
+  const windowSelect = (
+    <div class="sessions-select sessions-window">
+      <DashboardSelect
+        ariaLabel="Time window"
+        value={win}
+        options={windowOptions}
+        onChange={(value) => location.route(withParam({ window: value }))}
+      />
+    </div>
+  );
   const head = (
     <PageHead
       title="Sessions"
@@ -950,32 +960,25 @@ export default function SessionsList() {
       )}
       tabs={statusTabs}
       active={statusFilter || 'all'}
-      end={(
-        <div class="sessions-select sessions-window">
-          <DashboardSelect
-            ariaLabel="Time window"
-            value={win}
-            options={windowOptions}
-            onChange={(value) => location.route(withParam({ window: value }))}
-          />
-        </div>
-      )}
+      end={windowSelect}
     />
   );
 
   // Which runs (search, agent, who, order) sit above both panes; what state
   // they ended in is the tab row. They all narrow the same list.
+  const sheetFilterCount = [
+    followedCount > 0 && !agentFilter && !followingOn,
+    win !== defaultWin,
+    Boolean(agentFilter),
+    sortParam !== undefined,
+    triageFilter !== '',
+  ].filter(Boolean).length + advancedFilterCount;
+
+  // Which runs (search, agent, who, order) sit above both panes; what state
+  // they ended in is the tab row. They all narrow the same list. On a phone
+  // everything but search folds into the Filters sheet, the time window too.
   const tools = (
     <div class="sessions-tools" role="search" aria-label="Filter sessions">
-      {followedCount > 0 && !agentFilter && (
-        <div class="sessions-seg" role="group" aria-label="Which agents">
-          <a class={`sessions-seg-i${followingOn ? ' is-on' : ''}`} href={withParam({ who: '' })} aria-current={followingOn ? 'true' : undefined}>
-            <Star class="sessions-seg-star" aria-hidden="true" strokeWidth={1.8} fill="currentColor" />
-            Following <span class="sessions-seg-n">{followedCount}</span>
-          </a>
-          <a class={`sessions-seg-i${followingOn ? '' : ' is-on'}`} href={withParam({ who: 'all' })} aria-current={followingOn ? undefined : 'true'}>All agents</a>
-        </div>
-      )}
       <label class="sessions-search">
         <Search aria-hidden="true" strokeWidth={1.8} />
         <input
@@ -988,51 +991,63 @@ export default function SessionsList() {
         />
         {!narrow && <kbd>/</kbd>}
       </label>
-      <AgentFilterSelect options={agentOptions} value={agentFilter ?? ''} onChange={commitAgent} />
-      <div class="sessions-select sessions-sort">
-        <DashboardSelect
-          ariaLabel="Sort by"
-          value={sortParam ?? ''}
-          options={SORTS}
-          onChange={(value) => location.route(withParam({ sort: value }))}
-        />
-      </div>
-      {/* Triage, not status, so it composes with the tabs: the counts drop the
-          waved-off runs while it is on. Only a run that ended badly can be
-          dismissed, so it stays out of the Running and Done views, and shows
-          regardless while any triage filter is on, including the `dismissed`
-          one the URL can still ask for, so no filter is ever applied by a
-          control the reader cannot see. */}
-      {(hasDismissals(statusFilter) || triageFilter !== '') && (
-        <a
-          class={`sessions-check${triageFilter !== '' ? ' is-on' : ''}`}
-          href={withParam({ triage: hideDismissed ? '' : 'undismissed' })}
-          role="switch"
-          aria-checked={hideDismissed}
-          title={onlyDismissed
-            ? 'Showing only runs already reviewed and waved off'
-            : 'Hide runs already reviewed and waved off'}
-        >
-          <span class="sessions-check-box" aria-hidden="true" />
-          {onlyDismissed ? 'Only dismissed' : 'Hide dismissed'}
-        </a>
-      )}
-      <details class="sessions-more" open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}>
-        <summary>
-          <ListFilter aria-hidden="true" strokeWidth={1.8} />
-          More filters{advancedFilterCount > 0 && <span class="sessions-more-n">{advancedFilterCount}</span>}
-        </summary>
-        <div class="sessions-more-grid">
-          <div class="sessions-field">
-            <span class="sessions-field-label">Trigger</span>
-            <DashboardSelect ariaLabel="Trigger" value={triggerFilter} options={TRIGGER_OPTIONS} onChange={(value) => location.route(withParam({ trigger: value }))} />
+      <FilterSheet count={sheetFilterCount} class="sessions-filter-sheet">
+        {followedCount > 0 && !agentFilter && (
+          <div class="sessions-seg" role="group" aria-label="Which agents">
+            <a class={`sessions-seg-i${followingOn ? ' is-on' : ''}`} href={withParam({ who: '' })} aria-current={followingOn ? 'true' : undefined}>
+              <Star class="sessions-seg-star" aria-hidden="true" strokeWidth={1.8} fill="currentColor" />
+              Following <span class="sessions-seg-n">{followedCount}</span>
+            </a>
+            <a class={`sessions-seg-i${followingOn ? '' : ' is-on'}`} href={withParam({ who: 'all' })} aria-current={followingOn ? undefined : 'true'}>All agents</a>
           </div>
-          <div class="sessions-field">
-            <span class="sessions-field-label">Mock runs</span>
-            <DashboardSelect ariaLabel="Mock runs" value={mockFilter} options={MOCK_OPTIONS} onChange={(value) => location.route(withParam({ mock: value }))} />
-          </div>
+        )}
+        <div class="filter-sheet-only">{windowSelect}</div>
+        <AgentFilterSelect options={agentOptions} value={agentFilter ?? ''} onChange={commitAgent} />
+        <div class="sessions-select sessions-sort">
+          <DashboardSelect
+            ariaLabel="Sort by"
+            value={sortParam ?? ''}
+            options={SORTS}
+            onChange={(value) => location.route(withParam({ sort: value }))}
+          />
         </div>
-      </details>
+        {/* Triage, not status, so it composes with the tabs: the counts drop the
+            waved-off runs while it is on. Only a run that ended badly can be
+            dismissed, so it stays out of the Running and Done views, and shows
+            regardless while any triage filter is on, including the `dismissed`
+            one the URL can still ask for, so no filter is ever applied by a
+            control the reader cannot see. */}
+        {(hasDismissals(statusFilter) || triageFilter !== '') && (
+          <a
+            class={`sessions-check${triageFilter !== '' ? ' is-on' : ''}`}
+            href={withParam({ triage: hideDismissed ? '' : 'undismissed' })}
+            role="switch"
+            aria-checked={hideDismissed}
+            title={onlyDismissed
+              ? 'Showing only runs already reviewed and waved off'
+              : 'Hide runs already reviewed and waved off'}
+          >
+            <span class="sessions-check-box" aria-hidden="true" />
+            {onlyDismissed ? 'Only dismissed' : 'Hide dismissed'}
+          </a>
+        )}
+        <details class="sessions-more" open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}>
+          <summary>
+            <ListFilter aria-hidden="true" strokeWidth={1.8} />
+            More filters{advancedFilterCount > 0 && <span class="sessions-more-n">{advancedFilterCount}</span>}
+          </summary>
+          <div class="sessions-more-grid">
+            <div class="sessions-field">
+              <span class="sessions-field-label">Trigger</span>
+              <DashboardSelect ariaLabel="Trigger" value={triggerFilter} options={TRIGGER_OPTIONS} onChange={(value) => location.route(withParam({ trigger: value }))} />
+            </div>
+            <div class="sessions-field">
+              <span class="sessions-field-label">Mock runs</span>
+              <DashboardSelect ariaLabel="Mock runs" value={mockFilter} options={MOCK_OPTIONS} onChange={(value) => location.route(withParam({ mock: value }))} />
+            </div>
+          </div>
+        </details>
+      </FilterSheet>
     </div>
   );
 

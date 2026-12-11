@@ -86,6 +86,7 @@
 
 /* ---------- filter row ---------- */
 .page-sessions .sessions-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sessions-tools .sessions-seg { order: -1; }
 .page-sessions .sessions-seg {
   flex: none;
   display: inline-flex;

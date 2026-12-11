@@ -13,6 +13,7 @@ import './styles/pages/approvals.css';
 import './styles/pages/schedules.css';
 import './styles/pages/stores.css';
 import './styles/pages/settings.css';
+import './styles/phone.css';
 
 initPushNavigation();
 initSystemThemeSync();
