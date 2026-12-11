@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterAll, afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import * as realChildProcess from 'child_process';
 import { cpSync, mkdirSync, writeFileSync } from 'fs';
 import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'fs/promises';
@@ -8,11 +8,19 @@ import { tmpdir } from 'os';
 
 // Stand-in for `git clone`: copies the fixture repo into the clone target, so
 // remote sources are exercised without the network.
+//
+// Copy the real exports before mocking: Bun rebinds the `realChildProcess`
+// namespace to the mock, so calling through it would recurse into the mock
+// forever. The mock is also process-wide, so put the real module back after
+// this file; otherwise any later `execFileSync('ps', ...)` in a whole-suite
+// `bun test` spins at full CPU.
+const realChildProcessExports = { ...realChildProcess };
+const realExecFileSync = realChildProcess.execFileSync;
 let fixtureRepo = '';
 mock.module('child_process', () => ({
-  ...realChildProcess,
+  ...realChildProcessExports,
   execFileSync: (command: string, args: string[], options?: realChildProcess.ExecFileSyncOptions) => {
-    if (command !== 'git') return realChildProcess.execFileSync(command, args, options);
+    if (command !== 'git') return realExecFileSync(command, args, options);
     const target = args[args.length - 1];
     cpSync(fixtureRepo, target, { recursive: true });
     mkdirSync(join(target, '.git'), { recursive: true });
@@ -22,6 +30,10 @@ mock.module('child_process', () => ({
 }));
 
 const { add } = await import('../src/cli/add');
+
+afterAll(() => {
+  mock.module('child_process', () => realChildProcessExports);
+});
 
 describe('agentuse add from a remote repo', () => {
   let projectDir: string;
