@@ -31,7 +31,7 @@ import { buildAutonomousAgentPrompt } from './prompt';
 import { isCodeModeEnabled } from './code-mode';
 import { createSessionAndMessage } from './session-helper';
 import { classifyFailure } from './failure';
-import { bindToolsToSnapshot, createToolsSnapshot } from './tool-snapshot';
+import { bindToolsToSnapshot, createToolsSnapshot, refreshStaleToolsSnapshot } from './tool-snapshot';
 import { REPORT_OUTCOME_TOOL } from '../tools/report-outcome.js';
 import { rehydrateMessages, ensureTrailingUserTurn, type SessionManager } from '../session';
 import type { AssistantTokens } from '../session/usage';
@@ -443,6 +443,14 @@ async function prepareOwnedAgentExecution(
         logger.warn(
           `Session ${sessionID} had no tools snapshot; rebuilt it from the current agent definition for this continuation`
         );
+      }
+      const refreshed = refreshStaleToolsSnapshot(snapshot, tools);
+      if (refreshed) {
+        snapshot = refreshed;
+        if (typeof sessionManager.writeToolsSnapshot === 'function') {
+          await sessionManager.writeToolsSnapshot(sessionID, agentId, snapshot);
+        }
+        logger.warn(`Session ${sessionID} paused under an older tool-schema format; rebuilt its tool schemas from the current build for this continuation`);
       }
       if (adoptAgentVersion) {
         // The new version's tools, plus stubs for any the run already knew

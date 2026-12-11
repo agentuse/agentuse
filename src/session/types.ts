@@ -436,6 +436,8 @@ export type ToolStateError = {
 export type ToolState = ToolStatePending | ToolStateRunning | ToolStateCompleted | ToolStateError;
 
 export interface ToolsSnapshot {
+  /** Serializer version that wrote the schemas; absent on snapshots written before versioning. */
+  schemaVersion?: number;
   tools: Array<{
     name: string;
     description?: string;

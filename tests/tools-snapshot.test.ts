@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { asSchema, jsonSchema } from 'ai';
 import { z } from 'zod';
-import { bindToolsToSnapshot, createToolsSnapshot } from '../src/runner/tool-snapshot';
+import { bindToolsToSnapshot, createToolsSnapshot, refreshStaleToolsSnapshot, TOOLS_SNAPSHOT_SCHEMA_VERSION } from '../src/runner/tool-snapshot';
 import { createAwaitHumanTool } from '../src/tools/await-human';
 
 describe('tools snapshot', () => {
@@ -88,6 +88,27 @@ describe('tools snapshot', () => {
 
     expect(schema.properties.blocks.items.additionalProperties).toBe(true);
     expect(schema.additionalProperties).toBe(false);
+  });
+
+  it('rebuilds schemas of a snapshot written by an older serializer, keeping its tool list', () => {
+    const tools = { await_human: createAwaitHumanTool() } as any;
+    const fresh = createToolsSnapshot(tools);
+    const closedBlocks = JSON.parse(JSON.stringify(fresh.tools[0]));
+    closedBlocks.inputSchema.properties.blocks.items.additionalProperties = false;
+    const stale = {
+      tools: [
+        { ...closedBlocks, description: 'saved description' },
+        { name: 'removed_tool', inputSchema: { type: 'object', properties: { a: { type: 'string' } } } },
+      ],
+    };
+
+    const refreshed = refreshStaleToolsSnapshot(stale, tools)!;
+    expect(refreshed.schemaVersion).toBe(TOOLS_SNAPSHOT_SCHEMA_VERSION);
+    expect(refreshed.tools.map((t) => t.name)).toEqual(['await_human', 'removed_tool']);
+    expect(refreshed.tools[0].description).toBe('saved description');
+    expect((refreshed.tools[0].inputSchema as any).properties.blocks.items.additionalProperties).toBe(true);
+    expect(refreshed.tools[1]).toEqual(stale.tools[1]);
+    expect(refreshStaleToolsSnapshot(fresh, tools)).toBeNull();
   });
 
   it('preserves optional-field guidance and constraints across resume', () => {

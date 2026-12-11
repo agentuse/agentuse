@@ -151,24 +151,53 @@ function isUsableInputSchema(schema: unknown): boolean {
     typeof (schema as { type?: unknown }).type === 'string';
 }
 
+/**
+ * Bump when serializeInputSchema changes what it writes. A suspended run whose
+ * snapshot is older gets its schemas rebuilt on resume, so a serializer bug
+ * fixed after it paused no longer rejects its tool calls (version 1: Zod
+ * passthrough objects stopped being snapshotted as closed).
+ */
+export const TOOLS_SNAPSHOT_SCHEMA_VERSION = 1;
+
+function snapshotInputSchema(name: string, tool: any): unknown {
+  const inputSchema = serializeInputSchema(tool.inputSchema);
+  if (isUsableInputSchema(inputSchema)) return inputSchema;
+  logger.warn(
+    `Tool "${name}" snapshotted to an unusable input schema (no top-level "type"); ` +
+    `substituting a permissive object schema so the session can still resume. ` +
+    `serializeInputSchema does not understand this tool's schema shape.`
+  );
+  return { type: 'object', additionalProperties: true };
+}
+
 export function createToolsSnapshot(tools: ToolSet): ToolsSnapshot {
   return {
+    schemaVersion: TOOLS_SNAPSHOT_SCHEMA_VERSION,
     tools: Object.entries(tools).map(([name, tool]: [string, any]) => {
-      let inputSchema = serializeInputSchema(tool.inputSchema);
-      if (!isUsableInputSchema(inputSchema)) {
-        logger.warn(
-          `Tool "${name}" snapshotted to an unusable input schema (no top-level "type"); ` +
-          `substituting a permissive object schema so the session can still resume. ` +
-          `serializeInputSchema does not understand this tool's schema shape.`
-        );
-        inputSchema = { type: 'object', additionalProperties: true };
-      }
       return {
         name,
         ...(tool.description && { description: tool.description }),
-        inputSchema
+        inputSchema: snapshotInputSchema(name, tool)
       };
     })
+  };
+}
+
+/**
+ * A snapshot written by an older serializer, with the schemas of tools the
+ * agent still has rebuilt from today's code. The tool list and descriptions
+ * stay as saved; removed tools keep their saved schema. Null when the
+ * snapshot is current.
+ */
+export function refreshStaleToolsSnapshot(snapshot: ToolsSnapshot, currentTools: ToolSet): ToolsSnapshot | null {
+  if ((snapshot.schemaVersion ?? 0) >= TOOLS_SNAPSHOT_SCHEMA_VERSION) return null;
+  const current = currentTools as Record<string, any>;
+  return {
+    ...snapshot,
+    schemaVersion: TOOLS_SNAPSHOT_SCHEMA_VERSION,
+    tools: snapshot.tools.map((tool) =>
+      current[tool.name] ? { ...tool, inputSchema: snapshotInputSchema(tool.name, current[tool.name]) } : tool
+    ),
   };
 }
 
