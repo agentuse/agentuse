@@ -10,7 +10,7 @@
 .page-approval-detail.session-page main.page-well { width: auto; margin: 0; padding: 24px; }
 .page-approval-detail.session-page header:not(.topbar) { margin: 0; }
 .page-approval-detail.session-page .page-head-title { margin: 0; font-size: 26px; }
-.page-approval-detail.session-page .page-head a,
+.page-approval-detail.session-page .page-head a:not(.page-head-back),
 .page-approval-detail.session-page .page-tabs a,
 .page-approval-detail.session-page .ui-card-head a { border-bottom: 0; }
 .page-approval-detail.session-page .ui-link { border-bottom: 0; color: var(--spot); }

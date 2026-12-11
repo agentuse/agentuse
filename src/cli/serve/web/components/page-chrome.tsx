@@ -60,17 +60,17 @@ export function PageHead({ title, subtitle, backHref, onBack, backLabel = 'Back'
       <h1 class="page-head-title">
         <span class="page-head-name">{title}</span>
         {subtitle !== undefined && subtitle !== null && subtitle !== false && (
-          <>
+          <span class="page-head-meta">
             <span class="page-head-dot" aria-hidden="true">•</span>
             <span class="page-head-sub">{subtitle}</span>
-          </>
+          </span>
         )}
       </h1>
       <div class="page-head-end">
         {status}
         {actions}
         {search && <SearchBox />}
-        <PaneToggle />
+        {!isDesktopApp() && <PaneToggle />}
       </div>
     </header>
   );
@@ -86,15 +86,20 @@ export function SearchBox() {
   );
 }
 
+/** The Mac app draws the pane toggle in its title strip instead of each page head. */
+function isDesktopApp(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.agentuseDesktop);
+}
+
 /** Shows or hides the side pane. Hidden when there is no pane to show. */
-export function PaneToggle() {
+export function PaneToggle({ class: extra = 'page-icon-button' }: { class?: string | undefined } = {}) {
   const pane = usePaneState();
   if (!pane.available) return null;
   const label = pane.open ? 'Hide side pane' : 'Show side pane';
   return (
     <button
       type="button"
-      class={`page-icon-button page-pane-toggle${pane.open ? ' is-on' : ''}`}
+      class={`${extra} page-pane-toggle${pane.open ? ' is-on' : ''}`}
       aria-label={label}
       aria-pressed={pane.open}
       title={IS_APPLE ? `${label} (⇧⌘B)` : label}

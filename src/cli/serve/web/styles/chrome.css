@@ -307,6 +307,7 @@ main[tabindex="-1"]:focus,
 .toolbar-button:disabled { opacity: 0.3; cursor: default; }
 .toolbar-button svg { width: 18px; height: 18px; }
 .toolbar-drag-region { align-self: stretch; flex: 1; }
+.toolbar-button.is-on { background: var(--well); color: var(--fg); }
 .mobile-brand { display: none; color: var(--fg); text-decoration: none; }
 
 /* ---------------- side pane (browser) ----------------
@@ -496,6 +497,19 @@ main[tabindex="-1"]:focus,
   color: var(--ink);
 }
 .page-head-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-head-meta { min-width: 0; display: flex; align-items: baseline; gap: inherit; }
+/* A detail page's name is the one thing to read: it wraps instead of being cut,
+   and the "run 11:01 AM" part drops to the next line whole. */
+.page-head.is-detail .page-head-title { flex-wrap: wrap; row-gap: 2px; }
+.page-head.is-detail .page-head-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.page-head.is-detail .page-head-meta { flex: none; }
+.page-head.is-detail .page-head-sub { overflow: visible; }
 .page-head-dot { flex: 0 0 auto; color: var(--line-strong); font-size: 18px; transform: translateY(-3px); }
 .page-head-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: var(--weight-medium); }
 /* A list page leads with the section name quieter than what it holds. */

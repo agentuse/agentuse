@@ -26,6 +26,7 @@ import { MachineSwitcher } from './cloud-gate';
 import type { DesktopBrowserPaneState } from './debug-prompt-button';
 import { isPanelHref, onOpenInMainRequest, onSidePanelRequest, openInMain } from '../lib/side-panel';
 import { onPaneToggle, setPaneState } from '../lib/pane';
+import { PaneToggle } from './page-chrome';
 
 const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 /** Expanded (labels + recent runs) is the opt-in; the icon rail is the default. */
@@ -434,6 +435,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
             <button type="button" class="toolbar-button" aria-label="Back" disabled={!navigationState.canGoBack} onClick={() => window.agentuseDesktop?.goBack?.()}><ArrowLeft aria-hidden="true" strokeWidth={1.7} /></button>
             <button type="button" class="toolbar-button" aria-label="Forward" disabled={!navigationState.canGoForward} onClick={() => window.agentuseDesktop?.goForward?.()}><ArrowRight aria-hidden="true" strokeWidth={1.7} /></button>
             <span class="toolbar-drag-region" aria-hidden="true" />
+            <PaneToggle class="toolbar-button" />
           </>
         ) : (
           <>
