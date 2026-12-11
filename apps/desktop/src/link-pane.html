@@ -11,168 +11,223 @@
       font-weight: 100 900;
       font-style: normal;
     }
+    /* The dashboard's tokens (app.css), so the pane reads as part of the same page. */
     :root {
       color-scheme: light dark;
       --sans: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
-      --bg: light-dark(#f8fafc, #16181b);
-      --tab-active: light-dark(#ffffff, #0f1113);
-      --fg: light-dark(#0f172a, #f4f5f6);
-      --muted: light-dark(#64748b, rgba(255, 255, 255, 0.55));
-      --line: light-dark(#e5e7eb, rgba(255, 255, 255, 0.1));
-      --hover: light-dark(rgba(15, 23, 42, 0.06), rgba(255, 255, 255, 0.08));
-      --field: light-dark(#ffffff, rgba(255, 255, 255, 0.06));
-      --focus: light-dark(#2563eb, #60a5fa);
-      --tabs-height: 36px;
-      --toolbar-height: 40px;
+      --chrome: light-dark(#faf9f5, #141412);
+      --well: light-dark(#f1efe8, #181715);
+      --surface: light-dark(#ffffff, #1f1e1b);
+      --hover: light-dark(#e9e6dd, #272622);
+      --ink: light-dark(#1a1a18, #f1efe8);
+      --dim: light-dark(#3a3934, #d3d0c5);
+      --faint: light-dark(#666253, #a29e90);
+      --hint: light-dark(#8f8a7a, #7d796c);
+      --line: light-dark(#e3dfd4, #2b2a26);
+      --line-strong: light-dark(#cac5b7, #3d3b35);
+      --spot: light-dark(#15703f, #5cbf86);
+      --waiting: light-dark(#8a4b00, #f0b45a);
+      --running: light-dark(#1d5b9e, #86b4ea);
+      --terminal: light-dark(#ffffff, #1c1c1a);
+      /* Kept in step with link-pane.ts, which places the page inside the card. */
+      --title-strip: 40px;
+      --gutter: 6px;
+      --margin: 12px;
+      --card-radius: 14px;
+      --tab-row: 41px;
+      --toolbar: 49px;
     }
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }
     body {
       display: grid;
-      grid-template-columns: 5px minmax(0, 1fr);
-      grid-template-rows: var(--tabs-height) var(--toolbar-height) 1px minmax(0, 1fr);
-      background: var(--bg);
-      color: var(--fg);
-      font: 12.5px/1.2 var(--sans);
+      grid-template-columns: var(--gutter) minmax(0, 1fr) var(--margin);
+      grid-template-rows: var(--title-strip) minmax(0, 1fr) var(--margin);
+      background: var(--chrome);
+      color: var(--ink);
+      font: 13px/1.2 var(--sans);
       -webkit-font-smoothing: antialiased;
       user-select: none;
       overflow: hidden;
     }
     button { font: inherit; color: inherit; }
     [hidden] { display: none !important; }
+    svg { flex: none; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+    /* The pane's share of the title strip: paper the window drags by, as on the dashboard's side. */
+    .title-strip { grid-column: 1 / -1; grid-row: 1; -webkit-app-region: drag; }
     .gutter {
-      grid-row: 1 / -1;
       grid-column: 1;
+      grid-row: 2;
+      display: grid;
+      place-items: center;
       cursor: col-resize;
-      border-left: 1px solid var(--line);
       -webkit-app-region: no-drag;
     }
-    .gutter:hover, .gutter.dragging { border-left: 2px solid var(--focus); }
-    .tabs {
+    .gutter::after { content: ""; width: 3px; height: 36px; border-radius: 2px; background: var(--line-strong); transition: background 120ms ease; }
+    .gutter:hover::after, .gutter.dragging::after { background: var(--spot); }
+    .card {
       grid-column: 2;
+      grid-row: 2;
+      display: grid;
+      grid-template-rows: var(--tab-row) var(--toolbar) minmax(0, 1fr);
+      min-width: 0;
+      min-height: 0;
+      border: 1px solid var(--line);
+      border-radius: var(--card-radius);
+      background: var(--surface);
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgba(26, 26, 24, 0.04), 0 12px 32px rgba(26, 26, 24, 0.05);
+    }
+    .tabs {
       display: flex;
       align-items: flex-end;
       gap: 2px;
-      padding: 0 12px 0 4px;
-      -webkit-app-region: drag;
       min-width: 0;
+      padding: 8px 8px 0;
+      background: var(--well);
+      box-shadow: inset 0 -1px 0 var(--line);
     }
     .tab-list { display: flex; align-items: flex-end; gap: 2px; min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
     .tab-list::-webkit-scrollbar { display: none; }
     .tab {
+      position: relative;
       display: flex;
       align-items: center;
-      gap: 6px;
-      flex: 0 1 180px;
-      min-width: 108px;
-      height: 30px;
-      padding: 0 4px 0 10px;
-      border: 1px solid transparent;
-      border-bottom: 0;
+      gap: 8px;
+      flex: 0 1 220px;
+      min-width: 112px;
+      height: 33px;
+      padding: 0 6px 1px 10px;
       border-radius: 8px 8px 0 0;
       background: transparent;
-      color: var(--muted);
+      color: var(--faint);
+      font-size: 12.5px;
       cursor: default;
-      -webkit-app-region: no-drag;
     }
-    .tab:hover { background: var(--hover); }
-    .tab[aria-selected="true"] { background: var(--tab-active); border-color: var(--line); color: var(--fg); }
-    .tab-icon { flex: none; width: 14px; height: 14px; border-radius: 3px; }
-    .tab-icon.placeholder { background: var(--line); }
-    .tab-icon.spinner { border: 1.5px solid var(--line); border-top-color: var(--focus); border-radius: 50%; animation: spin 0.8s linear infinite; }
+    .tab:hover { background: var(--hover); color: var(--ink); }
+    /* Every tab overlaps the row's hairline, so the active one joins the card below it. */
+    .tab[aria-selected="true"] { background: var(--surface); color: var(--ink); }
+    .tab-icon { flex: none; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 3px; color: var(--faint); }
+    .tab-icon svg { width: 14px; height: 14px; stroke-width: 1.7; }
+    .tab-icon.dashboard { color: var(--spot); }
+    .tab-icon.spinner { border: 1.5px solid var(--line-strong); border-top-color: var(--running); border-radius: 50%; animation: spin 0.8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
     .tab-icon.chat-done, .tab-icon.chat-needs-you { width: 8px; height: 8px; margin: 0 3px; border-radius: 50%; }
-    .tab-icon.chat-done { background: #2da44e; }
-    .tab-icon.chat-needs-you { background: #d4a72c; }
-    .tab-pin { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .tab-icon.chat-done { background: var(--spot); }
+    .tab-icon.chat-needs-you { background: var(--waiting); }
+    .tab-pin { width: 11px; height: 11px; stroke-width: 2; color: var(--faint); }
     .tab-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
     .icon-button {
       display: inline-grid;
       place-items: center;
       flex: none;
-      width: 26px;
-      height: 26px;
+      width: 32px;
+      height: 32px;
       padding: 0;
       border: 0;
-      border-radius: 6px;
+      border-radius: 8px;
       background: transparent;
-      color: var(--muted);
+      color: var(--dim);
       -webkit-app-region: no-drag;
     }
-    .icon-button:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
-    .icon-button:disabled { opacity: 0.35; }
-    .icon-button:focus-visible, .tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-    .icon-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .tab .icon-button { width: 18px; height: 18px; border-radius: 4px; opacity: 0; }
-    .tab .icon-button svg { width: 11px; height: 11px; }
-    .tab:hover .icon-button, .tab[aria-selected="true"] .icon-button { opacity: 1; }
-    .new-tab { align-self: center; margin-top: 4px; }
+    .icon-button:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+    .icon-button:disabled { color: var(--hint); opacity: 0.6; }
+    .icon-button:focus-visible, .tab:focus-visible { outline: 2px solid var(--spot); outline-offset: -2px; }
+    .icon-button svg { width: 16px; height: 16px; stroke-width: 1.9; }
+    .tab .icon-button { width: 20px; height: 20px; border-radius: 5px; color: var(--hint); }
+    .tab .icon-button svg { width: 12px; height: 12px; stroke-width: 2; }
+    .tabs > .icon-button { width: 30px; height: 30px; margin-bottom: 2px; }
+    .tabs > .icon-button svg { width: 15px; height: 15px; stroke-width: 2; }
     .spacer { flex: 1; align-self: stretch; }
-    /* Centred where the dashboard toolbar's Show button sits, so it reads as one control. */
-    .close-pane { align-self: center; width: 32px; height: 32px; margin-top: 8px; border-radius: 7px; }
-    .close-pane svg { width: 18px; height: 18px; stroke-width: 1.7; }
     .toolbar {
-      grid-column: 2;
       display: flex;
       align-items: center;
-      gap: 2px;
-      padding: 0 8px 0 6px;
-      background: var(--tab-active);
+      gap: 4px;
+      min-width: 0;
+      padding: 0 10px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
     }
+    .address-field {
+      flex: 1;
+      min-width: 0;
+      height: 32px;
+      margin: 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      border-radius: 8px;
+      background: var(--well);
+      color: var(--faint);
+    }
+    .address-field:focus-within { background: var(--surface); box-shadow: inset 0 0 0 1px var(--spot), 0 0 0 3px color-mix(in srgb, var(--spot) 18%, transparent); }
+    .address-field svg { width: 14px; height: 14px; stroke-width: 1.7; }
     .address {
       flex: 1;
       min-width: 0;
-      height: 28px;
-      margin: 0 6px;
-      padding: 0 10px;
-      border: 1px solid var(--line);
-      border-radius: 7px;
-      background: var(--field);
-      color: var(--fg);
-      font: 12.5px var(--sans);
+      height: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--dim);
+      font: 13px var(--sans);
       outline: none;
+      text-overflow: ellipsis;
       user-select: text;
     }
-    .address:focus { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 20%, transparent); }
-    .rule { grid-column: 2; background: var(--line); }
-    .empty { grid-column: 2; display: grid; place-items: center; color: var(--muted); background: var(--tab-active); }
+    .address::placeholder { color: var(--hint); }
+    /* What shows behind a page, so a page that has not painted yet, and the
+       corners its rounding leaves, match it. */
+    .page { grid-row: 3; grid-column: 1; min-height: 0; background: #ffffff; }
+    body.dashboard-tab .page { background: var(--surface); }
+    body.terminal-tab .page { background: var(--terminal); }
+    .empty { display: grid; place-items: center; color: var(--faint); background: var(--surface); }
     /* A dashboard tab is AgentUse itself: nothing to go back to, type or open elsewhere. */
-    body.dashboard-tab { grid-template-rows: var(--tabs-height) 0 1px minmax(0, 1fr); }
-    body.dashboard-tab .toolbar { visibility: hidden; overflow: hidden; }
+    body.dashboard-tab .card { grid-template-rows: var(--tab-row) 0 minmax(0, 1fr); }
+    body.dashboard-tab .toolbar { visibility: hidden; overflow: hidden; border: 0; }
     body.terminal-tab #back, body.terminal-tab #forward, body.terminal-tab #reload { display: none; }
-    body.terminal-tab .address { cursor: default; color: var(--muted, #888); }
+    body.terminal-tab .address { cursor: default; }
   </style>
 </head>
 <body>
-  <div class="gutter" id="gutter" role="separator" aria-orientation="vertical" aria-label="Resize browser pane"></div>
-  <div class="tabs">
-    <div class="tab-list" id="tabs" role="tablist" aria-label="Browser tabs"></div>
-    <button class="icon-button new-tab" id="new-tab" title="New Tab (⌘T)" aria-label="New tab">
-      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-    </button>
-    <div class="spacer"></div>
-    <button class="icon-button close-pane" id="hide" title="Close Browser Pane (⇧⌘B)" aria-label="Close browser pane">
-      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg>
-    </button>
+  <div class="title-strip" aria-hidden="true"></div>
+  <div class="gutter" id="gutter" role="separator" aria-orientation="vertical" aria-label="Resize side pane"></div>
+  <div class="card">
+    <div class="tabs">
+      <div class="tab-list" id="tabs" role="tablist" aria-label="Side pane tabs"></div>
+      <button class="icon-button" id="new-tab" title="New Tab (⌘T)" aria-label="New tab">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <div class="spacer"></div>
+      <button class="icon-button" id="hide" title="Close Side Pane (⇧⌘B)" aria-label="Close side pane">
+        <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <form class="toolbar" id="toolbar">
+      <button type="button" class="icon-button" id="back" title="Back (⌘[)" aria-label="Back">
+        <svg viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+      </button>
+      <button type="button" class="icon-button" id="forward" title="Forward (⌘])" aria-label="Forward">
+        <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+      <button type="button" class="icon-button" id="reload" title="Reload (⌘R)" aria-label="Reload">
+        <svg viewBox="0 0 24 24" id="reload-icon"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        <svg viewBox="0 0 24 24" id="stop-icon" hidden><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <label class="address-field">
+        <svg viewBox="0 0 24 24" id="address-secure" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <svg viewBox="0 0 24 24" id="address-web" aria-hidden="true" hidden><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></svg>
+        <svg viewBox="0 0 24 24" id="address-terminal" aria-hidden="true" hidden><path d="m7 11 2-2-2-2M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2"/></svg>
+        <input class="address" id="address" type="text" spellcheck="false" autocomplete="off" placeholder="Search or enter address" aria-label="Address">
+      </label>
+      <button type="button" class="icon-button" id="external" title="Open in Browser" aria-label="Open in browser">
+        <svg viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+      </button>
+    </form>
+    <div class="page" id="page"></div>
+    <div class="page empty" id="empty">Type an address to open a page.</div>
   </div>
-  <form class="toolbar" id="toolbar">
-    <button type="button" class="icon-button" id="back" title="Back (⌘[)" aria-label="Back">
-      <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
-    </button>
-    <button type="button" class="icon-button" id="forward" title="Forward (⌘])" aria-label="Forward">
-      <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
-    </button>
-    <button type="button" class="icon-button" id="reload" title="Reload (⌘R)" aria-label="Reload">
-      <svg viewBox="0 0 24 24" id="reload-icon"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
-      <svg viewBox="0 0 24 24" id="stop-icon" hidden><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
-    <input class="address" id="address" type="text" spellcheck="false" autocomplete="off" placeholder="Search or enter address" aria-label="Address">
-    <button type="button" class="icon-button" id="external" title="Open in Browser" aria-label="Open in browser">
-      <svg viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
-    </button>
-  </form>
-  <div class="rule"></div>
-  <div class="empty" id="empty">Type an address to open a page.</div>
   <script>
     const pane = window.agentuseLinkPane;
     const tabsEl = document.getElementById("tabs");
@@ -186,15 +241,33 @@
     const reloadIcon = document.getElementById("reload-icon");
     const stopIcon = document.getElementById("stop-icon");
     const empty = document.getElementById("empty");
+    const addressIcons = {
+      secure: document.getElementById("address-secure"),
+      web: document.getElementById("address-web"),
+      terminal: document.getElementById("address-terminal"),
+    };
     let state = { tabs: [] };
     let editing = false;
 
     const activeTab = () => state.tabs.find((tab) => tab.id === state.activeTabId);
 
+    const ICONS = {
+      dashboard: '<svg viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>',
+      terminal: '<svg viewBox="0 0 24 24"><path d="m7 11 2-2-2-2M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2"/></svg>',
+      web: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></svg>',
+    };
+
+    function glyph(kind) {
+      const mark = Object.assign(document.createElement("span"), { className: `tab-icon ${kind}` });
+      mark.innerHTML = ICONS[kind];
+      return mark;
+    }
+
     function tabIcon(tab) {
       if (tab.chat) {
         const mark = Object.assign(document.createElement("span"), { className: `tab-icon chat-${tab.chat}` });
         const agent = tab.agent || "Claude";
+        mark.setAttribute("role", "img");
         mark.setAttribute("aria-label", { working: `${agent} is working`, done: `${agent} is done`, "needs-you": `${agent} needs you` }[tab.chat]);
         if (tab.chat === "working") mark.classList.add("spinner");
         return mark;
@@ -204,15 +277,16 @@
         spinner.className = "tab-icon spinner";
         return spinner;
       }
+      if (tab.kind === "dashboard" || tab.kind === "terminal") return glyph(tab.kind);
       if (tab.favicon) {
         const image = document.createElement("img");
         image.className = "tab-icon";
         image.src = tab.favicon;
         image.alt = "";
-        image.addEventListener("error", () => image.replaceWith(Object.assign(document.createElement("span"), { className: "tab-icon placeholder" })));
+        image.addEventListener("error", () => image.replaceWith(glyph("web")));
         return image;
       }
-      return Object.assign(document.createElement("span"), { className: "tab-icon placeholder" });
+      return glyph("web");
     }
 
     function renderTabs() {
@@ -275,11 +349,13 @@
       document.body.classList.toggle("terminal-tab", terminal);
       address.readOnly = terminal;
       const loading = Boolean(tab?.loading);
-      reloadIcon.hidden = loading;
-      stopIcon.hidden = !loading;
+      reloadIcon.toggleAttribute("hidden", loading);
+      stopIcon.toggleAttribute("hidden", !loading);
       buttons.reload.title = loading ? "Stop" : "Reload (⌘R)";
       buttons.reload.setAttribute("aria-label", loading ? "Stop" : "Reload");
-      if (!editing) address.value = terminal ? tab.detail ?? "" : tab?.url ?? "";
+      const icon = terminal ? "terminal" : tab?.url?.startsWith("https:") ? "secure" : "web";
+      for (const [name, element] of Object.entries(addressIcons)) element.toggleAttribute("hidden", name !== icon);
+      if (!editing) address.value = terminal ? [tab.agent, tab.detail].filter(Boolean).join(" · ") : tab?.url ?? "";
       empty.hidden = Boolean(tab?.url) || terminal;
     }
 

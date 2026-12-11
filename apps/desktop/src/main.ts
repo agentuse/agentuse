@@ -1,4 +1,4 @@
-import { app, BaseWindow, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, Notification, powerMonitor, shell, Tray, WebContentsView, type Event, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { app, BaseWindow, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, nativeTheme, Notification, powerMonitor, shell, Tray, WebContentsView, type Event, type IpcMainInvokeEvent, type WebContents } from "electron";
 import { autoUpdater } from "electron-updater";
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { pendingApprovalCount, pendingApprovalTitle, pendingApprovalTooltip, type ApprovalBucketsPayload } from "./approval-status";
 import { bundledCliCommand } from "./bundled-cli";
 import { createEditMenu, createNavigationMenu, createTrayMenu, createViewMenu, type BrowserPaneCommands, type FindCommands, type NavigationCommands, type ShareCommands, type ViewCommands } from "./menus";
-import { isDashboardPath, isFinishedRunStatus, isLinkPaneUrl, isSessionArtifactPath, paneScopeFor, runOfPaneScope } from "./link-pane";
+import { isDashboardPath, isFinishedRunStatus, isLinkPaneUrl, isSessionArtifactPath, paneScopeFor, runOfPaneScope, windowChromeColor } from "./link-pane";
 import { LinkPane } from "./link-pane-view";
 import { claudeLaunchArgs, claudeTranscriptPath, codexLaunchArgs, findRunChatAgent, NO_RUN_CHAT_AGENT, parseRunChatHook, parseRunChatInfo, piLaunchArgs, piRunChatExtension, RUN_CHAT_KEY_ENV, runChatHookSettings, runChatInstructions, runChatMcpConfig, RunChatStore, terminalLaunchScript, type RunChatAgent, type RunChatInfo, type RunChatReport } from "./run-chat";
 import { notificationTargetUrl, parseNotificationFrames, type NativeNotificationEvent } from "./notification-stream";
@@ -958,6 +958,7 @@ function createWindow(): BaseWindow {
     minHeight: 600,
     title: APP_NAME,
     show: false,
+    backgroundColor: windowChromeColor(nativeTheme.shouldUseDarkColors),
     ...(process.platform === "darwin" ? {
       titleBarStyle: "hiddenInset" as const,
       trafficLightPosition: { x: 14, y: 16 },
@@ -972,6 +973,16 @@ function createWindow(): BaseWindow {
       webSecurity: true,
     },
   });
+  /* The dashboard paints its title strip with the same paper; this keeps a
+     loading or resizing window from flashing white behind it. */
+  const paintPaper = () => {
+    const paper = windowChromeColor(nativeTheme.shouldUseDarkColors);
+    browser.setBackgroundColor(paper);
+    view.setBackgroundColor(paper);
+  };
+  paintPaper();
+  nativeTheme.on("updated", paintPaper);
+  browser.on("closed", () => nativeTheme.removeListener("updated", paintPaper));
   browser.contentView.addChildView(view);
   dashboardView = view;
   linkPane = new LinkPane({

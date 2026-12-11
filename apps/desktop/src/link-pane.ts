@@ -54,12 +54,31 @@ export type LinkPaneCommand =
   | { type: "resize"; screenX: number }
   | { type: "resizeEnd" };
 
-/** Kept in step with the tab row and toolbar heights in link-pane.html. */
-export const LINK_PANE_CHROME_HEIGHT = 77;
-/** A dashboard tab has no toolbar: only the tab row and its rule sit above the page. */
-export const LINK_PANE_TABS_ONLY_HEIGHT = 37;
-/** The strip left of the page that shows the divider and takes resize drags. */
-export const LINK_PANE_GUTTER = 5;
+/* The pane is a card on the window's paper, like the dashboard's page card:
+   below the 40 px title strip, 12 px from the window's right and bottom edges,
+   with a 1 px hairline round it. Kept in step with link-pane.html. */
+/** The Mac title strip the pane leaves above its card, as the dashboard does. */
+export const LINK_PANE_TITLE_STRIP = 40;
+/** Paper between the card and the window's right and bottom edges. */
+export const LINK_PANE_MARGIN = 12;
+/** The strip left of the card that shows the grip and takes resize drags. */
+export const LINK_PANE_GUTTER = 6;
+const CARD_BORDER = 1;
+const TAB_ROW_HEIGHT = 41;
+const TOOLBAR_HEIGHT = 49;
+/** Where a page starts: under the title strip, the card's top edge, the tab row and the toolbar. */
+export const LINK_PANE_CHROME_HEIGHT = LINK_PANE_TITLE_STRIP + CARD_BORDER + TAB_ROW_HEIGHT + TOOLBAR_HEIGHT;
+/** A dashboard tab has no toolbar: only the tab row sits above the page. */
+export const LINK_PANE_TABS_ONLY_HEIGHT = LINK_PANE_TITLE_STRIP + CARD_BORDER + TAB_ROW_HEIGHT;
+/** The card's corner radius inside its hairline, so a page's bottom corners follow the card's. */
+export const LINK_PANE_PAGE_RADIUS = 13;
+/** What sits between a page and the pane's edges, left of it and right of and below it. */
+export const LINK_PANE_PAGE_INSET = { left: LINK_PANE_GUTTER + CARD_BORDER, right: LINK_PANE_MARGIN + CARD_BORDER, bottom: LINK_PANE_MARGIN + CARD_BORDER } as const;
+
+/** The window's paper, the dashboard's --chrome, so its title strip and the pane's margins read as one surface. */
+export function windowChromeColor(dark: boolean): string {
+  return dark ? "#141412" : "#faf9f5";
+}
 export const MIN_LINK_PANE_WIDTH = 360;
 export const MIN_DASHBOARD_WIDTH = 480;
 /** Roughly two fifths of the window, so the dashboard keeps its full sidebar on a 1280 px window. */
@@ -105,10 +124,10 @@ export function linkPaneLayout(content: { width: number; height: number }, paneW
     pane: {
       chrome: { x: left, y: 0, width, height: content.height },
       page: {
-        x: left + LINK_PANE_GUTTER,
+        x: left + LINK_PANE_PAGE_INSET.left,
         y: pageTop,
-        width: width - LINK_PANE_GUTTER,
-        height: Math.max(0, content.height - pageTop),
+        width: Math.max(0, width - LINK_PANE_PAGE_INSET.left - LINK_PANE_PAGE_INSET.right),
+        height: Math.max(0, content.height - pageTop - LINK_PANE_PAGE_INSET.bottom),
       },
     },
   };

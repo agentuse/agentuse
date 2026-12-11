@@ -12,6 +12,10 @@ import {
   LINK_PANE_CHROME_HEIGHT,
   LINK_PANE_TABS_ONLY_HEIGHT,
   LINK_PANE_GUTTER,
+  LINK_PANE_MARGIN,
+  LINK_PANE_PAGE_INSET,
+  LINK_PANE_PAGE_RADIUS,
+  LINK_PANE_TITLE_STRIP,
   linkPaneLayout,
   MIN_DASHBOARD_WIDTH,
   MIN_LINK_PANE_WIDTH,
@@ -35,16 +39,31 @@ describe("link pane layout", () => {
     });
   });
 
-  it("puts the pane on the right with the page below its toolbar", () => {
+  it("puts the pane on the right with the page below its toolbar, inside the card", () => {
     const layout = linkPaneLayout({ width: 1280, height: 860 }, 500);
     expect(layout.dashboard).toEqual({ x: 0, y: 0, width: 780, height: 860 });
     expect(layout.pane?.chrome).toEqual({ x: 780, y: 0, width: 500, height: 860 });
     expect(layout.pane?.page).toEqual({
-      x: 780 + LINK_PANE_GUTTER,
+      x: 780 + LINK_PANE_PAGE_INSET.left,
       y: LINK_PANE_CHROME_HEIGHT,
-      width: 500 - LINK_PANE_GUTTER,
-      height: 860 - LINK_PANE_CHROME_HEIGHT,
+      width: 500 - LINK_PANE_PAGE_INSET.left - LINK_PANE_PAGE_INSET.right,
+      height: 860 - LINK_PANE_CHROME_HEIGHT - LINK_PANE_PAGE_INSET.bottom,
     });
+  });
+
+  it("places pages where link-pane.html draws the card, tab row and toolbar", async () => {
+    const html = await Bun.file(new URL("./link-pane.html", import.meta.url)).text();
+    const px = (name: string) => {
+      const match = new RegExp(`--${name}:\\s*(\\d+)px`).exec(html);
+      if (!match) throw new Error(`link-pane.html has no --${name}`);
+      return Number(match[1]);
+    };
+    expect(px("title-strip")).toBe(LINK_PANE_TITLE_STRIP);
+    expect(px("gutter")).toBe(LINK_PANE_GUTTER);
+    expect(px("margin")).toBe(LINK_PANE_MARGIN);
+    expect(px("card-radius") - 1).toBe(LINK_PANE_PAGE_RADIUS);
+    expect(px("title-strip") + 1 + px("tab-row")).toBe(LINK_PANE_TABS_ONLY_HEIGHT);
+    expect(px("title-strip") + 1 + px("tab-row") + px("toolbar")).toBe(LINK_PANE_CHROME_HEIGHT);
   });
 
   it("keeps both sides usable when resized", () => {
@@ -56,7 +75,7 @@ describe("link pane layout", () => {
   it("puts a dashboard tab's page right under the tab row, since it has no toolbar", () => {
     const page = linkPaneLayout({ width: 1280, height: 860 }, 500, 1, false).pane?.page;
     expect(page?.y).toBe(LINK_PANE_TABS_ONLY_HEIGHT);
-    expect(page?.height).toBe(860 - LINK_PANE_TABS_ONLY_HEIGHT);
+    expect(page?.height).toBe(860 - LINK_PANE_TABS_ONLY_HEIGHT - LINK_PANE_PAGE_INSET.bottom);
   });
 
   it("starts at about two fifths of the window, leaving the dashboard its full layout", () => {
@@ -72,7 +91,7 @@ describe("link pane layout", () => {
     const half = linkPaneLayout({ width: 1280, height: 860 }, 500, 0.5);
     expect(half.dashboard.width).toBe(1030);
     expect(half.pane?.chrome).toEqual({ x: 1030, y: 0, width: 500, height: 860 });
-    expect(half.pane?.page.x).toBe(1030 + LINK_PANE_GUTTER);
+    expect(half.pane?.page.x).toBe(1030 + LINK_PANE_PAGE_INSET.left);
     expect(linkPaneLayout({ width: 1280, height: 860 }, 500, 0)).toEqual({ dashboard: { x: 0, y: 0, width: 1280, height: 860 } });
     expect(easeOutCubic(0)).toBe(0);
     expect(easeOutCubic(1)).toBe(1);
