@@ -1,0 +1,256 @@
+import type { ComponentChildren, ComponentProps } from 'preact';
+import { ArrowLeft, PanelRight, Search } from 'lucide-preact';
+import { openAgentPalette } from './agent-palette';
+import { usePaneState, togglePane } from '../lib/pane';
+
+/**
+ * The card shell every page shares (issue: inbox-style redesign). A page is
+ *   <PageHead>  title • subtitle, then search and the side-pane toggle
+ *   <PageTabs>  the main action as an ink pill, then pill tabs with counts
+ *   <PageWell>  the warm grey well that holds the page's cards
+ * Pages keep their own content; these only give every page the same frame.
+ */
+
+const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+
+export type Tone = 'running' | 'waiting' | 'failed' | 'done' | 'quiet' | 'ok' | 'neutral';
+
+const TONE_GLYPH: Record<Tone, string> = {
+  running: '●',
+  waiting: '◆',
+  failed: '×',
+  done: '✓',
+  quiet: '○',
+  ok: '✓',
+  neutral: '·',
+};
+
+export function toneGlyph(tone: Tone): string {
+  return TONE_GLYPH[tone];
+}
+
+export interface PageHeadProps {
+  title: ComponentChildren;
+  subtitle?: ComponentChildren | undefined;
+  /** A back arrow before the title: a link, or a handler. */
+  backHref?: string | undefined;
+  onBack?: (() => void) | undefined;
+  backLabel?: string | undefined;
+  /** An agent's initials tile before the title. */
+  avatar?: string | undefined;
+  /** Shown right after the title row's text, before the actions (a status pill). */
+  status?: ComponentChildren | undefined;
+  /** Buttons on the right, before search and the pane toggle. */
+  actions?: ComponentChildren | undefined;
+  /** The search box opening the ⌘K palette. Detail pages leave it out. */
+  search?: boolean | undefined;
+  class?: string | undefined;
+}
+
+export function PageHead({ title, subtitle, backHref, onBack, backLabel = 'Back', avatar, status, actions, search = true, class: extra }: PageHeadProps) {
+  return (
+    <header class={`page-head${extra ? ` ${extra}` : ''}`}>
+      {backHref ? (
+        <a class="page-head-back" href={backHref} aria-label={backLabel} title={backLabel}><ArrowLeft aria-hidden="true" strokeWidth={1.8} /></a>
+      ) : onBack ? (
+        <button type="button" class="page-head-back" aria-label={backLabel} title={backLabel} onClick={onBack}><ArrowLeft aria-hidden="true" strokeWidth={1.8} /></button>
+      ) : null}
+      {avatar && <AgentAvatar name={avatar} size="lg" />}
+      <h1 class="page-head-title">
+        <span class="page-head-name">{title}</span>
+        {subtitle !== undefined && subtitle !== null && subtitle !== false && (
+          <>
+            <span class="page-head-dot" aria-hidden="true">•</span>
+            <span class="page-head-sub">{subtitle}</span>
+          </>
+        )}
+      </h1>
+      <div class="page-head-end">
+        {status}
+        {actions}
+        {search && <SearchBox />}
+        <PaneToggle />
+      </div>
+    </header>
+  );
+}
+
+export function SearchBox() {
+  return (
+    <button type="button" class="page-search" aria-label="Search agents and runs" aria-keyshortcuts="Meta+K Control+K" onClick={() => openAgentPalette()}>
+      <Search aria-hidden="true" strokeWidth={1.8} />
+      <span class="page-search-label">Search agents and runs</span>
+      <kbd>{IS_APPLE ? '⌘' : 'Ctrl '}K</kbd>
+    </button>
+  );
+}
+
+/** Shows or hides the side pane. Hidden when there is no pane to show. */
+export function PaneToggle() {
+  const pane = usePaneState();
+  if (!pane.available) return null;
+  const label = pane.open ? 'Hide side pane' : 'Show side pane';
+  return (
+    <button
+      type="button"
+      class={`page-icon-button page-pane-toggle${pane.open ? ' is-on' : ''}`}
+      aria-label={label}
+      aria-pressed={pane.open}
+      title={IS_APPLE ? `${label} (⇧⌘B)` : label}
+      onClick={togglePane}
+    ><PanelRight aria-hidden="true" strokeWidth={1.8} /></button>
+  );
+}
+
+export interface PageTab {
+  id: string;
+  label: ComponentChildren;
+  count?: number | string | undefined;
+  tone?: Tone | undefined;
+  /** A link tab (its own URL); otherwise onSelect is called. */
+  href?: string | undefined;
+  title?: string | undefined;
+}
+
+export interface PageTabsProps {
+  /** The page's main action, drawn as the ink pill before the tabs. */
+  cta?: ComponentChildren | undefined;
+  tabs?: PageTab[] | undefined;
+  active?: string | undefined;
+  onSelect?: ((id: string) => void) | undefined;
+  /** Controls on the far right (a period switch, a filter). */
+  end?: ComponentChildren | undefined;
+  label?: string | undefined;
+  class?: string | undefined;
+}
+
+export function PageTabs({ cta, tabs = [], active, onSelect, end, label = 'Views', class: extra }: PageTabsProps) {
+  return (
+    <div class={`page-tabs${extra ? ` ${extra}` : ''}`}>
+      {cta}
+      {cta && tabs.length > 0 && <span class="page-tabs-sep" aria-hidden="true" />}
+      {tabs.length > 0 && (
+        <div class="page-tabs-list" role={onSelect ? 'tablist' : undefined} aria-label={label}>
+          {tabs.map((tab) => {
+            const on = tab.id === active;
+            const body = (
+              <>
+                {tab.tone && <span class={`page-tab-glyph tone-${tab.tone}`} aria-hidden="true">{TONE_GLYPH[tab.tone]}</span>}
+                <span class="page-tab-label">{tab.label}</span>
+                {tab.count !== undefined && <span class="page-tab-count">{tab.count}</span>}
+              </>
+            );
+            return tab.href ? (
+              <a key={tab.id} class={`page-tab${on ? ' is-active' : ''}`} href={tab.href} title={tab.title} aria-current={on ? 'page' : undefined}>{body}</a>
+            ) : (
+              <button
+                key={tab.id}
+                type="button"
+                role={onSelect ? 'tab' : undefined}
+                aria-selected={onSelect ? on : undefined}
+                class={`page-tab${on ? ' is-active' : ''}`}
+                title={tab.title}
+                onClick={() => onSelect?.(tab.id)}
+              >{body}</button>
+            );
+          })}
+        </div>
+      )}
+      {end && <div class="page-tabs-end">{end}</div>}
+    </div>
+  );
+}
+
+/** The ink pill for a page's one main action (New run, New agent). */
+export function CtaButton({ icon, children, ...rest }: { icon?: ComponentChildren } & ComponentProps<'button'>) {
+  return (
+    <button type="button" {...rest} class={`btn-cta${rest.class ? ` ${rest.class}` : ''}`}>
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+export function PageWell({ children, class: extra, layout }: { children: ComponentChildren; class?: string | undefined; layout?: 'single' | 'split' | 'aside' | 'narrow' | undefined }) {
+  return <main class={`page-well${layout ? ` well-${layout}` : ''}${extra ? ` ${extra}` : ''}`}>{children}</main>;
+}
+
+export interface CardProps {
+  title?: ComponentChildren | undefined;
+  count?: ComponentChildren | undefined;
+  /** Right side of the card head (a note, a filter, a link). */
+  meta?: ComponentChildren | undefined;
+  children?: ComponentChildren;
+  class?: string | undefined;
+  as?: 'section' | 'div' | 'article' | undefined;
+  id?: string | undefined;
+}
+
+export function Card({ title, count, meta, children, class: extra, as = 'section', id }: CardProps) {
+  const Tag = as;
+  return (
+    <Tag class={`ui-card${extra ? ` ${extra}` : ''}`} id={id}>
+      {(title !== undefined || meta !== undefined) && (
+        <header class="ui-card-head">
+          {title !== undefined && <h2 class="ui-card-title">{title}{count !== undefined && <span class="ui-card-count">{count}</span>}</h2>}
+          {meta !== undefined && <div class="ui-card-meta">{meta}</div>}
+        </header>
+      )}
+      {children}
+    </Tag>
+  );
+}
+
+/** A pill naming a state with its word and glyph, never colour alone. */
+export function StatusPill({ tone, children, title }: { tone: Tone; children: ComponentChildren; title?: string | undefined }) {
+  return (
+    <span class={`status-pill tone-${tone}`} title={title}>
+      <span class="status-pill-glyph" aria-hidden="true">{TONE_GLYPH[tone]}</span>
+      {children}
+    </span>
+  );
+}
+
+const AVATAR_TINTS = 6;
+
+export function avatarInitials(name: string): string {
+  const words = name.replace(/\.agentuse$/, '').split(/[\s_\-/.]+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  if (words.length === 1) return words[0].slice(0, 2).replace(/^./, (c) => c.toUpperCase());
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+export function avatarTint(name: string): number {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash % AVATAR_TINTS;
+}
+
+/** An agent's (or group's) initials tile, tinted by name so it stays stable. */
+export function AgentAvatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' | undefined }) {
+  return <span class={`agent-avatar size-${size} tint-${avatarTint(name)}`} aria-hidden="true">{avatarInitials(name)}</span>;
+}
+
+/** Recent runs as small bars, oldest first: quiet when done, colour when not. */
+export function RunBars({ runs, label }: { runs: Tone[]; label?: string | undefined }) {
+  if (runs.length === 0) return null;
+  return (
+    <span class="run-bars" role="img" aria-label={label ?? `Last ${runs.length} runs`}>
+      {runs.map((tone, index) => <i key={index} class={`tone-${tone}`} />)}
+    </span>
+  );
+}
+
+/** Label / value pairs, as in a run's "This run" card. */
+export function FactList({ items }: { items: Array<{ label: ComponentChildren; value: ComponentChildren; mono?: boolean | undefined }> }) {
+  return (
+    <dl class="fact-list">
+      {items.map((item, index) => (
+        <div key={index} class="fact-list-row">
+          <dt>{item.label}</dt>
+          <dd class={item.mono ? 'mono' : undefined}>{item.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

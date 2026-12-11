@@ -56,24 +56,41 @@
 
   /* One easing curve for UI motion: quick out, soft settle. */
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* Corners: tighter than before (Leon asked for less rounding). Cards 12,
+     rows and inner boxes 10, controls 8, tags 6, code chips 3. */
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-shell: 14px;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  /* Calm-console graphite: a soft near-black ground with opaque raised
-     surfaces (--surface), instead of pure #000 + translucent panels. */
-  --bg: #0f1113; --fg: #f4f5f6;
-  --line: rgba(255,255,255,0.08); --line-strong: rgba(255,255,255,0.14);
-  --panel: rgba(255,255,255,0.03); --panel-hover: rgba(255,255,255,0.06);
-  --surface: #16181c; --surface-shadow: 0 1px 2px rgba(0,0,0,0.4);
-  --muted: rgba(255,255,255,0.48); --muted-2: rgba(255,255,255,0.30); --muted-3: rgba(255,255,255,0.72);
-  --cyan: #22d3ee; --cyan-soft: rgba(34,211,238,0.08); --cyan-border: rgba(34,211,238,0.35);
-  --green: #4ade80; --green-soft: rgba(74,222,128,0.08); --green-border: rgba(74,222,128,0.35);
-  --amber: #fbbf24; --amber-soft: rgba(251,191,36,0.08); --amber-border: rgba(251,191,36,0.35);
-  --red: #f87171; --red-soft: rgba(248,113,113,0.10); --red-border: rgba(248,113,113,0.35);
-  --primary-fg: #000000; --primary-bg: #4ade80; --primary-bg-hover: #86efac;
-  --bar-bg: rgba(15,17,19,0.85);
-  /* Calm console: no ambient nebula — the graphite ground carries the mood. */
+  /* AgentUse design system v2 (warm paper / ink). Named tokens first; the
+     legacy names below map onto them so older rules follow the new look. */
+  --chrome: #141412; --well: #181715; --mass: #2a2925;
+  --ink: #f1efe8; --dim: #d3d0c5; --faint: #a29e90; --hint: #7d796c;
+  --control-border: #7a766a;
+  --spot: #5cbf86; --spot-hover: #74cc99; --spot-ink: #0d1a12; --spot-tint: rgba(92,191,134,0.12);
+  --cta-bg: #f1efe8; --cta-fg: #141412;
+  --status-running: #86b4ea; --status-running-bg: #1c2a3a;
+  --status-waiting: #f0b45a; --status-waiting-bg: #3a2c14;
+  --status-failed: #f08a80; --status-failed-bg: #3d1d1a;
+  --status-done: #a29e90; --status-done-bg: #23221e;
+  --bg: var(--well); --fg: var(--ink);
+  --line: #2b2a26; --line-strong: #3d3b35;
+  --panel: #1b1a17; --panel-hover: #2a2925;
+  --surface: #1f1e1b; --surface-raised: #272622; --surface-shadow: 0 1px 2px rgba(0,0,0,0.35);
+  --muted: var(--faint); --muted-2: var(--hint); --muted-3: var(--dim);
+  --cyan: var(--spot); --cyan-soft: var(--spot-tint); --cyan-border: rgba(92,191,134,0.4);
+  --green: var(--spot); --green-soft: var(--spot-tint); --green-border: rgba(92,191,134,0.4);
+  --amber: var(--status-waiting); --amber-soft: rgba(240,180,90,0.1); --amber-border: rgba(240,180,90,0.38);
+  --red: var(--status-failed); --red-soft: rgba(240,138,128,0.1); --red-border: rgba(240,138,128,0.38);
+  --primary-fg: var(--spot-ink); --primary-bg: var(--spot); --primary-bg-hover: var(--spot-hover);
+  --bar-bg: rgba(20,20,18,0.85);
   --glow-1: transparent; --glow-2: transparent;
   --artifact-page: #ffffff;
   /* Categorical chart palette, fixed slot order (CVD-validated against #000).
@@ -84,18 +101,26 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #fafaf9; --fg: #0a0a0a;
-  --line: rgba(0,0,0,0.08); --line-strong: rgba(0,0,0,0.16);
-  --panel: rgba(0,0,0,0.025); --panel-hover: rgba(0,0,0,0.05);
-  --surface: #ffffff; --surface-shadow: 0 1px 2px rgba(0,0,0,0.05);
-  --muted: rgba(0,0,0,0.55); --muted-2: rgba(0,0,0,0.35); --muted-3: rgba(0,0,0,0.75);
-  /* #0e7490 (not #0891b2) so cyan text clears WCAG AA (~4.5:1) on the light bg. */
-  --cyan: #0e7490; --cyan-soft: rgba(8,145,178,0.08); --cyan-border: rgba(8,145,178,0.35);
-  --green: #047857; --green-soft: rgba(4,120,87,0.08); --green-border: rgba(4,120,87,0.35);
-  --amber: #b45309; --amber-soft: rgba(180,83,9,0.10); --amber-border: rgba(180,83,9,0.35);
-  --red: #b91c1c; --red-soft: rgba(185,28,28,0.08); --red-border: rgba(185,28,28,0.35);
-  --primary-fg: #ffffff; --primary-bg: #047857; --primary-bg-hover: #065f46;
-  --bar-bg: rgba(250,250,249,0.85);
+  --chrome: #faf9f5; --well: #f1efe8; --mass: #dcd8cc;
+  --ink: #1a1a18; --dim: #3a3934; --faint: #666253; --hint: #8f8a7a;
+  --control-border: #807b6c;
+  --spot: #15703f; --spot-hover: #105a32; --spot-ink: #ffffff; --spot-tint: rgba(21,112,63,0.07);
+  --cta-bg: #1a1a18; --cta-fg: #ffffff;
+  --status-running: #1d5b9e; --status-running-bg: #e3ebf3;
+  --status-waiting: #8a4b00; --status-waiting-bg: #f5e6c8;
+  --status-failed: #b0261d; --status-failed-bg: #f5dcd7;
+  --status-done: #666253; --status-done-bg: #efece4;
+  --bg: var(--well); --fg: var(--ink);
+  --line: #e3dfd4; --line-strong: #cac5b7;
+  --panel: #f4f2ec; --panel-hover: #efece4;
+  --surface: #ffffff; --surface-raised: #ffffff; --surface-shadow: 0 1px 2px rgba(26,26,24,0.04);
+  --muted: var(--faint); --muted-2: var(--hint); --muted-3: var(--dim);
+  --cyan: var(--spot); --cyan-soft: var(--spot-tint); --cyan-border: rgba(21,112,63,0.35);
+  --green: var(--spot); --green-soft: var(--spot-tint); --green-border: rgba(21,112,63,0.35);
+  --amber: var(--status-waiting); --amber-soft: rgba(138,75,0,0.08); --amber-border: rgba(138,75,0,0.32);
+  --red: var(--status-failed); --red-soft: rgba(176,38,29,0.07); --red-border: rgba(176,38,29,0.32);
+  --primary-fg: var(--spot-ink); --primary-bg: var(--spot); --primary-bg-hover: var(--spot-hover);
+  --bar-bg: rgba(250,249,245,0.85);
   --glow-1: transparent; --glow-2: transparent;
   --artifact-page: #ffffff;
   /* Same hues as dark, stepped for the light surface (CVD-validated vs #fafaf9). */
@@ -130,7 +155,7 @@ a:hover { color: var(--fg); }
    separate with a bottom hairline (.surface > * pattern is per-view). */
 .surface {
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   overflow: hidden;
   box-shadow: var(--surface-shadow);
@@ -1704,7 +1729,7 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
 .page-approval-detail .panel {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   box-shadow: var(--surface-shadow);
   padding: 16px 18px;
 }
@@ -1976,7 +2001,7 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
   margin: 12px;
   padding: 0;
   border: 1px solid var(--cyan-border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--surface-shadow);
 }
@@ -3467,7 +3492,7 @@ dialog#decision-dialog {
   max-width: 100%;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--fg);
   box-shadow: 0 20px 60px rgba(0,0,0,0.45);
@@ -4602,7 +4627,7 @@ th[aria-sort="descending"] .sort-indicator::before { content: "↓"; }
 .page-agents .panel,
 .page-schedules .panel,
 .page-stores .panel,
-.page-agent-detail .panel { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; box-shadow: var(--surface-shadow); }
+.page-agent-detail .panel { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; box-shadow: var(--surface-shadow); }
 /* Scoped project view: ABOUT.md identity under the heading (#156). */
 .page-agents .project-about { margin-top: 10px; max-width: 72ch; }
 .page-agents .project-about-line { margin: 0; font-family: var(--sans); font-size: var(--font-size-supporting); line-height: var(--lh-snug); color: var(--muted-3); }
@@ -4740,7 +4765,7 @@ th[aria-sort="descending"] .sort-indicator::before { content: "↓"; }
   min-height: 430px;
   padding: 56px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--surface-shadow);
 }
@@ -5076,7 +5101,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   gap: 2px;
   padding: 18px 20px 14px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--surface-shadow);
   text-decoration: none;
@@ -5153,7 +5178,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
 }
 
 /* Home Results as one row per agent: name, metric chips, lead-metric bars. */
-.metric-rows { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--surface-shadow); overflow: hidden; container-type: inline-size; }
+.metric-rows { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--surface-shadow); overflow: hidden; container-type: inline-size; }
 .metric-row {
   display: grid;
   grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) 96px 16px;
@@ -5575,7 +5600,7 @@ a.metric-row:hover .metric-row-open { opacity: 1; }
 .page-home a.project-card {
   position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 132px;
   padding: 18px; overflow: hidden;
-  color: inherit; text-decoration: none; border: 1px solid var(--line); border-radius: 14px;
+  color: inherit; text-decoration: none; border: 1px solid var(--line); border-radius: var(--radius-lg);
   background: var(--surface); box-shadow: var(--surface-shadow);
   transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
@@ -5749,7 +5774,7 @@ a.metric-row:hover .metric-row-open { opacity: 1; }
   gap: 10px;
 }
 .page-home .now-grid a.now-row {
-  min-width: 0; border: 1px solid var(--line); border-radius: 14px;
+  min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-lg);
   background: var(--surface); box-shadow: var(--surface-shadow);
   /* Top-align: the elapsed clock sits on the title line even when the
      title wraps to two lines. */
@@ -6058,7 +6083,7 @@ a.lastrun.waiting { color: var(--cyan); }
 .page-agents .agent-card {
   display: flex; flex-direction: column; gap: 8px;
   padding: 15px 16px 13px;
-  border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface);
   box-shadow: var(--surface-shadow);
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
@@ -6370,7 +6395,7 @@ a.lastrun.waiting { color: var(--cyan); }
   max-width: min(320px, calc(100vw - 16px));
   padding: 12px 14px 8px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.32);
 }
@@ -7431,7 +7456,7 @@ a.lastrun.waiting { color: var(--cyan); }
   border: 1px solid var(--amber-border);
   background: var(--surface);
   color: var(--fg);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   padding: 16px 18px;
   box-shadow: 0 16px 48px rgba(0,0,0,0.32);
 }
@@ -8061,7 +8086,7 @@ a.lastrun.waiting { color: var(--cyan); }
   flex-direction: column;
   max-height: calc(100vh - 32px);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--surface-shadow);
   overflow: hidden;
@@ -9821,479 +9846,6 @@ button.ctx-result[aria-expanded="true"] .ctx-chevron { transform: rotate(180deg)
   .ctx-subhead, .ctx-subhead-note { padding-left: 16px; padding-right: 16px; }
 }
 
-/* ---------------- application shell + responsive sidebar ----------------
-   The operational WebUI uses one persistent shell above the router. Desktop
-   browsers keep navigation visible; the Mac app adds native-window controls;
-   narrow browser surfaces turn the same navigation into an overlay drawer. */
-.app-shell {
-  --app-sidebar-width: 224px;
-  --app-sidebar-rail: 56px;
-  display: grid;
-  grid-template-columns: var(--app-sidebar-width) minmax(0, 1fr);
-  min-height: 100vh;
-  background: var(--bg);
-  transition: grid-template-columns 180ms ease;
-}
-.app-route {
-  grid-column: 2;
-  min-width: 0;
-}
-/* Route changes and "skip to content" move focus to <main> (and the drawer
-   to its <aside>) so assistive tech lands on the new page. Those are landmark
-   containers, not controls: no focus ring (iOS Safari otherwise draws its blue
-   box around the whole page). Controls inside keep their own :focus-visible. */
-main[tabindex="-1"]:focus,
-.app-sidebar[tabindex="-1"]:focus { outline: none; }
-.app-route main { max-width: calc(100% - 32px); }
-
-.app-sidebar {
-  position: sticky;
-  top: 0;
-  z-index: 60;
-  grid-column: 1;
-  grid-row: 1;
-  width: var(--app-sidebar-width);
-  height: 100vh;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding: 14px 10px 10px;
-  border-right: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--fg);
-  transition: width 180ms ease, padding 180ms ease, border-color 180ms ease, opacity 120ms ease, transform 180ms ease;
-}
-.sidebar-resize-handle {
-  position: absolute;
-  inset: 0 -6px 0 auto;
-  z-index: 3;
-  width: 12px;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  cursor: col-resize;
-  touch-action: none;
-}
-.sidebar-resize-handle::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 5px;
-  width: 2px;
-  background: var(--cyan);
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-.sidebar-resize-handle:hover::after,
-.sidebar-resize-handle:focus-visible::after,
-.is-resizing-sidebar .sidebar-resize-handle::after { opacity: 0.72; }
-.sidebar-resize-handle:focus-visible { outline: none; }
-.is-resizing-sidebar,
-.is-resizing-sidebar * { cursor: col-resize !important; user-select: none !important; }
-.sidebar-brand-row {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: 42px;
-  padding: 0 8px 10px;
-}
-.sidebar-inline-toggle {
-  margin-left: auto;
-  flex: 0 0 auto;
-  color: var(--muted);
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-.app-sidebar:hover .sidebar-inline-toggle,
-.sidebar-inline-toggle:focus-visible { opacity: 1; }
-.sidebar-brand {
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  color: var(--fg);
-  text-decoration: none;
-}
-.sidebar-brand .brand-wordmark,
-.mobile-brand .brand-wordmark { display: inline-flex; align-items: center; }
-.sidebar-brand .brand-mark,
-.mobile-brand .brand-mark { display: inline-flex; align-items: center; }
-.sidebar-brand .brand-mark svg { display: block; width: auto; height: 18px; }
-.mobile-brand .brand-mark svg { display: block; width: auto; height: 17px; }
-.sidebar-brand .brand-mark-dark,
-.mobile-brand .brand-mark-dark { display: none; }
-:root[data-theme="dark"] .sidebar-brand .brand-mark-light,
-:root[data-theme="dark"] .mobile-brand .brand-mark-light { display: none; }
-:root[data-theme="dark"] .sidebar-brand .brand-mark-dark,
-:root[data-theme="dark"] .mobile-brand .brand-mark-dark { display: inline-flex; }
-.sidebar-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.sidebar-nav-item {
-  position: relative;
-  min-height: 38px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 8px;
-  color: var(--muted-3);
-  font-family: var(--sans);
-  font-size: var(--font-size-supporting);
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color 120ms ease, background 120ms ease;
-}
-.sidebar-nav-item > svg {
-  width: 17px;
-  height: 17px;
-  flex: 0 0 auto;
-  color: var(--muted);
-}
-.sidebar-nav-item:hover { background: var(--panel-hover); color: var(--fg); }
-.sidebar-nav-item.active { background: var(--panel-hover); color: var(--fg); }
-.sidebar-nav-item.active::before {
-  content: "";
-  position: absolute;
-  top: 11px;
-  bottom: 11px;
-  left: 2px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--cyan);
-}
-.sidebar-nav-item.active > svg { color: var(--cyan); }
-.app-sidebar .nav-badge {
-  position: static;
-  min-width: 18px;
-  height: 18px;
-  margin: 0 0 0 auto;
-  padding: 0 5px;
-  box-shadow: none;
-}
-.sidebar-running-count {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--font-size-micro);
-  line-height: 1;
-}
-.sidebar-running-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--green);
-  box-shadow: 0 0 6px var(--green);
-  animation: pulse 1.4s ease-in-out infinite;
-}
-.sidebar-nav-item .sidebar-running-count + .nav-badge { margin-left: 6px; }
-
-/* 3. Recent sessions: the common path is "open the run I was just watching",
-   so the shell keeps a few one-click targets under the primary nav. */
-.sidebar-recent {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-height: 0;
-  margin-top: 12px;
-  overflow-y: auto;
-}
-.sidebar-section-label {
-  margin: 0 0 4px;
-  padding: 0 10px;
-  color: var(--muted);
-  font-family: var(--sans);
-  font-size: var(--font-size-micro);
-  font-weight: var(--weight-bold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.sidebar-recent-item {
-  min-height: 30px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px;
-  border-radius: 8px;
-  color: var(--muted-3);
-  font-family: var(--sans);
-  font-size: var(--font-size-micro);
-  text-decoration: none;
-}
-.sidebar-recent-item:hover { background: var(--panel-hover); color: var(--fg); }
-.sidebar-recent-item.active { background: var(--panel-hover); color: var(--fg); }
-.sidebar-recent-dot {
-  width: 6px;
-  height: 6px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--muted);
-}
-.sidebar-recent-dot.tone-running { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 1.4s ease-in-out infinite; }
-.sidebar-recent-dot.tone-waiting { background: var(--cyan); }
-.sidebar-recent-dot.tone-ok { background: var(--muted); }
-.sidebar-recent-dot.tone-failed { background: var(--red); }
-.sidebar-recent-name {
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.sidebar-recent-time {
-  flex: 0 0 auto;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--font-size-micro);
-}
-.sidebar-divider {
-  height: 1px;
-  margin: 8px 10px;
-  background: var(--line);
-}
-.sidebar-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: auto;
-}
-.sidebar-palette-trigger {
-  width: 100%;
-  min-height: 38px;
-  justify-content: flex-start;
-  border-radius: 8px;
-  background: var(--bg);
-}
-.sidebar-palette-trigger > svg { width: 16px; height: 16px; }
-.sidebar-palette-trigger .palette-trigger-kbd { margin-left: auto; }
-.sidebar-scrim { display: none; }
-
-/* The toolbar exists in the DOM on every operational route so sticky session
-   offsets have one authoritative element to measure. It occupies space only
-   in the Mac app and on mobile web. */
-.topbar.app-toolbar {
-  display: none;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: var(--bg);
-}
-.app-shell[data-desktop="true"] {
-  padding-top: 44px;
-}
-.app-shell[data-desktop="true"] .app-toolbar {
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 80;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 12px 0 86px;
-  border-bottom: 1px solid var(--line);
-  background: var(--surface);
-  -webkit-app-region: drag;
-}
-.app-shell[data-desktop="true"] .app-sidebar {
-  top: 44px;
-  height: calc(100vh - 44px);
-}
-.toolbar-button {
-  width: 32px;
-  height: 32px;
-  min-height: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  -webkit-app-region: no-drag;
-}
-.toolbar-button:hover:not(:disabled) { background: var(--panel-hover); color: var(--fg); }
-.toolbar-button:disabled { opacity: 0.3; cursor: default; }
-.toolbar-button svg { width: 18px; height: 18px; }
-.toolbar-drag-region { align-self: stretch; flex: 1; }
-.mobile-brand { display: none; color: var(--fg); text-decoration: none; }
-
-/* 1. Collapsed is an icon rail, never an empty gutter: navigation stays
-   reachable (and reversible) without a native menu or a remembered shortcut. */
-.app-shell[data-sidebar-collapsed="true"] { grid-template-columns: var(--app-sidebar-rail) minmax(0, 1fr); }
-.app-shell[data-sidebar-collapsed="true"] .app-sidebar {
-  width: var(--app-sidebar-rail);
-  padding-inline: 8px;
-}
-.app-shell[data-sidebar-collapsed="true"] .sidebar-nav-item,
-.app-shell[data-sidebar-collapsed="true"] .sidebar-palette-trigger {
-  justify-content: center;
-  padding-inline: 0;
-}
-.app-shell[data-sidebar-collapsed="true"] .sidebar-nav-label,
-.app-shell[data-sidebar-collapsed="true"] .palette-trigger-label,
-.app-shell[data-sidebar-collapsed="true"] .palette-trigger-kbd,
-.app-shell[data-sidebar-collapsed="true"] .sidebar-recent,
-.app-shell[data-sidebar-collapsed="true"] .sidebar-brand { display: none; }
-.app-shell[data-sidebar-collapsed="true"] .sidebar-brand-row { justify-content: center; padding-inline: 0; }
-.app-shell[data-sidebar-collapsed="true"] .sidebar-inline-toggle { margin-left: 0; opacity: 1; }
-/* The rail keeps the "something is running" signal, drops the digit. */
-.app-shell[data-sidebar-collapsed="true"] .sidebar-running-count {
-  position: absolute;
-  top: 6px;
-  right: 8px;
-  margin: 0;
-  font-size: 0;
-}
-.app-shell[data-sidebar-collapsed="true"] .app-sidebar .nav-badge {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  margin: 0;
-}
-.app-shell[data-sidebar-collapsed="true"] .sidebar-resize-handle { display: none; }
-
-.app-sidebar a:focus-visible,
-.app-sidebar button:focus-visible,
-.toolbar-button:focus-visible {
-  outline: 2px solid var(--cyan-border);
-  outline-offset: 2px;
-}
-.app-sidebar:focus { outline: none; }
-
-@media (max-width: 720px) {
-  .app-shell:not([data-desktop="true"]) {
-    display: block;
-    min-height: 100vh;
-    padding-top: 0;
-    overflow-x: clip;
-  }
-  .app-shell:not([data-desktop="true"]) .app-route {
-    position: relative;
-    z-index: 100;
-    width: 100%;
-    min-width: 0;
-    min-height: calc(100vh - 52px);
-    background: var(--bg);
-    transition: transform 220ms cubic-bezier(0.22, 0.72, 0.2, 1), border-radius 220ms ease, box-shadow 220ms ease;
-  }
-  .app-shell:not([data-desktop="true"]) .app-route main { max-width: calc(100% - 32px); }
-  .app-shell:not([data-desktop="true"]) .topbar.app-toolbar {
-    position: sticky;
-    inset: 0 auto auto;
-    z-index: 130;
-    width: 100%;
-    height: 52px;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding: 0 12px;
-    border-bottom: 0;
-    background: color-mix(in srgb, var(--bg) 60%, transparent);
-    backdrop-filter: blur(18px) saturate(115%);
-    -webkit-backdrop-filter: blur(18px) saturate(115%);
-    -webkit-app-region: none;
-    transition: transform 220ms cubic-bezier(0.22, 0.72, 0.2, 1), border-radius 220ms ease;
-  }
-  .app-shell:not([data-desktop="true"]) .topbar.app-toolbar::after {
-    content: "";
-    position: absolute;
-    inset: 100% 0 auto;
-    height: 18px;
-    pointer-events: none;
-    background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 22%, transparent), transparent);
-  }
-  .app-shell:not([data-desktop="true"]) .mobile-menu-button {
-    width: 40px;
-    height: 40px;
-    margin-left: -2px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface);
-    box-shadow: var(--surface-shadow);
-  }
-  .app-shell:not([data-desktop="true"]) .mobile-brand {
-    position: absolute;
-    left: 50%;
-    display: inline-flex;
-    align-items: center;
-    transform: translateX(-50%);
-  }
-  /* Mirrors the menu button on the opposite edge; the brand between them is
-     absolutely centred, so the two pills bracket it. */
-  .app-shell:not([data-desktop="true"]) .mobile-search-button {
-    width: 40px;
-    height: 40px;
-    margin-left: auto;
-    margin-right: -2px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--surface);
-    box-shadow: var(--surface-shadow);
-  }
-  .app-shell:not([data-desktop="true"]) .app-sidebar {
-    position: fixed;
-    inset: 0 auto 0 0;
-    z-index: 120;
-    width: min(84vw, 300px);
-    height: 100dvh;
-    padding: max(12px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
-    border-right: 1px solid var(--line-strong);
-    opacity: 0;
-    pointer-events: auto;
-    transform: translateX(-18%);
-    box-shadow: none;
-  }
-  .app-shell:not([data-desktop="true"]) .sidebar-resize-handle { display: none; }
-  .app-shell:not([data-desktop="true"]) .app-sidebar.is-open { opacity: 1; transform: translateX(0); }
-  .app-shell:not([data-desktop="true"]) .sidebar-scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 110;
-    display: block;
-    padding: 0;
-    border: 0;
-    background: rgba(0,0,0,0.32);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 180ms ease;
-  }
-  .app-shell:not([data-desktop="true"]) .sidebar-scrim.is-open { opacity: 1; pointer-events: auto; }
-  .app-shell:not([data-desktop="true"])[data-drawer-open="true"] .app-toolbar,
-  .app-shell:not([data-desktop="true"])[data-drawer-open="true"] .app-route {
-    transform: translateX(min(84vw, 300px));
-  }
-  .app-shell:not([data-desktop="true"])[data-drawer-open="true"] .mobile-menu-button,
-  .app-shell:not([data-desktop="true"])[data-drawer-open="true"] .mobile-search-button { box-shadow: none; }
-  .app-shell:not([data-desktop="true"])[data-drawer-open="true"] .app-toolbar {
-    border-radius: 28px 0 0;
-  }
-  .app-shell:not([data-desktop="true"])[data-drawer-open="true"] .app-route {
-    border-radius: 28px 0 0;
-    box-shadow: -16px 0 44px rgba(0,0,0,0.3);
-  }
-  .app-shell:not([data-desktop="true"]) .sidebar-nav-item { min-height: 44px; }
-  .app-shell:not([data-desktop="true"]) .sidebar-palette-trigger { min-height: 44px; }
-  .app-shell:not([data-desktop="true"]) .app-sidebar .palette-trigger-label { display: inline; }
-  .app-shell:not([data-desktop="true"]) .app-sidebar .palette-trigger-kbd { display: none; }}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-shell,
-  .app-toolbar,
-  .app-route,
-  .app-sidebar,
-  .sidebar-scrim { transition: none; }
-}
-
-
 /* ── Draft and refine ─────────────────────────────────────────────────────────
    One shared surface for creating an agent, drafting an idea, and revising an
    existing file. A header strip states what is being changed and its standing
@@ -11801,7 +11353,7 @@ html[data-page="draft-panel"] .app-route {
   flex-direction: column;
   gap: 16px;
   padding: 24px 28px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 .page-approval-detail .now-headline {
   margin: 0;

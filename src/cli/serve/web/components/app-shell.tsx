@@ -12,7 +12,6 @@ import {
   Menu,
   MessageSquare,
   PanelLeft,
-  PanelRight,
   Search,
   Settings,
 } from 'lucide-preact';
@@ -26,9 +25,11 @@ import { isCloudMode } from '../lib/cloud';
 import { MachineSwitcher } from './cloud-gate';
 import type { DesktopBrowserPaneState } from './debug-prompt-button';
 import { isPanelHref, onOpenInMainRequest, onSidePanelRequest, openInMain } from '../lib/side-panel';
+import { onPaneToggle, setPaneState } from '../lib/pane';
 
 const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
-const SIDEBAR_PREF_KEY = 'agentuse-sidebar-collapsed';
+/** Expanded (labels + recent runs) is the opt-in; the icon rail is the default. */
+const SIDEBAR_PREF_KEY = 'agentuse-sidebar-expanded';
 const SIDEBAR_WIDTH_PREF_KEY = 'agentuse-sidebar-width';
 export const DEFAULT_SIDEBAR_WIDTH = 224;
 export const MIN_SIDEBAR_WIDTH = 180;
@@ -74,15 +75,15 @@ export function isSidebarToggleShortcut(event: Pick<KeyboardEvent, 'key' | 'meta
 
 function readSidebarPreference(): boolean {
   try {
-    return localStorage.getItem(SIDEBAR_PREF_KEY) === 'true';
+    return localStorage.getItem(SIDEBAR_PREF_KEY) !== 'true';
   } catch {
-    return false;
+    return true;
   }
 }
 
 function writeSidebarPreference(collapsed: boolean): void {
   try {
-    localStorage.setItem(SIDEBAR_PREF_KEY, String(collapsed));
+    localStorage.setItem(SIDEBAR_PREF_KEY, String(!collapsed));
   } catch {
     // Restricted browser contexts may deny storage. The current window still works.
   }
@@ -148,6 +149,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
   // drawer's frame) renders bare, and sends the pages it links to back here.
   const inPanel = location.query.panel === '1';
   const [sidePanelHref, setSidePanelHref] = useState<string | null>(null);
+  const lastSidePanelHref = useRef<string | null>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
@@ -275,6 +277,32 @@ export function AppShell({ children }: { children: ComponentChildren }) {
   }, [inPanel]);
 
   useEffect(() => {
+    if (sidePanelHref) lastSidePanelHref.current = sidePanelHref;
+  }, [sidePanelHref]);
+
+  // The page header's pane toggle: the Mac app's browser pane, or the
+  // reviser drawer in a browser (reopening the last thing it showed).
+  useEffect(() => {
+    if (inPanel) return;
+    if (isDesktop) {
+      setPaneState({ available: browserPane.available, open: browserPane.visible });
+    } else {
+      setPaneState({ available: Boolean(sidePanelHref ?? lastSidePanelHref.current), open: Boolean(sidePanelHref) });
+    }
+  }, [inPanel, isDesktop, browserPane.available, browserPane.visible, sidePanelHref]);
+
+  useEffect(() => {
+    if (inPanel) return;
+    return onPaneToggle(() => {
+      if (isDesktop) {
+        void window.agentuseDesktop?.toggleBrowserPane?.();
+        return;
+      }
+      setSidePanelHref((current) => (current ? null : lastSidePanelHref.current));
+    });
+  }, [inPanel, isDesktop]);
+
+  useEffect(() => {
     if (!sidePanelHref) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setSidePanelHref(null); };
     window.addEventListener('keydown', onKey);
@@ -394,6 +422,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
       data-desktop={isDesktop ? 'true' : 'false'}
       data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'}
       data-drawer-open={drawerOpen ? 'true' : 'false'}
+      data-pane-open={sidePanelHref ? 'true' : 'false'}
       style={{ '--app-sidebar-width': `${sidebarWidth}px` }}
     >
       <a class="skip-link" href="#" onClick={skipToContent}>Skip to content</a>
@@ -404,10 +433,6 @@ export function AppShell({ children }: { children: ComponentChildren }) {
             <button type="button" class="toolbar-button" aria-label="Back" disabled={!navigationState.canGoBack} onClick={() => window.agentuseDesktop?.goBack?.()}><ArrowLeft aria-hidden="true" strokeWidth={1.7} /></button>
             <button type="button" class="toolbar-button" aria-label="Forward" disabled={!navigationState.canGoForward} onClick={() => window.agentuseDesktop?.goForward?.()}><ArrowRight aria-hidden="true" strokeWidth={1.7} /></button>
             <span class="toolbar-drag-region" aria-hidden="true" />
-            {/* Open, the pane draws its own close button in this same corner. */}
-            {browserPane.available && !browserPane.visible && (
-              <button type="button" class="toolbar-button" aria-label="Show browser pane" aria-keyshortcuts="Meta+Shift+B" title="Show browser pane (⇧⌘B)" onClick={() => window.agentuseDesktop?.toggleBrowserPane?.()}><PanelRight aria-hidden="true" strokeWidth={1.7} /></button>
-            )}
           </>
         ) : (
           <>
@@ -445,6 +470,9 @@ export function AppShell({ children }: { children: ComponentChildren }) {
         inert={isMobile && !drawerOpen}
       >
         <div class="sidebar-brand-row">
+          <a class="rail-logo" href="/" aria-label="AgentUse home">
+            <svg viewBox="0 0 314 300" aria-hidden="true"><path d="M0 299.555C41.3896 199.301 85.2221 99.9835 127.296 0C147.509 0.202774 167.723 0.204796 187.936 0.00202187L314 299.479C284.2 299.447 254.4 299.591 224.601 299.91C206.723 253.57 186.542 207.815 167.427 161.938L158.97 141.769L92.9159 299.615C61.9992 300.412 30.9265 299.756 0 299.555Z" /></svg>
+          </a>
           <a class="sidebar-brand" href="/" aria-label="AgentUse home">
             <span class="brand-wordmark" dangerouslySetInnerHTML={{ __html: WORDMARK_SVG }} />
           </a>
@@ -492,7 +520,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
             <Search aria-hidden="true" strokeWidth={1.7} /><span class="palette-trigger-label">Search</span><kbd class="palette-trigger-kbd">{IS_APPLE ? '⌘' : 'Ctrl'}K</kbd>
           </button>
           <span class="sidebar-divider" aria-hidden="true" />
-          <a class={`sidebar-nav-item${pathname === '/settings' ? ' active' : ''}`} href="/settings" aria-current={pathname === '/settings' ? 'page' : undefined}>
+          <a class={`sidebar-nav-item${pathname === '/settings' ? ' active' : ''}`} href="/settings" title="Settings" aria-current={pathname === '/settings' ? 'page' : undefined}>
             <Settings aria-hidden="true" strokeWidth={1.7} /><span class="sidebar-nav-label">Settings</span>
           </a>
         </div>
@@ -516,9 +544,9 @@ export function AppShell({ children }: { children: ComponentChildren }) {
       <div class="app-route">{children}</div>
 
       {sidePanelHref && (
-        <aside class="side-panel" aria-label="Reviser">
+        <aside class="side-panel" aria-label="Side pane">
           <div class="side-panel-head">
-            <span class="side-panel-title">Reviser</span>
+            <span class="side-panel-tab is-active"><span class="side-panel-tab-dot" aria-hidden="true" />Revise</span>
             <button type="button" class="toolbar-button" aria-label="Close reviser" title="Close (Esc)" onClick={() => setSidePanelHref(null)}>×</button>
           </div>
           <iframe class="side-panel-frame" src={sidePanelHref} title="Reviser" />
