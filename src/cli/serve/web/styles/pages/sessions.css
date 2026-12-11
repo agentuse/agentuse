@@ -40,6 +40,10 @@
 .page-sessions .sessions-window { width: 168px; }
 .page-sessions.is-phone .sessions-tabs .page-tabs-sep { display: none; }
 .page-sessions.is-phone .sessions-tabs .page-tabs-list { order: 2; flex: 1 1 100%; }
+@media (max-width: 1080px) {
+  .page-sessions .sessions-tabs .page-tabs-sep { display: none; }
+  .page-sessions .sessions-tabs .page-tabs-list { order: 2; flex: 1 1 100%; }
+}
 
 /* ---------- selects (themed, not native) ---------- */
 .page-sessions .sessions-select .dashboard-select-trigger,
@@ -406,6 +410,13 @@
 }
 .page-sessions.is-split .sessions-split > .sessions-list > .ui-card,
 .page-sessions.is-split .sessions-split > .sessions-list > .sessions-load-more { flex: none; }
+/* A short window can't hold the filters and both panes, so the page scrolls
+   and the panes keep a usable height. */
+@media (max-height: 820px) {
+  .page-sessions.is-split,
+  .app-shell[data-desktop="true"] .page-sessions.is-split { height: auto; }
+  .page-sessions.is-split .sessions-split { flex: none; height: max(420px, calc(100dvh - 140px)); }
+}
 
 /* ---------- the reader card ---------- */
 .page-sessions .sessions-reader { display: flex; flex-direction: column; max-height: 100%; }
@@ -413,13 +424,14 @@
 .page-sessions .sessions-reader-head {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
   padding: 18px 20px 18px 24px;
   border-bottom: 1px solid var(--line);
 }
 .page-sessions .sessions-reader-head .agent-avatar { width: 48px; height: 48px; font-size: 16px; }
-.page-sessions .sessions-reader-identity { flex: 1 1 auto; min-width: 0; }
+.page-sessions .sessions-reader-identity { flex: 1 1 200px; min-width: 0; }
 .page-sessions .sessions-reader-title {
   margin: 0;
   overflow: hidden;

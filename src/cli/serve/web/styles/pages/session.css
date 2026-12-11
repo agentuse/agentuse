@@ -274,7 +274,8 @@
   .session-page .page-head-end { gap: 6px; }
   .session-page .page-head .status-pill { display: none; }
   .session-page .page-tabs.session-tabs { min-height: 0; padding: 8px 12px; flex-wrap: nowrap; }
-  .session-page .session-tabs .page-tabs-list { flex: 1 1 auto; order: 0; }
+  .session-page .session-tabs .page-tabs-list { flex: 1 1 auto; order: 0; flex-wrap: nowrap; overflow-x: auto; }
+  .session-page .session-tabs .page-tabs-end { flex: 0 1 auto; order: 0; }
   .page-approval-detail.session-page .page-tab { height: 40px; padding: 0 12px; }
   .session-page .session-tabs .session-log-search { display: none; }
   .session-page .session-tabs-pinned { display: none; }

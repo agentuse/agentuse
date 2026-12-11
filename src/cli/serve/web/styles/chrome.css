@@ -355,6 +355,7 @@ main[tabindex="-1"]:focus,
 .side-panel-tab-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--spot); }
 .side-panel-frame { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--surface); }
 .app-shell.app-panel { display: block; background: var(--surface); }
+.app-shell.app-panel[data-desktop="true"] { padding-top: 0; }
 .app-shell.app-panel .app-route { margin: 0; border: 0; border-radius: 0; box-shadow: none; min-height: 100vh; background: var(--surface); }
 
 /* ---------------- phones: the rail becomes a drawer ---------------- */
