@@ -11,7 +11,7 @@ import { useEffect, useState } from 'preact/hooks';
  */
 const STORAGE_KEY = 'agentuse-agents-columns-v2';
 const LEGACY_STORAGE_KEY = 'agentuse-agents-columns';
-const DEFAULT_COLUMNS = ['lastRun', 'schedule', 'run'];
+const DEFAULT_COLUMNS = ['schedule', 'lastRun', 'run'];
 
 function parseColumns(raw: string | null): string[] | null {
   if (raw === null) return null;

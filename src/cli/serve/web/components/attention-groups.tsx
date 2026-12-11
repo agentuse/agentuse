@@ -1,12 +1,13 @@
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import type { ApprovalRow, AutoPausedSchedule, DeliveryPaceAgent, SessionRow } from '../lib/api';
+import type { AgentHealth, ApprovalRow, AutoPausedSchedule, DeliveryPaceAgent, SessionRow } from '../lib/api';
 import { blockerGroupKey, isBlockerKind, isHumanBlocker, BLOCKER_LABELS } from '../../../../session/blocker';
 import { failureLabel } from '../../../../session/failure-label';
 import { displayAgentName, errorText, formatApprovalTime, formatRelativeTime, plural } from '../lib/format';
 import { sessionDestinationHref } from '../lib/links';
 import { PendingApprovalRow, waitingSince, type AgentGroup } from './pending-approval-card';
 import { openRevisePanel } from '../lib/side-panel';
+import { AgentAvatar, StatusPill } from './page-chrome';
 
 /** A gate older than this is past acting on for most agents (a reply to a
  *  two-day-old post), so its group offers to reject it in one go. */
@@ -148,53 +149,68 @@ export function groupBrokenByAgent(rows: SessionRow[], autoPaused: AutoPausedSch
     Number(Boolean(b.autoPause)) - Number(Boolean(a.autoPause)) || b.rows.length - a.rows.length || latestAt(b) - latestAt(a));
 }
 
+/** Broken is the agent's state now: its newest run failed, or its schedule
+ *  paused itself. Old failures it has since recovered from stay in Sessions. */
+export function brokenAgentsNow(failed: SessionRow[], autoPaused: AutoPausedSchedule[], health: AgentHealth[]): BrokenAgent[] {
+  const failing = new Map(health.map((agent) => [`${agent.project}::${agent.path}`, agent.lastRun?.failed]));
+  return groupBrokenByAgent(failed, autoPaused)
+    .filter((agent) => agent.autoPause || failing.get(agent.key) !== false);
+}
+
+/** Quiet means delivering stopped for no visible reason; an agent already
+ *  listed as broken has its reason on screen. */
+export function quietAgentsNow(health: AgentHealth[], broken: BrokenAgent[]): DeliveryPaceAgent[] {
+  const brokenKeys = new Set(broken.map((agent) => agent.key));
+  return health.filter((agent): agent is DeliveryPaceAgent =>
+    Boolean(agent.pace?.quiet) && !brokenKeys.has(`${agent.project}::${agent.path}`));
+}
+
 export function BrokenAgentRow(props: { agent: BrokenAgent; actions?: ComponentChildren }) {
   const { agent } = props;
   const latestAt = agent.latest ? agent.latest.updatedAt || agent.latest.createdAt : agent.autoPause?.at;
   const message = agent.autoPause ? agent.autoPause.reason : errorText(agent.latest?.errorMessage);
   const source = agent.latest?.errorCauseSource;
   const runsHref = `/sessions?${new URLSearchParams({ agent: agent.name, status: 'error', who: 'all' }).toString()}`;
+  const meta = agent.autoPause
+    ? `schedule paused itself${latestAt !== undefined ? ` ${formatRelativeTime(latestAt)}` : ''}`
+    : `${plural(agent.rows.length, 'run')} failed${latestAt !== undefined ? ` · last ${formatRelativeTime(latestAt)}` : ''}`;
   return (
-    <div class={`broken-row${agent.autoPause ? ' is-paused' : ''}`}>
-      <span class="feed-dot failed" aria-hidden="true"></span>
-      <span class="broken-count">{agent.autoPause ? 'paused' : plural(agent.rows.length, 'run')}</span>
-      <div class="broken-body">
-        <div class="broken-head">
-          {agent.label && <span class="broken-kind">{agent.label}</span>}
-          <span class="broken-subject">{agent.name}</span>
-          {latestAt !== undefined && (
-            <span class="broken-meta" title={formatApprovalTime(latestAt)}>
-              {agent.autoPause ? `schedule paused itself ${formatRelativeTime(latestAt)}` : `last ${formatRelativeTime(latestAt)}`}
-            </span>
-          )}
+    <div class={`attn-row broken-row${agent.autoPause ? ' is-paused' : ''}`}>
+      <AgentAvatar name={agent.name} />
+      <div class="attn-row-body">
+        <div class="attn-row-head">
+          <span class="attn-row-name">{agent.name}</span>
+          <StatusPill tone="failed">{agent.autoPause ? 'Paused' : 'Failing'}</StatusPill>
+          {latestAt !== undefined && <span class="attn-row-time" title={formatApprovalTime(latestAt)}>{formatRelativeTime(latestAt)}</span>}
         </div>
+        <div class="attn-row-meta">{meta}{agent.label && <> · {agent.label}</>}</div>
         {message && (
-          <div class="broken-fix">
+          <div class="attn-row-text">
             {/* How sure the reason is: seen by the runtime, or the agent's own words. */}
             {!agent.autoPause && source && <span class={`broken-source source-${source}`}>{SOURCE_LABELS[source] ?? source}</span>}
             <span class="broken-message">{message}</span>
           </div>
         )}
-      </div>
-      <div class="broken-actions">
-        {agent.path && (
-          <button
-            type="button"
-            class="broken-fix-button"
-            title="The reviser reads the failed run and proposes a fix. Nothing changes until you apply it."
-            onClick={() => openRevisePanel({
-              projectId: agent.project,
-              agentPath: agent.path!,
-              agentName: agent.name,
-              originSessionId: agent.latest?.sessionId,
-              fix: true,
-              reason: agent.latest ? undefined : agent.autoPause?.reason,
-            })}
-          >Fix</button>
-        )}
-        {props.actions}
-        {agent.latest && <a class="broken-review" href={sessionDestinationHref(agent.latest)}>latest run</a>}
-        <a class="broken-review" href={runsHref}>see runs →</a>
+        <div class="attn-row-actions">
+          {agent.path && (
+            <button
+              type="button"
+              class="ui-btn is-small is-spot broken-fix-button"
+              title="The reviser reads the failed run and proposes a fix. Nothing changes until you apply it."
+              onClick={() => openRevisePanel({
+                projectId: agent.project,
+                agentPath: agent.path!,
+                agentName: agent.name,
+                originSessionId: agent.latest?.sessionId,
+                fix: true,
+                reason: agent.latest ? undefined : agent.autoPause?.reason,
+              })}
+            >Fix</button>
+          )}
+          {props.actions}
+          {agent.latest && <a class="attn-row-link" href={sessionDestinationHref(agent.latest)}>latest run</a>}
+          <a class="attn-row-link" href={runsHref}>see runs →</a>
+        </div>
       </div>
     </div>
   );
@@ -207,27 +223,26 @@ export function QuietAgentRow(props: { agent: DeliveryPaceAgent; now: number }) 
   const { pace } = agent;
   const href = `/sessions?${new URLSearchParams({ agent: agent.name, who: 'all' }).toString()}`;
   return (
-    <div class="broken-row quiet-row">
-      <span class="quiet-dot" aria-hidden="true"></span>
-      <span class="broken-count quiet-count">quiet</span>
-      <div class="broken-body">
-        <div class="broken-head">
-          <span class="broken-subject">{agent.name}</span>
-          <span class="broken-meta">usually every {formatGap(pace.usualGapMs)} · last delivered {formatRelativeTime(pace.lastDeliveredAt)}</span>
+    <div class="attn-row quiet-row">
+      <AgentAvatar name={agent.name} />
+      <div class="attn-row-body">
+        <div class="attn-row-head">
+          <span class="attn-row-name">{agent.name}</span>
+          <StatusPill tone="quiet">Gone quiet</StatusPill>
+          <span class="attn-row-time" title={formatApprovalTime(pace.lastDeliveredAt)}>{formatRelativeTime(pace.lastDeliveredAt, now)}</span>
         </div>
-        <div class="broken-fix">
-          <span class="broken-message">
-            {pace.runsSinceDelivery > 0
-              ? `${plural(pace.runsSinceDelivery, 'run')} since then, none delivered.`
-              : `No runs since ${formatRelativeTime(pace.lastDeliveredAt, now)}.`}
+        <div class="attn-row-meta">usually every {formatGap(pace.usualGapMs)} · last delivered {formatRelativeTime(pace.lastDeliveredAt, now)}</div>
+        <div class="attn-row-text">
+          {pace.runsSinceDelivery > 0
+            ? `${plural(pace.runsSinceDelivery, 'run')} since then, none delivered.`
+            : `No runs since ${formatRelativeTime(pace.lastDeliveredAt, now)}.`}
+        </div>
+        <div class="attn-row-actions">
+          <span class="pace-strip" role="img" aria-label={`Deliveries per day, last ${pace.strip.length} days: ${pace.strip.join(', ')}`}>
+            {pace.strip.map((n, i) => <span key={i} class={`pace-day${n > 0 ? ' on' : ''}`}></span>)}
           </span>
+          <a class="attn-row-link" href={href}>see runs →</a>
         </div>
-        <span class="pace-strip" role="img" aria-label={`Deliveries per day, last ${pace.strip.length} days: ${pace.strip.join(', ')}`}>
-          {pace.strip.map((n, i) => <span key={i} class={`pace-day${n > 0 ? ' on' : ''}`}></span>)}
-        </span>
-      </div>
-      <div class="broken-actions">
-        <a class="broken-review" href={href}>see runs →</a>
       </div>
     </div>
   );
@@ -262,6 +277,7 @@ export function ApprovalAgentGroup(props: {
   ].filter(Boolean).join(' · ');
   return (
     <div class={`pending-agent-group${open ? ' is-open' : ''}`}>
+      <AgentAvatar name={group.name} />
       <PendingApprovalRow
         row={newest}
         now={now}

@@ -5,6 +5,7 @@ import type { StoreRowsPayload } from '../lib/api';
 import { agentDetailHref } from '../lib/links';
 import { displayAgentName, humanizeMetric, plural } from '../lib/format';
 import { normalizeMetricValues } from '../../../../shared/metric-values';
+import { Card } from './page-chrome';
 
 /**
  * Agent-recorded business metrics (reserved "metrics" store) rolled up into
@@ -62,18 +63,39 @@ function readMetricsWindow(): number {
  * records - no model output is ever in the math path of a displayed number.
  */
 export function aggregateMetrics(payload: StoreRowsPayload | null | undefined, windowDays: number, source?: MetricSource): MetricAgg[] {
+  return aggregateMetricRange(payload, {
+    from: Date.now() - windowDays * 24 * 3_600_000,
+    projectId: source?.projectId,
+    agentId: source?.agentId,
+  });
+}
+
+/** Which records a rollup counts: a time span, and optionally one project or one agent. */
+export interface MetricRange {
+  from: number;
+  /** Exclusive end; absent means up to now. */
+  to?: number | undefined;
+  projectId?: string | undefined;
+  agentId?: string | undefined;
+}
+
+function inRange(range: MetricRange, projectId: string, createdBy: unknown, at: number): boolean {
+  if (range.projectId !== undefined && projectId !== range.projectId) return false;
+  if (range.agentId !== undefined && createdBy !== range.agentId) return false;
+  return Number.isFinite(at) && at >= range.from && (range.to === undefined || at < range.to);
+}
+
+/** Same rollup as aggregateMetrics over an explicit span, e.g. today against yesterday. */
+export function aggregateMetricRange(payload: StoreRowsPayload | null | undefined, range: MetricRange): MetricAgg[] {
   if (!payload) return [];
-  const cutoff = Date.now() - windowDays * 24 * 3_600_000;
   const byMetric = new Map<string, MetricAgg>();
   for (const row of payload.rows) {
-    if (source && row.projectId !== source.projectId) continue;
     for (const item of row.items) {
       if (item.type !== 'metric') continue;
-      if (source && item.createdBy !== source.agentId) continue;
       const metric = item.data.metric;
       if (typeof metric !== 'string') continue;
       const at = Date.parse(item.updatedAt);
-      if (!Number.isFinite(at) || at < cutoff) continue;
+      if (!inRange(range, row.projectId, item.createdBy, at)) continue;
 
       let agg = byMetric.get(metric);
       if (!agg) {
@@ -112,6 +134,40 @@ export function aggregateMetrics(payload: StoreRowsPayload | null | undefined, w
     }
   }
   return [...byMetric.values()].sort((a, b) => b.latestAt - a.latestAt);
+}
+
+/** One metric record with the note its agent left: what a run reported, in its own words. */
+export interface MetricNote {
+  metric: string;
+  note: string;
+  at: number;
+  projectId: string;
+  agentId?: string | undefined;
+  sessionId?: string | undefined;
+}
+
+/** The newest noted metric records in a span, newest first. */
+export function latestMetricNotes(payload: StoreRowsPayload | null | undefined, range: MetricRange, limit: number): MetricNote[] {
+  if (!payload) return [];
+  const notes: MetricNote[] = [];
+  for (const row of payload.rows) {
+    for (const item of row.items) {
+      if (item.type !== 'metric') continue;
+      const { metric, note, sessionId } = item.data;
+      if (typeof metric !== 'string' || typeof note !== 'string' || !note.trim()) continue;
+      const at = Date.parse(item.updatedAt);
+      if (!inRange(range, row.projectId, item.createdBy, at)) continue;
+      notes.push({
+        metric,
+        note,
+        at,
+        projectId: row.projectId,
+        agentId: typeof item.createdBy === 'string' ? item.createdBy : undefined,
+        sessionId: typeof sessionId === 'string' ? sessionId : undefined,
+      });
+    }
+  }
+  return notes.sort((a, b) => b.at - a.at).slice(0, limit);
 }
 
 /** Apply the viewer's manual tile order; unlisted metrics keep freshest-first. */
@@ -402,7 +458,7 @@ export interface AgentMetricGroup {
 }
 
 /** Headline number a metric shows: its value when it has one unit, else its count. */
-function headline(agg: MetricAgg): number {
+export function headline(agg: MetricAgg): number {
   return agg.hasValue && !agg.mixedUnits ? agg.value : agg.count;
 }
 
@@ -436,7 +492,7 @@ export function aggregateMetricsByAgent(payload: StoreRowsPayload | null | undef
   return groups.sort((a, b) => b.total - a.total || b.latestAt - a.latestAt);
 }
 
-function metricChipLabel(agg: MetricAgg): { big: string; name: string } {
+export function metricChipLabel(agg: MetricAgg): { big: string; name: string } {
   const showValue = agg.hasValue && !agg.mixedUnits;
   const n = Math.round(showValue ? agg.value : agg.count);
   const big = showValue
@@ -481,9 +537,10 @@ export function AgentResultsRows(props: {
     candidate.projectId === source.projectId && candidate.path.replace(/\.agentuse$/, '') === source.agentId);
 
   return (
-    <section class="group">
-      <h2 class="group-title">
-        <span>Results</span>
+    <Card
+      class="metric-results-card"
+      title="Results"
+      meta={(
         <div class="metric-window" role="group" aria-label="Results window">
           {METRIC_WINDOW_DAYS.map((days) => (
             <button
@@ -497,8 +554,8 @@ export function AgentResultsRows(props: {
             </button>
           ))}
         </div>
-        <span class="rule"></span>
-      </h2>
+      )}
+    >
       {groups.length === 0
         ? (
           <div class="metric-empty">
@@ -506,7 +563,7 @@ export function AgentResultsRows(props: {
           </div>
         )
         : (
-          <div class="metric-rows surface">
+          <div class="metric-rows">
             {groups.map((group) => {
               const agent = findAgent(group.source);
               const name = agent
@@ -546,6 +603,6 @@ export function AgentResultsRows(props: {
             })}
           </div>
         )}
-    </section>
+    </Card>
   );
 }

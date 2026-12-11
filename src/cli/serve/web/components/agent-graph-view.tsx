@@ -25,11 +25,6 @@ const PAD = 10;
 
 function nodeX(n: GraphNode): number { return PAD + n.rank * (NODE_W + COL_GAP); }
 
-/** Provider prefixes repeat on every node; the bare model name is the signal. */
-function shortModel(model: string): string {
-  const i = model.indexOf(':');
-  return i === -1 ? model : model.slice(i + 1);
-}
 
 /**
  * Tile header: the deepest directory shared by every member (the fleet's
@@ -82,7 +77,7 @@ function MiniCardBody(props: { name: string; agent?: AgentRow | undefined; ghost
     <>
       <span class="agent-graph-node-name">
         {props.last && tone && <span class={`lastrun-dot ${tone}`} aria-hidden="true"></span>}
-        {props.name}
+        <span class="agent-graph-node-label">{props.name}</span>
         {a?.type === 'manager' && <span class="agent-graph-mgr" title="Manager: orchestrates its subagents">mgr</span>}
         {a?.warnings && (
           <span class="agent-graph-warn" title={a.warnings.join('\n')}>⚠</span>
@@ -94,10 +89,9 @@ function MiniCardBody(props: { name: string; agent?: AgentRow | undefined; ghost
           ? <span class="agent-graph-ghost-note">not loaded</span>
           : a && (
             <>
-              {/* Presence beats detail on a mini-card: the glyph says "scheduled",
-                  the tooltip carries the cadence. */}
-              {a.schedule && <span class="agent-graph-sched" title={`${a.scheduleHuman ?? a.schedule} (${a.schedule})`}>⏱</span>}
-              <span class="agent-graph-model" title={a.model}>{shortModel(a.model)}</span>
+              {a.schedule
+                ? <span class="agent-graph-sched" title={`${a.scheduleHuman ?? a.schedule} (${a.schedule})`}>{a.scheduleEnabled === false ? 'Paused' : (a.scheduleHuman ?? a.schedule)}</span>
+                : <span class="agent-graph-sched is-manual">Manual</span>}
               {props.last && tone && (
                 <span class={`agent-graph-time ${tone}`} aria-label={`Last run ${lastRunText(props.last)}`}>{lastRunText(props.last)}</span>
               )}
@@ -139,12 +133,13 @@ function ClusterTile(props: {
   nodes: GraphNode[];
   edges: GraphEdge[];
   markerId: string;
-  query: string;
+  matches: (a: AgentRow | undefined) => boolean;
+  filtering: boolean;
   hovered: string | null;
   setHovered: (id: string | null) => void;
   lastRunFor?: ((a: AgentRow) => SessionRow | undefined) | undefined;
 }) {
-  const { nodes, edges, query, hovered, setHovered } = props;
+  const { nodes, edges, matches, filtering, hovered, setHovered } = props;
   // Overflow affordance: a blurred fade on whichever side has more canvas to
   // scroll to. State-driven (not pure CSS) so the fades vanish entirely when
   // the whole DAG fits.
@@ -224,7 +219,7 @@ function ClusterTile(props: {
             })}
           </svg>
           {nodes.map((n) => {
-            const queryMiss = Boolean(query) && !matchesAgentFilter(n.agent, query);
+            const queryMiss = filtering && !matches(n.agent);
             const hoverMiss = hovered !== null && !neighbors.has(n.id);
             const cls = [
               'agent-graph-node',
@@ -290,6 +285,8 @@ function ClusterTile(props: {
 export function AgentGraphView(props: {
   agents: AgentRow[];
   query: string;
+  /** A further narrowing from the page (a status tab), applied like the query. */
+  include?: ((a: AgentRow) => boolean) | undefined;
   /** Recent-session join from the page (same source as the cards' health cell). */
   lastRunFor?: (a: AgentRow) => SessionRow | undefined;
 }) {
@@ -316,17 +313,19 @@ export function AgentGraphView(props: {
   // otherwise keep every unrelated fleet on screen. Shared copies are the only
   // place such an agent renders, though, so if nothing owns a match the tiles
   // holding it come back rather than dropping the hit off the page entirely.
-  const clusters = props.query
+  const { query, include } = props;
+  const filtering = Boolean(query) || include !== undefined;
+  const matches = (a: AgentRow | undefined) =>
+    (!query || matchesAgentFilter(a, query)) && (!include || (a !== undefined && include(a)));
+  const clusters = filtering
     ? (() => {
       const hit = (nodes: GraphNode[], own: boolean) =>
-        nodes.some((n) => (own ? !n.shared : true) && matchesAgentFilter(n.agent, props.query));
+        nodes.some((n) => (own ? !n.shared : true) && matches(n.agent));
       const owned = allClusters.filter((nodes) => hit(nodes, true));
       return owned.length > 0 ? owned : allClusters.filter((nodes) => hit(nodes, false));
     })()
     : allClusters;
-  const isolated = props.query
-    ? graph.isolated.filter((a) => matchesAgentFilter(a, props.query))
-    : graph.isolated;
+  const isolated = filtering ? graph.isolated.filter((a) => matches(a)) : graph.isolated;
 
   return (
     <div class="agent-graph">
@@ -352,7 +351,8 @@ export function AgentGraphView(props: {
               // filtering drops tiles, so the two diverge.
               edges={clusterEdges(nodes[0]!.component)}
               markerId={markerId}
-              query={props.query}
+              matches={matches}
+              filtering={filtering}
               hovered={hovered}
               setHovered={setHovered}
               lastRunFor={props.lastRunFor}

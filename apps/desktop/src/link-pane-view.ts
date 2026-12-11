@@ -1,4 +1,4 @@
-import { clipboard, ipcMain, Menu, session, systemPreferences, WebContentsView, type BaseWindow, type ContextMenuParams, type IpcMainEvent, type MenuItemConstructorOptions, type Session, type WebContents } from "electron";
+import { clipboard, ipcMain, Menu, nativeTheme, session, systemPreferences, WebContentsView, type BaseWindow, type ContextMenuParams, type IpcMainEvent, type MenuItemConstructorOptions, type Session, type WebContents, type WebPreferences } from "electron";
 import { join } from "node:path";
 import { spawn as spawnPty, type IPty } from "node-pty";
 import {
@@ -16,11 +16,13 @@ import {
   SHARED_PANE_SCOPE,
   tabsToCleanUp,
   isTypingKey,
+  LINK_PANE_PAGE_RADIUS,
   type LinkPaneCommand,
   type LinkPaneState,
   type LinkPaneTabKind,
   type PaneTabFacts,
   terminalTabTitle,
+  windowChromeColor,
 } from "./link-pane";
 
 const LINK_PANE_PARTITION = "persist:agentuse-links";
@@ -147,6 +149,11 @@ export class LinkPane {
     this.pushState();
   };
 
+  /** The paper behind the pane's card and title strip follows the system's light or dark look, as the pane's page does. */
+  private readonly paintChrome = () => {
+    if (!this.chrome.webContents.isDestroyed()) this.chrome.setBackgroundColor(windowChromeColor(nativeTheme.shouldUseDarkColors));
+  };
+
   private readonly onTerminalResize = (event: IpcMainEvent, cols: unknown, rows: unknown) => {
     const terminal = this.terminalTabOf(event.sender)?.terminal;
     if (terminal?.pty && !terminal.exited) terminal.pty.resize(gridSize(cols, terminal.pty.cols), gridSize(rows, terminal.pty.rows));
@@ -163,6 +170,8 @@ export class LinkPane {
         webSecurity: true,
       },
     });
+    this.paintChrome();
+    nativeTheme.on("updated", this.paintChrome);
     this.chrome.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     this.chrome.webContents.on("will-navigate", (event) => event.preventDefault());
     this.chrome.webContents.on("will-attach-webview", (event) => event.preventDefault());
@@ -280,14 +289,12 @@ export class LinkPane {
       this.show();
       return;
     }
-    const view = new WebContentsView({
-      webPreferences: {
-        preload: join(__dirname, "terminal-preload.cjs"),
-        nodeIntegration: false,
-        contextIsolation: true,
-        sandbox: true,
-        webSecurity: true,
-      },
+    const view = pageView({
+      preload: join(__dirname, "terminal-preload.cjs"),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
     });
     const tab: Tab = { id: this.nextTabId++, kind: "terminal", scope: this.scope, pinned: false, typed: false, view, hasPage: true, terminal: { spec, exited: false } };
     const contents = view.webContents;
@@ -447,6 +454,7 @@ export class LinkPane {
 
   private dispose(): void {
     if (this.slide) clearInterval(this.slide.timer);
+    nativeTheme.removeListener("updated", this.paintChrome);
     ipcMain.removeListener("agentuse:link-pane:command", this.onCommand);
     ipcMain.removeListener("agentuse:terminal:start", this.onTerminalStart);
     ipcMain.removeListener("agentuse:terminal:input", this.onTerminalInput);
@@ -500,14 +508,12 @@ export class LinkPane {
   }
 
   private createTab(): Tab {
-    const view = new WebContentsView({
-      webPreferences: {
-        session: linkPaneSession(this.options.electronUserAgent),
-        nodeIntegration: false,
-        contextIsolation: true,
-        sandbox: true,
-        webSecurity: true,
-      },
+    const view = pageView({
+      session: linkPaneSession(this.options.electronUserAgent),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
     });
     const tab: Tab = { id: this.nextTabId++, kind: "web", scope: this.scope, pinned: false, typed: false, view, hasPage: false };
     const contents = view.webContents;
@@ -539,15 +545,14 @@ export class LinkPane {
   }
 
   private createDashboardTab(url: string): Tab {
-    const view = new WebContentsView({
-      webPreferences: {
-        preload: this.options.dashboardPreload,
-        nodeIntegration: false,
-        contextIsolation: true,
-        sandbox: true,
-        webSecurity: true,
-      },
+    const view = pageView({
+      preload: this.options.dashboardPreload,
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
     });
+    view.setBackgroundColor(windowChromeColor(nativeTheme.shouldUseDarkColors));
     const tab: Tab = { id: this.nextTabId++, kind: "dashboard", scope: this.scope, pinned: false, typed: false, openedFor: url, view, hasPage: false };
     const contents = view.webContents;
     /* What a panel page opens leaves the tab: dashboard pages go to the main
@@ -758,6 +763,13 @@ export class LinkPane {
     );
     Menu.buildFromTemplate(items).popup({ window: this.options.window });
   }
+}
+
+/** A tab's page, its corners rounded to sit inside the pane's card. */
+function pageView(webPreferences: WebPreferences): WebContentsView {
+  const view = new WebContentsView({ webPreferences });
+  view.setBorderRadius(LINK_PANE_PAGE_RADIUS);
+  return view;
 }
 
 function gridSize(value: unknown, fallback: number): number {

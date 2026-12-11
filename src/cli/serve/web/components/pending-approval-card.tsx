@@ -4,6 +4,7 @@ import { openInPanelOnClick } from '../lib/side-panel';
 import { displayAgentName, formatApprovalTime } from '../lib/format';
 import { EXPIRES_SOON_MS, EXPIRES_URGENT_MS, formatCompactAge } from '../lib/approval-stats';
 import { changesetReviewName, type ChangesetEntry } from '../lib/changeset-entry';
+import { AgentAvatar } from './page-chrome';
 
 function formatWaiting(ms: number): string {
   const min = Math.floor(ms / 60_000);
@@ -60,6 +61,28 @@ export function pendingNewestFirst(rows: ApprovalRow[]): ApprovalRow[] {
   );
 }
 
+interface GateTag {
+  label: string;
+  /** Re-check rather than a fresh read: drawn in the waiting tone. */
+  revised: boolean;
+  title?: string;
+}
+
+/** What kind of look a gate needs, as short tags: a pick among options, a
+ *  revision to guide, or a later round of one the reviewer already commented on. */
+export function gateTags(row: ApprovalRow): GateTag[] {
+  const tags: GateTag[] = [];
+  if (row.needsRevisionGuidance) tags.push({ label: 'revision needed', revised: true });
+  else if (row.hasOptions) tags.push({ label: 'pick', revised: false });
+  if (row.round !== undefined && row.round > 1) {
+    const comments = row.round - 1;
+    tags.push({ label: `round ${row.round}`, revised: true, title: `Round ${row.round}: you commented ${comments} time${comments === 1 ? '' : 's'} on this gate` });
+  } else if (isRevisedGate(row)) {
+    tags.push({ label: 'revised', revised: true });
+  }
+  return tags;
+}
+
 /** One-line scan row for a pending gate: agent, one-line summary, age pill.
  *  Shared by Home and Approvals so the reviewer learns one pattern. The risk
  *  sentence is optional supporting text in grey, one line; it is a sentence
@@ -97,12 +120,9 @@ export function PendingApprovalRow(props: {
       )}
       <span class="pending-row-text">
         {props.alert && <span class="pending-row-tag alert">{props.alert}</span>}
-        {row.needsRevisionGuidance
-          ? <span class="pending-row-tag revised">revision needed</span>
-          : row.hasOptions && <span class="pending-row-tag">pick</span>}
-        {row.round !== undefined && row.round > 1
-          ? <span class="pending-row-tag revised" title={`Round ${row.round}: you commented ${row.round - 1} time${row.round === 2 ? '' : 's'} on this gate`}>round {row.round}</span>
-          : isRevisedGate(row) && <span class="pending-row-tag revised">revised</span>}
+        {gateTags(row).map((tag) => (
+          <span key={tag.label} class={`pending-row-tag${tag.revised ? ' revised' : ''}`} title={tag.title}>{tag.label}</span>
+        ))}
         {text}
       </span>
       {risk && <span class="pending-row-risk">{risk}</span>}
@@ -144,6 +164,78 @@ export function PendingChangesetRow(props: { row: ChangesetEntry; now: number })
       </span>
       <span class="pending-row-review">review →</span>
     </a>
+  );
+}
+
+/** The page's main button names the kind of call waiting on the other side. */
+function decideLabel(row: ApprovalRow): string {
+  if (row.needsRevisionGuidance) return 'Review and guide';
+  if (row.hasOptions) return 'Review and pick';
+  return 'Review and decide';
+}
+
+/**
+ * One pending gate as a card on the approvals page: who asks, how long it has
+ * waited, the question itself, what kind of look it needs, and what approving
+ * does. Like the row and the toast, it routes and never decides: the decision
+ * needs the thread, the diff and the option bodies, which live on the session
+ * page.
+ */
+export function PendingApprovalCard(props: {
+  row: ApprovalRow;
+  now: number;
+  /** Anchor for the jump list and the "waiting above" link. */
+  id?: string | undefined;
+  agentHref?: string | undefined;
+  /** A quiet line beside the project, such as the agent's record. */
+  note?: string | undefined;
+}) {
+  const { row, now } = props;
+  const name = displayAgentName(row.agentName, row.agentFilePath, row.agentId);
+  const since = waitingSince(row);
+  const waited = since !== undefined ? now - since : undefined;
+  const text = row.summary || row.prompt || row.agentDescription || 'Waiting for your decision';
+  const expiry = expiresSoon(row, now);
+  const tags = gateTags(row);
+  const href = approvalHref(row);
+
+  return (
+    <article class="appr-card" {...(props.id ? { id: props.id } : {})}>
+      <header class="appr-card-head">
+        <AgentAvatar name={name} />
+        <span class="appr-card-who">
+          <span class="appr-card-agent">{name}</span>
+          <span class="appr-card-where">
+            <span class="appr-card-project">{row.project}</span>
+            {props.note && <span class="appr-card-note">{props.note}</span>}
+          </span>
+        </span>
+        {waited !== undefined && since !== undefined && (
+          <span class={`status-pill tone-waiting appr-card-age age-${waitingTone(waited)}`} title={formatApprovalTime(since)}>
+            <span class="status-pill-glyph" aria-hidden="true">◆</span>
+            waiting {formatWaiting(waited)}
+          </span>
+        )}
+      </header>
+      <h3 class="appr-card-title"><a href={href} title={text}>{text}</a></h3>
+      {(tags.length > 0 || expiry) && (
+        <div class="appr-card-facts">
+          {tags.map((tag) => (
+            <span key={tag.label} class={`appr-card-fact${tag.revised ? ' is-revised' : ''}`} title={tag.title}>{tag.label}</span>
+          ))}
+          {expiry && (
+            <span class={`appr-card-fact is-expiry${expiry.urgent ? ' is-urgent' : ''}`} title={formatApprovalTime(row.expiresAt)}>
+              expires in {formatCompactAge(expiry.leftMs)}
+            </span>
+          )}
+        </div>
+      )}
+      {row.risk && <p class="appr-card-risk"><span class="appr-card-risk-label">If you approve</span>{row.risk}</p>}
+      <footer class="appr-card-actions">
+        <a class="ui-btn is-spot" href={href}>{decideLabel(row)}</a>
+        {props.agentHref && <a class="ui-link appr-card-agent-link" href={props.agentHref}>Open agent <span aria-hidden="true">→</span></a>}
+      </footer>
+    </article>
   );
 }
 

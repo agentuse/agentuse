@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
+import { ArrowLeft } from 'lucide-preact';
 import { fetchStoreRows } from '../lib/api';
 import { useFetch } from '../hooks/use-fetch';
 import { useTitle } from '../hooks/use-title';
@@ -8,21 +9,24 @@ import { ErrorBanner, InlineError } from '../components/error-banner';
 import { ListFilter } from '../components/list-filter';
 import { StoreTable, type StoreTableColumn } from '../components/store-table';
 import { CopyButton } from '../components/copy-button';
+import { StatusPill } from '../components/page-chrome';
 import { formatApprovalTime, formatRelativeTime, shortAgentName, storeItemPreview, storeItemTitle } from '../lib/format';
 import { mergeStoreSummaries } from '../../../../store/display';
-import { readStoreView, statusChipClass, statusSlices, writeStoreView, type StoreViewChoice } from '../lib/store-view';
+import { pipelineOrder, readStoreView, statusTone, writeStoreView, type StoreViewChoice } from '../lib/store-view';
 import { pageTitle } from '../lib/brand';
 import type { StoreItem } from '../../../../store/types';
+import { StoresLayout } from './stores-index';
 
 interface ItemRow {
   projectId: string;
   item: StoreItem;
 }
 
-/** Status segments the toolbar has room for; the rest stay reachable through the filter. */
-const STATUS_SEGMENTS = 6;
-/** Past this many writers the lede names a count instead of a list. */
+/** Cards a pipeline column shows before the rest become a "more" link into the table. */
+const COLUMN_CARDS = 5;
+/** Past this many writers the footer names a count instead of a list. */
 const MAX_NAMED_AGENTS = 3;
+const NO_STATUS = '';
 
 function haystack(row: ItemRow): string {
   const item = row.item;
@@ -37,21 +41,87 @@ function haystack(row: ItemRow): string {
   ].join(' ').toLowerCase();
 }
 
-function writtenBy(agents: string[]) {
+function writtenBy(agents: string[]): string | null {
   if (agents.length === 0) return null;
   const names = agents.map(shortAgentName);
-  if (names.length > MAX_NAMED_AGENTS) return <> · written by {names.length} agents</>;
-  return <> · written by {names.slice(0, -1).join(', ')}{names.length > 1 ? ' and ' : ''}{names[names.length - 1]}</>;
+  if (names.length > MAX_NAMED_AGENTS) return `Written by ${names.length} agents.`;
+  return `Written by ${names.slice(0, -1).join(', ')}${names.length > 1 ? ' and ' : ''}${names[names.length - 1]}.`;
 }
 
-export default function StoreItems() {
-  const { params } = useRoute();
-  const location = useLocation();
-  const storeName = decodeURIComponent(params.store ?? '');
-  const project = location.query.project || undefined;
-  const highlight = location.query.highlight || undefined;
+function updatedAt(item: StoreItem): number {
+  return Date.parse(item.updatedAt) || 0;
+}
 
-  useTitle(pageTitle('Stores', storeName));
+function PipelineBoard(props: {
+  rows: ItemRow[];
+  order: string[];
+  highlight: string | undefined;
+  itemHref: (row: ItemRow) => string;
+  onMore: (status: string) => void;
+}) {
+  const columns = useMemo(() => {
+    const byStatus = new Map<string, ItemRow[]>();
+    for (const row of props.rows) {
+      const status = row.item.status ?? NO_STATUS;
+      const list = byStatus.get(status);
+      if (list) list.push(row);
+      else byStatus.set(status, [row]);
+    }
+    return [...props.order, NO_STATUS]
+      .filter((status) => byStatus.has(status))
+      .map((status) => ({ status, rows: byStatus.get(status)! }));
+  }, [props.rows, props.order]);
+
+  return (
+    <div class="pipe-board" style={{ '--pipe-columns': columns.length }}>
+      {columns.map(({ status, rows }) => {
+        const tone = status ? statusTone(status) : 'neutral';
+        const loud = tone === 'waiting' || tone === 'failed';
+        return (
+          <section key={status} class={`pipe-col tone-${tone}`} aria-label={`${status || 'No status'}, ${rows.length} items`}>
+            <h3 class="pipe-col-head">
+              {loud && <span class="pipe-col-glyph" aria-hidden="true">{tone === 'waiting' ? '◆' : '×'}</span>}
+              <span class="pipe-col-name">{status || 'No status'}</span>
+              <span class="pipe-col-count">{rows.length.toLocaleString()}</span>
+            </h3>
+            {rows.slice(0, COLUMN_CARDS).map((row) => {
+              const sub = [row.item.type, formatRelativeTime(updatedAt(row.item))].filter(Boolean).join(' · ');
+              return (
+                <a
+                  key={`${row.projectId}:${row.item.id}`}
+                  class={`pipe-card${props.highlight === row.item.id ? ' is-highlighted' : ''}`}
+                  href={props.itemHref(row)}
+                  data-store-item-id={row.item.id}
+                >
+                  <span class="pipe-card-title">{storeItemTitle(row.item)}</span>
+                  <span class="pipe-card-sub" title={formatApprovalTime(updatedAt(row.item))}>{sub}</span>
+                </a>
+              );
+            })}
+            {rows.length > COLUMN_CARDS && (
+              <button type="button" class="pipe-more" onClick={() => props.onMore(status)}>
+                + {(rows.length - COLUMN_CARDS).toLocaleString()} more
+              </button>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One store's card: its items as a pipeline (columns by status) or a table, with filters. */
+export function StoreItemsPanel(props: {
+  storeName: string;
+  project: string | undefined;
+  highlight?: string | undefined;
+  initialQuery?: string | undefined;
+  initialAgent?: string | undefined;
+  /** Shown on narrow windows, where the store list is not beside the card. */
+  backHref?: string | undefined;
+}) {
+  const location = useLocation();
+  const { storeName, project, highlight } = props;
 
   const { data, error, loading } = useFetch(
     `store-items:${storeName}:${project ?? ''}`,
@@ -59,12 +129,10 @@ export default function StoreItems() {
   );
 
   const multiProject = data?.multiProject ?? false;
-  // `q` and `agent` seed the filters from a deep link (an agent's results
-  // tile lands here narrowed to its own records of one metric).
-  const [query, setQuery] = useState(() => location.query.q || '');
+  const [query, setQuery] = useState(props.initialQuery ?? '');
   const [status, setStatus] = useState('');
   const [type, setType] = useState('');
-  const [agent, setAgent] = useState(() => location.query.agent || '');
+  const [agent, setAgent] = useState(props.initialAgent ?? '');
   const [view, setView] = useState<StoreViewChoice>(() => readStoreView(project, storeName));
 
   const summary = useMemo(() => mergeStoreSummaries((data?.rows ?? []).map((group) => ({
@@ -74,29 +142,32 @@ export default function StoreItems() {
     agents: group.agents,
   }))), [data]);
 
-  const display = view === 'auto' ? summary.display : view;
+  const order = useMemo(() => pipelineOrder(summary.statusCounts), [summary]);
+  const canPipeline = order.length > 0;
+  const display = !canPipeline ? 'table' : view === 'auto' ? summary.display : view;
 
   const allRows: ItemRow[] = useMemo(() => (data?.rows ?? [])
     .flatMap((group) => group.items.map((item) => ({ projectId: group.projectId, item })))
-    .sort((a, b) => (Date.parse(b.item.updatedAt) || 0) - (Date.parse(a.item.updatedAt) || 0)
+    .sort((a, b) => updatedAt(b.item) - updatedAt(a.item)
       || storeItemTitle(a.item).localeCompare(storeItemTitle(b.item))
       || a.projectId.localeCompare(b.projectId)), [data]);
 
+  const activeStatus = display === 'table' ? status : '';
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return allRows.filter((row) => {
-      if (status && row.item.status !== status) return false;
+      if (activeStatus && row.item.status !== activeStatus) return false;
       if (type && row.item.type !== type) return false;
       if (agent && row.item.createdBy !== agent) return false;
       return !needle || haystack(row).includes(needle);
     });
-  }, [allRows, query, status, type, agent]);
+  }, [allRows, query, activeStatus, type, agent]);
 
   useEffect(() => {
     if (!highlight || !data) return;
-    const row = document.querySelector(`[data-store-item-id="${CSS.escape(highlight)}"]`);
-    if (row) requestAnimationFrame(() => row.scrollIntoView({ block: 'center' }));
-  }, [highlight, data]);
+    const target = document.querySelector(`[data-store-item-id="${CSS.escape(highlight)}"]`);
+    if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
+  }, [highlight, data, display]);
 
   const itemHref = (row: ItemRow): string => {
     const params = new URLSearchParams();
@@ -104,26 +175,26 @@ export default function StoreItems() {
     return `/stores/${encodeURIComponent(storeName)}/${encodeURIComponent(row.item.id)}${params.toString() ? `?${params.toString()}` : ''}`;
   };
 
-  const itemColumn: StoreTableColumn<ItemRow> = {
-    key: 'item',
-    label: 'Item',
-    sortValue: (row) => storeItemTitle(row.item),
-    render: (row) => (
-      <span class="title-cell">
-        <a href={itemHref(row)}>{storeItemTitle(row.item)}</a>
-        {storeItemPreview(row.item) && <span class="preview">{storeItemPreview(row.item)}</span>}
-      </span>
-    ),
-  };
-  const statusColumn: StoreTableColumn<ItemRow> = {
-    key: 'status',
-    label: 'Status',
-    sortValue: (row) => row.item.status ?? '',
-    render: (row) => row.item.status
-      ? <span class={statusChipClass(row.item.status)}>{row.item.status}</span>
-      : <span class="muted">—</span>,
-  };
-  const restColumns: Array<StoreTableColumn<ItemRow>> = [
+  const columns: Array<StoreTableColumn<ItemRow>> = [
+    {
+      key: 'item',
+      label: 'Item',
+      sortValue: (row) => storeItemTitle(row.item),
+      render: (row) => (
+        <span class="title-cell">
+          <a href={itemHref(row)}>{storeItemTitle(row.item)}</a>
+          {storeItemPreview(row.item) && <span class="preview">{storeItemPreview(row.item)}</span>}
+        </span>
+      ),
+    },
+    ...(canPipeline ? [{
+      key: 'status',
+      label: 'Status',
+      sortValue: (row: ItemRow) => row.item.status ?? '',
+      render: (row: ItemRow) => row.item.status
+        ? <StatusPill tone={statusTone(row.item.status)}>{row.item.status}</StatusPill>
+        : <span class="muted">—</span>,
+    }] : []),
     {
       key: 'type',
       label: 'Type',
@@ -142,8 +213,8 @@ export default function StoreItems() {
       key: 'updated',
       label: 'Updated',
       type: 'number',
-      sortValue: (row) => Date.parse(row.item.updatedAt) || 0,
-      render: (row) => <span class="updated" title={formatApprovalTime(Date.parse(row.item.updatedAt))}>{formatRelativeTime(Date.parse(row.item.updatedAt))}</span>,
+      sortValue: (row) => updatedAt(row.item),
+      render: (row) => <span class="updated" title={formatApprovalTime(updatedAt(row.item))}>{formatRelativeTime(updatedAt(row.item))}</span>,
     },
     {
       key: 'id',
@@ -158,116 +229,139 @@ export default function StoreItems() {
     },
   ];
 
-  const columns = display === 'pipeline'
-    ? [itemColumn, statusColumn, ...restColumns]
-    : [itemColumn, ...restColumns];
-
-  const slices = statusSlices(summary.statusCounts).slice(0, STATUS_SEGMENTS);
   const types = Object.keys(summary.typeCounts).sort();
-  const updatedAt = allRows.length > 0 ? Date.parse(allRows[0]!.item.updatedAt) : undefined;
-
-  const lede = data
-    ? <>
-      {allRows.length.toLocaleString()} item{allRows.length === 1 ? '' : 's'}
-      {updatedAt ? <> · updated <span title={formatApprovalTime(updatedAt)}>{formatRelativeTime(updatedAt)}</span></> : null}
-      {writtenBy(summary.agents)}
-      {multiProject && data.rows.length > 0 && <code class="proj-tag">{data.rows.map((group) => group.projectId).join(', ')}</code>}
-    </>
-    : loading ? 'Loading items…' : '';
+  const lastWrite = allRows.length > 0 ? updatedAt(allRows[0]!.item) : undefined;
+  const projects = multiProject ? (data?.rows ?? []).map((group) => group.projectId) : [];
 
   const chooseView = (choice: StoreViewChoice) => {
     setView(choice);
     writeStoreView(project, storeName, choice);
   };
+  const showMore = (more: string) => {
+    setView('table');
+    setStatus(more);
+  };
+
+  const select = (label: string, value: string, onChange: (value: string) => void, options: Array<{ value: string; label: string }>) => (
+    <select class="store-select" aria-label={label} value={value} onChange={(event) => onChange((event.currentTarget as HTMLSelectElement).value)}>
+      {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+    </select>
+  );
+
+  const footer = [writtenBy(summary.agents), rows.length !== allRows.length ? `Showing ${rows.length.toLocaleString()} of ${allRows.length.toLocaleString()}.` : null]
+    .filter(Boolean).join(' ');
 
   return (
-    <div class="page-stores page-store-items">
-      <main>
-        <div class="crumbs">
-          <a href="/stores">Stores</a><span class="sep">›</span><span>{storeName}</span>
+    <section class="ui-card store-card" aria-label={storeName}>
+      <header class="store-card-head">
+        {props.backHref && (
+          <a class="store-card-back" href={props.backHref} aria-label="All stores" title="All stores"><ArrowLeft aria-hidden="true" strokeWidth={1.8} /></a>
+        )}
+        <div class="store-card-title">
+          <h2 class="store-card-name">{storeName}</h2>
+          <span class="store-card-meta">
+            {data
+              ? <>
+                {allRows.length.toLocaleString()} item{allRows.length === 1 ? '' : 's'}
+                {lastWrite ? <> · updated <span title={formatApprovalTime(lastWrite)}>{formatRelativeTime(lastWrite)}</span></> : null}
+                {projects.length > 0 && <> · {projects.join(', ')}</>}
+              </>
+              : loading ? 'Loading…' : null}
+          </span>
         </div>
-        <header>
-          <div class="header-text">
-            <h1>{storeName}</h1>
-            <p class="lede">{lede}</p>
-          </div>
-          {data && (
-            <div class="header-actions">
-              <CopyButton text={JSON.stringify(allRows.map((row) => row.item), null, 2)} label="store JSON" variant="button">Copy as JSON</CopyButton>
-            </div>
-          )}
-        </header>
-        {error && <InlineError>Failed to load store: {error.message}</InlineError>}
-        {data && <ErrorBanner errors={data.errors} />}
-
         {data && allRows.length > 0 && (
-          <div class="stores-toolbar">
-            <ListFilter value={query} onInput={setQuery} placeholder="Filter by title, tag, or field…" label="Filter items" />
-            {display === 'pipeline' && slices.length > 0 && (
-              <div class="segments" role="group" aria-label="Filter by status">
-                <button type="button" class={`segment${status === '' ? ' active' : ''}`} aria-pressed={status === ''} onClick={() => setStatus('')}>
-                  <span>All</span><span class="count">{allRows.length}</span>
-                </button>
-                {slices.map((slice) => (
-                  <button key={slice.status} type="button" class={`segment${status === slice.status ? ' active' : ''}`} aria-pressed={status === slice.status} onClick={() => setStatus(slice.status)}>
-                    <span>{slice.status}</span><span class={`count ${slice.bucket}`}>{slice.count}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            {types.length > 1 && (
-              <select class="project-filter" aria-label="Type" value={type} onChange={(e) => setType((e.currentTarget as HTMLSelectElement).value)}>
-                <option value="">All types</option>
-                {types.map((value) => <option key={value} value={value}>{value}</option>)}
-              </select>
-            )}
-            {summary.agents.length > 1 && (
-              <select class="project-filter" aria-label="Created by" value={agent} onChange={(e) => setAgent((e.currentTarget as HTMLSelectElement).value)}>
-                <option value="">All agents</option>
-                {summary.agents.map((value) => <option key={value} value={value}>{shortAgentName(value)}</option>)}
-              </select>
-            )}
-            <select class="project-filter view-filter" aria-label="View" value={view} onChange={(e) => chooseView((e.currentTarget as HTMLSelectElement).value as StoreViewChoice)}>
-              <option value="auto">View · Auto ({summary.display})</option>
-              <option value="pipeline">View · Pipeline</option>
-              <option value="table">View · Table</option>
-            </select>
+          <div class="store-card-actions">
+            <span class="seg-switch" role="group" aria-label="View">
+              <button
+                type="button"
+                aria-pressed={display === 'pipeline'}
+                disabled={!canPipeline}
+                title={canPipeline ? 'Columns by status' : 'Items here have no status'}
+                onClick={() => chooseView('pipeline')}
+              >Pipeline</button>
+              <button type="button" aria-pressed={display === 'table'} onClick={() => chooseView('table')}>Table</button>
+            </span>
+            <CopyButton class="store-copy" text={JSON.stringify(allRows.map((row) => row.item), null, 2)} label="store JSON" variant="button">Copy as JSON</CopyButton>
           </div>
         )}
+      </header>
+      {error && <InlineError>Failed to load store: {error.message}</InlineError>}
+      {data && <ErrorBanner errors={data.errors} />}
 
-        <div class="panel">
-          {loading && !data && <Loading label="Loading items…" />}
-          {data && allRows.length === 0 && <div class="empty">No items found in this store.</div>}
-          {data && allRows.length > 0 && rows.length === 0 && <div class="empty">Nothing matches this filter.</div>}
-          {data && rows.length > 0 && (
-            <>
-              <StoreTable
-                columns={columns}
-                rows={rows}
-                defaultSortKey="updated"
-                defaultSortDirection="desc"
-                rowKey={(row) => `${row.projectId}:${row.item.id}`}
-                rowProps={(row) => ({
-                  id: `store-item-${row.item.id}`,
-                  class: `clickable${highlight === row.item.id ? ' highlighted' : ''}`,
-                  'data-store-item-id': row.item.id,
-                  onClick: (event: MouseEvent) => {
-                    const target = event.target as Element;
-                    if (target.closest('a, button')) return;
-                    location.route(itemHref(row));
-                  },
-                })}
-              />
-              {rows.length !== allRows.length && (
-                <div class="table-footnote">
-                  <span>Showing {rows.length.toLocaleString()} of {allRows.length.toLocaleString()}</span>
-                  <span class="dim">Sorted by updated, newest first</span>
-                </div>
-              )}
-            </>
-          )}
+      {data && allRows.length > 0 && (
+        <div class="store-card-tools">
+          <ListFilter value={query} onInput={setQuery} placeholder="Filter by title, tag, or field…" label="Filter items" />
+          {display === 'table' && canPipeline && select('Status', status, setStatus, [
+            { value: '', label: 'All statuses' },
+            ...order.map((slice) => ({ value: slice.status, label: `${slice.status} (${slice.count.toLocaleString()})` })),
+          ])}
+          {types.length > 1 && select('Type', type, setType, [
+            { value: '', label: 'All types' },
+            ...types.map((value) => ({ value, label: value })),
+          ])}
+          {summary.agents.length > 1 && select('Created by', agent, setAgent, [
+            { value: '', label: 'All agents' },
+            ...summary.agents.map((value) => ({ value, label: shortAgentName(value) })),
+          ])}
         </div>
-      </main>
-    </div>
+      )}
+
+      <div class="store-card-body">
+        {loading && !data && <Loading label="Loading items…" />}
+        {data && allRows.length === 0 && <p class="stores-empty">No items in this store yet.</p>}
+        {data && allRows.length > 0 && rows.length === 0 && <p class="stores-empty">Nothing matches this filter.</p>}
+        {data && rows.length > 0 && display === 'pipeline' && (
+          <PipelineBoard rows={rows} order={order.map((slice) => slice.status)} highlight={highlight} itemHref={itemHref} onMore={showMore} />
+        )}
+        {data && rows.length > 0 && display === 'table' && (
+          <StoreTable
+            columns={columns}
+            rows={rows}
+            defaultSortKey="updated"
+            defaultSortDirection="desc"
+            rowKey={(row) => `${row.projectId}:${row.item.id}`}
+            rowProps={(row) => ({
+              id: `store-item-${row.item.id}`,
+              class: `clickable${highlight === row.item.id ? ' highlighted' : ''}`,
+              'data-store-item-id': row.item.id,
+              onClick: (event: MouseEvent) => {
+                const target = event.target as Element;
+                if (target.closest('a, button')) return;
+                location.route(itemHref(row));
+              },
+            })}
+          />
+        )}
+      </div>
+      {data && allRows.length > 0 && footer && <p class="store-card-foot">{footer}</p>}
+    </section>
+  );
+}
+
+export default function StoreItems() {
+  const { params } = useRoute();
+  const location = useLocation();
+  const storeName = decodeURIComponent(params.store ?? '');
+  const project = location.query.project || undefined;
+
+  useTitle(pageTitle('Stores', storeName));
+
+  return (
+    <StoresLayout
+      mode="store"
+      selected={{ name: storeName, project }}
+      detail={() => (
+        <StoreItemsPanel
+          storeName={storeName}
+          project={project}
+          highlight={location.query.highlight || undefined}
+          // `q` and `agent` seed the filters from a deep link (an agent's
+          // results tile lands here narrowed to its own records of one metric).
+          initialQuery={location.query.q || undefined}
+          initialAgent={location.query.agent || undefined}
+          backHref="/stores"
+        />
+      )}
+    />
   );
 }

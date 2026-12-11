@@ -10,7 +10,7 @@ import {
   storeStatusBucket,
   summarizeStoreItems,
 } from '../src/store/display';
-import { statusBar, statusSlices, statusChipClass, typeSummary } from '../src/cli/serve/web/lib/store-view';
+import { statusBar, statusSlices, statusTone, typeSummary } from '../src/cli/serve/web/lib/store-view';
 import { findStoreItemRelations, listProjectStores, listStoreRows } from '../src/cli/serve/stores';
 import type { StoreItem } from '../src/store/types';
 
@@ -70,9 +70,9 @@ describe('storeStatusBucket', () => {
   });
 
   it('maps buckets onto the chip classes the table renders', () => {
-    expect(statusChipClass('blocked')).toBe('chip bad');
-    expect(statusChipClass('awaiting approval')).toBe('chip warn');
-    expect(statusChipClass('published')).toBe('chip status');
+    expect(statusTone('blocked')).toBe('failed');
+    expect(statusTone('awaiting approval')).toBe('waiting');
+    expect(statusTone('published')).toBe('done');
   });
 
   it('flags a mix holding anything waiting or failed', () => {

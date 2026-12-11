@@ -1,1 +1,111 @@
-/* settings page (redesign). Loaded after app.css and chrome.css. */
+/* Settings (redesign): a section list card on the left, the open section's
+   card on the right, as in the Settings mockup. */
+.settings-page .settings-well {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 760px);
+  gap: 24px;
+  align-items: start;
+}
+.settings-page .settings-nav { position: sticky; top: 24px; padding: 10px; }
+.settings-page .settings-nav-list { display: flex; flex-direction: column; gap: 2px; }
+.settings-page .settings-nav-item {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--dim);
+  font: inherit;
+  font-size: var(--font-size-supporting);
+  text-align: left;
+  cursor: pointer;
+}
+.settings-page .settings-nav-item:hover { background: var(--chrome); color: var(--ink); }
+.settings-page .settings-nav-item[aria-selected="true"] { background: var(--panel-hover); color: var(--ink); font-weight: var(--weight-medium); }
+
+.settings-page .settings-panel { display: flex; flex-direction: column; gap: 16px; padding: 24px; }
+.settings-page .settings-group {
+  margin: 0;
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.settings-page .settings-group-title {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: var(--font-size-body);
+  font-weight: var(--weight-bold);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.settings-page .settings-group-hint { margin: 0 0 12px; color: var(--dim); font-size: var(--font-size-caption); }
+.settings-page .settings-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.settings-page .settings-group-title + .settings-row,
+.settings-page .settings-group-hint + .settings-row { border-top: 0; }
+.settings-page .settings-row-text { flex: 1; min-width: 0; }
+.settings-page .settings-row-label { color: var(--ink); font-size: var(--font-size-supporting); font-weight: var(--weight-medium); }
+.settings-page .settings-row-hint { color: var(--dim); font-size: var(--font-size-caption); }
+.settings-page .settings-row-control { flex: 0 0 auto; }
+.settings-page .settings-checks { display: flex; flex-direction: column; gap: 10px; }
+.settings-page .settings-check { display: flex; align-items: flex-start; gap: 10px; color: var(--ink); font-size: var(--font-size-supporting); }
+.settings-page .settings-check input { width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--spot); }
+.settings-page .settings-check-error { color: var(--status-failed); font-size: var(--font-size-caption); }
+
+/* Segmented control (Light / Dark / System and others). */
+.seg-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--chrome);
+}
+.seg-switch > button {
+  min-height: 0;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--dim);
+  font: inherit;
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.seg-switch > button:hover { color: var(--ink); }
+.seg-switch > button[aria-pressed="true"],
+.seg-switch > button.active,
+.seg-switch > button.is-on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(26, 26, 24, 0.08); }
+
+.settings-page .settings-item {
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+.settings-page .settings-item:hover { background: var(--well); }
+
+@media (max-width: 860px) {
+  .settings-page .settings-well { grid-template-columns: minmax(0, 1fr); }
+  .settings-page .settings-nav { position: static; }
+  .settings-page .settings-nav-list { flex-direction: row; overflow-x: auto; }
+  .settings-page .settings-nav-item { flex: 0 0 auto; }
+  .settings-page .settings-panel { padding: 16px; }
+  .settings-page .settings-row { flex-wrap: wrap; }
+}

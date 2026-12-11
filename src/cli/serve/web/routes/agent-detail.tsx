@@ -1,28 +1,33 @@
 import type { ComponentChildren, VNode } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useRoute } from 'preact-iso';
-import type { AgentDetailMeta, SessionRow } from '../lib/api';
-import { fetchAgentDetail, fetchSessions, fetchStoreRows, setAgentSchedulePaused } from '../lib/api';
-import { useFetch } from '../hooks/use-fetch';
+import { Play, RotateCw, Wrench } from 'lucide-preact';
+import type { AgentDetailMeta, AgentDetailPayload, SessionRow, SessionsPayload } from '../lib/api';
+import { fetchAgentDetail, fetchSchedules, fetchSessions, fetchStoreRows, setAgentSchedulePaused } from '../lib/api';
+import { useFetch, type FetchState } from '../hooks/use-fetch';
 import { useTitle } from '../hooks/use-title';
 import { useRunAgent } from '../hooks/use-run-agent';
 import { useSmartBack } from '../hooks/use-smart-back';
 import { Loading } from '../components/loading';
-import { SchedulePill } from '../components/schedule-pill';
 import { AgentLearningsPanel, StrandedLearningsBanner } from '../components/learnings-panel';
-import { AgentRevisionLauncher, AgentRevisionsPanel } from '../components/agent-revision';
+import { AgentRevisionLauncher, AgentRevisionsPanel, fetchRevisionHistory } from '../components/agent-revision';
 import { RunCustomDialog } from '../components/run-custom-dialog';
 import { MetricResults } from '../components/metric-results';
 import { LogContent } from '../components/content';
 import { ResultChips, isUnseenResultsRow } from '../components/session-results';
-import { humanizeMetric, formatApprovalTime, formatRelativeTime, displayStatusLabel, errorText, isEndedStatus } from '../lib/format';
+import { MenuPopover } from '../components/menu-popover';
+import { humanizeMetric, formatApprovalTime, formatElapsedClock, displayStatusLabel, errorText, isEndedStatus } from '../lib/format';
 import { pageTitle } from '../lib/brand';
+import { termTitle } from '../lib/terms';
 import { agentDetailViewState, type AgentDetailTab } from '../lib/links';
-import { isExecutingSessionStatus } from '../../../../session/status';
+import { openRevisePanel } from '../lib/side-panel';
+import { isExecutingSessionStatus, sessionOutcome } from '../../../../session/status';
+import { activeDuration } from '../../../../session/timing';
 import { Tabs } from '../components/tabs';
 import { CopyButton } from '../components/copy-button';
 import { BusyButton } from '../components/busy-button';
 import { McpServersPanel } from '../components/mcp-servers-panel';
+import { Card, FactList, PageHead, PageWell, RunBars, StatusPill, type Tone } from '../components/page-chrome';
 
 /**
  * Split an `.agentuse` file into its YAML frontmatter and Markdown body.
@@ -77,6 +82,7 @@ function FrontmatterView(props: { yaml: string }) {
   );
 }
 
+
 /** project-relative path → the `?agent=` session-filter id (drops the extension). */
 function agentIdFromPath(path: string): string {
   return path.replace(/\.agentuse$/, '');
@@ -86,21 +92,6 @@ export function firstAgentRunTutorialCopy(hasSchedule: boolean): { progress: str
   return hasSchedule
     ? { progress: '1 of 2', action: 'Next' }
     : { progress: null, action: 'Done' };
-}
-
-function Chip(props: { children: ComponentChildren; tone?: 'cyan' | 'amber' | 'muted'; title?: string }) {
-  return <span class={`cap-chip${props.tone ? ` ${props.tone}` : ''}`} {...(props.title ? { title: props.title } : {})}>{props.children}</span>;
-}
-
-/** One labeled capability row; renders nothing when it has no chips. */
-function CapRow(props: { label: string; chips: VNode[] }) {
-  if (props.chips.length === 0) return null;
-  return (
-    <div class="cap-row">
-      <span class="cap-label">{props.label}</span>
-      <span class="cap-vals">{props.chips}</span>
-    </div>
-  );
 }
 
 /** "a, b and c" for short capability lists. */
@@ -139,62 +130,84 @@ function capabilitySentences(meta: AgentDetailMeta, scheduleHuman: string | unde
   return sentences;
 }
 
-function Capabilities(props: { meta: AgentDetailMeta; model: string; schedule: string | undefined; scheduleHuman: string | undefined; scheduleEnabled: boolean | undefined; metadata: Record<string, unknown> | undefined }) {
-  const { meta } = props;
-  const skillChips: VNode[] = [];
-  if (meta.skills.explicit.length > 0) {
-    for (const s of meta.skills.explicit) skillChips.push(<Chip key={s}>{s}</Chip>);
-  }
-  if (meta.skills.auto) skillChips.push(<Chip tone="cyan">{meta.skills.trusted ? 'auto · trusted' : 'auto-discover'}</Chip>);
-  if (skillChips.length === 0) skillChips.push(<Chip tone="muted">none</Chip>);
-
-  const toolChips: VNode[] = [];
-  if (meta.filesystem && meta.filesystem.length > 0) toolChips.push(<Chip key="fs">fs: {meta.filesystem.join(' · ')}</Chip>);
-  if (typeof meta.bashCommands === 'number') toolChips.push(<Chip key="bash">bash: {meta.bashCommands} cmd{meta.bashCommands === 1 ? '' : 's'}</Chip>);
-  if (meta.gated && meta.gated.length > 0) toolChips.push(<Chip key="gated" tone="amber" title={meta.gated.join(' · ')}>gated: {meta.gated.length}</Chip>);
-  if (meta.awaitHuman) toolChips.push(<Chip key="await" tone="amber">await_human</Chip>);
-
-  const runtimeChips: VNode[] = [<Chip key="model" tone="cyan">{props.model}</Chip>];
-  if (props.schedule) runtimeChips.push(
-    <SchedulePill key="sched" class="cap-chip" schedule={props.schedule} human={props.scheduleHuman} enabled={props.scheduleEnabled} />
-  );
-  if (typeof meta.timeout === 'number') runtimeChips.push(<Chip key="to">timeout {meta.timeout}s</Chip>);
-  if (typeof meta.maxSteps === 'number') runtimeChips.push(<Chip key="ms">{meta.maxSteps} steps</Chip>);
-  if (meta.version) runtimeChips.push(<Chip key="v">v{meta.version}</Chip>);
-
-  const mcpChips = meta.mcpServers.map((m) => <Chip key={m}>{m}</Chip>);
-  const subChips = meta.subagents.map((s) => <Chip key={s}>{s}</Chip>);
-  const chanChips = meta.channels.map((c) => <Chip key={c} tone="cyan">{c}</Chip>);
-  if (meta.approval) chanChips.push(<Chip key="approval" tone="amber">approval gate</Chip>);
-
-  // Free-form metadata, one chip per key. Values are formatted, never
-  // interpreted: the framework has no opinion on what these keys mean.
-  const metaChips: VNode[] = [];
-  for (const [k, v] of Object.entries(props.metadata ?? {})) {
-    const val = v === true ? 'true'
-      : v === false ? 'false'
-      : v == null ? '—'
-      : typeof v === 'object' ? JSON.stringify(v)
-      : String(v);
-    metaChips.push(<Chip key={k} title={`${k}: ${val}`}>{k}: {val}</Chip>);
-  }
-
+function Chips(props: { items: Array<{ key: string; label: ComponentChildren; title?: string | undefined }> }) {
   return (
-    <div class="cap-panel">
-      <p class="cap-summary">{capabilitySentences(meta, props.scheduleHuman ?? props.schedule, props.scheduleEnabled).join(' ')}</p>
-      <details class="cap-raw">
-        <summary>Full capability list</summary>
-        <div class="cap-grid">
-          <CapRow label="Runtime" chips={runtimeChips} />
-          <CapRow label="Skills" chips={skillChips} />
-          <CapRow label="Tools" chips={toolChips} />
-          <CapRow label="MCP" chips={mcpChips} />
-          <CapRow label="Subagents" chips={subChips} />
-          <CapRow label="Surfaces" chips={chanChips} />
-          <CapRow label="Metadata" chips={metaChips} />
-        </div>
-      </details>
+    <ul class="agent-chips">
+      {props.items.map((item) => <li key={item.key} class="agent-chip" title={item.title}>{item.label}</li>)}
+    </ul>
+  );
+}
+
+/** One labelled group of what the agent can reach; nothing when it is empty. */
+function UseGroup(props: { label: string; children: ComponentChildren; when?: boolean }) {
+  if (props.when === false) return null;
+  return (
+    <div class="agent-use-group">
+      <h3 class="agent-use-label">{props.label}</h3>
+      {props.children}
     </div>
+  );
+}
+
+/** What stops this agent before it acts, as one plain sentence. */
+export function approvalGateSentence(meta: AgentDetailMeta): string {
+  const gated = meta.gated?.length ?? 0;
+  if (meta.approval && gated > 0) return `Risky actions and ${gated} command pattern${gated === 1 ? '' : 's'} wait for your approval.`;
+  if (meta.approval) return 'Risky actions wait for your approval.';
+  if (gated > 0) return `${gated} command pattern${gated === 1 ? '' : 's'} run only after you approve the exact action.`;
+  if (meta.awaitHuman) return 'None, but it can pause to ask you.';
+  return 'None. It acts without asking.';
+}
+
+function formatMetadataValue(value: unknown): string {
+  if (value === true) return 'true';
+  if (value === false) return 'false';
+  if (value == null) return '—';
+  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
+/**
+ * What the agent can use, grouped the way an operator asks about it: which
+ * skills, which tools, which servers, and what makes it stop and ask. The
+ * plain-sentence summary (#156) leads, so the closing "Nothing else." stays
+ * true; runtime facts and free-form metadata sit one fold away.
+ */
+function WhatItCanUse(props: { data: AgentDetailPayload }) {
+  const { meta } = props.data;
+  const skills = [
+    ...meta.skills.explicit.map((skill) => ({ key: skill, label: skill })),
+    ...(meta.skills.auto ? [{ key: 'auto', label: meta.skills.trusted ? 'auto · trusted' : 'auto-discover' }] : []),
+  ];
+  const tools = [
+    ...(meta.filesystem && meta.filesystem.length > 0 ? [{ key: 'fs', label: `files: ${meta.filesystem.join(' · ')}` }] : []),
+    ...(typeof meta.bashCommands === 'number' ? [{ key: 'bash', label: `bash: ${meta.bashCommands} cmd${meta.bashCommands === 1 ? '' : 's'}` }] : []),
+    ...(meta.gated && meta.gated.length > 0 ? [{ key: 'gated', label: `gated: ${meta.gated.length}`, title: meta.gated.join(' · ') }] : []),
+    ...(meta.awaitHuman ? [{ key: 'await', label: 'await_human' }] : []),
+  ];
+  const runtime = [
+    { label: 'Model', value: props.data.model, mono: true },
+    ...(typeof meta.timeout === 'number' ? [{ label: 'Timeout', value: `${meta.timeout}s`, mono: true }] : []),
+    ...(typeof meta.maxSteps === 'number' ? [{ label: 'Max steps', value: String(meta.maxSteps), mono: true }] : []),
+    ...(meta.version ? [{ label: 'Version', value: `v${meta.version}`, mono: true }] : []),
+    ...Object.entries(props.data.metadata ?? {}).map(([key, value]) => ({ label: key, value: formatMetadataValue(value), mono: true })),
+  ];
+  const schedule = props.data.scheduleHuman ?? props.data.schedule;
+  return (
+    <Card title="What it can use" class="agent-use-card">
+      <div class="ui-card-body agent-use-body">
+        <p class="agent-use-summary">{capabilitySentences(meta, schedule, props.data.scheduleEnabled).join(' ')}</p>
+        <UseGroup label="Skills"><Chips items={skills.length > 0 ? skills : [{ key: 'none', label: 'none' }]} /></UseGroup>
+        <UseGroup label="Tools" when={tools.length > 0}><Chips items={tools} /></UseGroup>
+        <UseGroup label="MCP" when={meta.mcpServers.length > 0}><Chips items={meta.mcpServers.map((name) => ({ key: name, label: name }))} /></UseGroup>
+        <UseGroup label="Delegates to" when={meta.subagents.length > 0}><Chips items={meta.subagents.map((name) => ({ key: name, label: name }))} /></UseGroup>
+        <UseGroup label="Reports to" when={meta.channels.length > 0}><Chips items={meta.channels.map((name) => ({ key: name, label: name }))} /></UseGroup>
+        <UseGroup label="Approval gate"><p class="agent-use-text">{approvalGateSentence(meta)}</p></UseGroup>
+        <details class="agent-use-more">
+          <summary>Runtime details</summary>
+          <FactList items={runtime} />
+        </details>
+      </div>
+    </Card>
   );
 }
 
@@ -211,7 +224,7 @@ export function recentJobSummary(value: string, max = 280): string {
     // the part worth reading off the first line.
     // Agents often stack the prefix ("✅ Complete: ✅ Complete: …"), so strip it
     // until nothing is left to strip.
-    .replace(/^(?:[✅❌⚠️❗🚧🔴\s]*(?:complete|completed|done|success|succeeded|failed|failure|error)\s*[:—-])+\s*/iu, '')
+    .replace(/^(?:[✅❌⚠️❗🚧🔴\s]*(?:incomplete|complete|completed|done|success|succeeded|failed|failure|error)\s*[:—-])+\s*/iu, '')
     .replace(/^[✅❌⚠️❗🚧🔴\s]+/u, '')
     .trim();
   if (compact.length <= max) return compact;
@@ -236,44 +249,98 @@ function recentJobFallback(row: SessionRow): string {
   return 'This job ended without a final response.';
 }
 
+/** A run's state as the pill names it: glyph, word and colour together. */
+export function runStatus(row: SessionRow): { tone: Tone; label: string } {
+  if (row.subagentActive) return { tone: 'running', label: 'In a subagent' };
+  if (row.status === 'preparing') return { tone: 'running', label: 'Preparing' };
+  if (isExecutingSessionStatus(row.status)) return { tone: 'running', label: 'Running' };
+  if (row.status === 'suspended' || row.status === 'waiting') return { tone: 'waiting', label: 'Needs you' };
+  const outcome = sessionOutcome(row.status, row.errorCode, row.errorCause);
+  if (outcome === 'completed') return { tone: 'done', label: row.outcome === 'idle' ? 'Nothing to do' : 'Done' };
+  if (outcome === 'stopped') return { tone: 'neutral', label: 'Stopped' };
+  if (outcome === 'incomplete') return { tone: 'waiting', label: 'Incomplete' };
+  if (outcome === 'timeout') return { tone: 'failed', label: 'Timed out' };
+  if (outcome === 'error') return { tone: 'failed', label: displayStatusLabel(row.status, row.errorCode, row.errorCause) === 'subagent ended' ? 'Subagent ended' : 'Failed' };
+  return { tone: 'neutral', label: row.status };
+}
+
+/**
+ * The finished runs that failed back to back, newest first. Runs still going
+ * or waiting on someone are skipped, since they have not said yet; the first
+ * finished run that did not fail ends the streak.
+ */
+export function failingStreak(rows: readonly SessionRow[]): SessionRow[] {
+  const streak: SessionRow[] = [];
+  for (const row of rows) {
+    if (!isEndedStatus(row.status)) continue;
+    if (runStatus(row).tone !== 'failed') break;
+    streak.push(row);
+  }
+  return streak;
+}
+
+/** The agent's state for the head pill, from its newest runs. */
+export function agentHealth(rows: readonly SessionRow[], schedulePaused: boolean): { tone: Tone; label: string } | null {
+  if (rows.some((row) => runStatus(row).tone === 'running' && !isEndedStatus(row.status))) return { tone: 'running', label: 'Running' };
+  if (rows.some((row) => row.status === 'suspended' && !row.subagentActive)) return { tone: 'waiting', label: 'Needs you' };
+  if (failingStreak(rows).length > 0) return { tone: 'failed', label: 'Failing' };
+  if (schedulePaused) return { tone: 'neutral', label: 'Paused' };
+  const latest = rows.find((row) => isEndedStatus(row.status));
+  return latest ? { tone: 'ok', label: 'Healthy' } : null;
+}
+
+function runWhen(at: number): string {
+  return new Date(at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
+
+function runDuration(row: SessionRow): string | null {
+  const ms = activeDuration(row.timing);
+  return ms === null ? null : formatElapsedClock(ms);
+}
+
 export function RecentJobRow(props: { row: SessionRow }) {
   const { row } = props;
   const href = `/sessions/${encodeURIComponent(row.sessionId)}?project=${encodeURIComponent(row.project)}`;
-  const status = displayStatusLabel(row.status, row.errorCode, row.errorCause);
   const summary = row.finalResponse?.trim() ? recentJobSummary(row.finalResponse) : recentJobFallback(row);
   const { headline, detail } = splitJobSummary(summary);
   const live = isExecutingSessionStatus(row.status) || row.subagentActive === true;
-  const statusClass = row.status === 'preparing' ? 'preparing' : live ? 'running' : status;
-  const when = row.updatedAt || row.createdAt;
+  const status = runStatus(row);
   const unseen = isUnseenResultsRow(row);
+  const duration = runDuration(row);
   return (
     <article class={`job-row${live ? ' live' : ''}${unseen ? ' unseen' : ''}`} title={row.sessionId}>
-      {/* The outcome leads, and its link stretches over the whole row so the
-          text you read is the thing you click. */}
-      <a class="job-row-link" href={href}>
-        <span class={`job-dot ${statusClass}`} aria-hidden="true" />
-        <span class="job-row-headline">{headline}</span>
-      </a>
-      {detail && <p class="job-row-detail">{detail}</p>}
-      {row.results && row.results.length > 0 && (
-        <div class="job-row-results"><ResultChips results={row.results} unseen={unseen} /></div>
-      )}
-      <div class="job-row-meta">
-        <span class="job-row-status">{row.subagentActive ? 'running · subagent' : status}</span>
-        <span class="job-row-sep" aria-hidden="true">·</span>
-        <span>{row.trigger}</span>
-        <span class="job-row-sep" aria-hidden="true">·</span>
-        <span title={formatApprovalTime(when)}>{formatRelativeTime(when)}</span>
-        <span class="job-row-open">Open job <span aria-hidden="true">→</span></span>
+      <div class="job-row-when">
+        {/* The whole row is the link to the run, so what you read is what you click. */}
+        <a class="job-row-link" href={href} aria-label={`Open job: ${headline}`}>
+          <span title={formatApprovalTime(row.createdAt)}>{runWhen(row.createdAt)}</span>
+        </a>
+        <span class="job-row-trigger">{row.trigger}</span>
       </div>
-      {row.finalResponse?.trim() && (
-        <details class="job-response">
-          <summary>Full response</summary>
-          <div class="job-response-content"><LogContent value={row.finalResponse} forceMarkdown /></div>
-        </details>
-      )}
+      <StatusPill tone={status.tone}>{status.label}</StatusPill>
+      <div class="job-row-outcome">
+        <p class={`job-row-headline tone-${status.tone}`} title={detail ? `${headline} ${detail}` : headline}>{headline}</p>
+        {(row.results?.length || row.finalResponse?.trim()) ? (
+          <div class="job-row-extra">
+            {row.results && row.results.length > 0 && <ResultChips results={row.results} unseen={unseen} />}
+            {row.finalResponse?.trim() && (
+              <details class="job-response">
+                <summary>Full response</summary>
+                <div class="job-response-content"><LogContent value={row.finalResponse} forceMarkdown /></div>
+              </details>
+            )}
+          </div>
+        ) : null}
+      </div>
+      <span class="job-row-duration">{duration ?? ''}</span>
     </article>
   );
+}
+
+/** Runs in the window for this project's agent. The list is one page, so a
+ *  longer history takes the server's count when every row is this project's. */
+export function jobCount(payload: SessionsPayload, project: string): number {
+  const own = payload.sessions.filter((row) => row.project === project);
+  return payload.nextCursor && own.length === payload.sessions.length ? payload.counts.all : own.length;
 }
 
 export function revisionContextSession(rows: SessionRow[], project: string): SessionRow | null {
@@ -283,77 +350,91 @@ export function revisionContextSession(rows: SessionRow[], project: string): Ses
 function RecentJobs(props: {
   agentId: string;
   project: string;
+  /** The agent's runs, already loaded for the page head. */
+  runs: FetchState<SessionsPayload>;
   /** From a Home results tile: only runs that recorded this metric. */
   metric?: string | undefined;
-  onRevisionSession?: (row: SessionRow | null) => void;
 }) {
-  const { data, error, loading } = useFetch(
+  const filtered = useFetch(
     `agent-jobs:${props.project}:${props.agentId}:${props.metric ?? ''}`,
     () => fetchSessions({ agent: props.agentId, window: '30d', detail: 'feed', metric: props.metric }),
-    { refreshMs: 15_000 }
+    { refreshMs: 15_000, enabled: Boolean(props.metric) }
   );
+  const { data, error, loading } = props.metric ? filtered : props.runs;
   const projectRows = (data?.sessions ?? []).filter((r) => r.project === props.project);
   const rows = projectRows.slice(0, 8);
   const seeAll = `/sessions?agent=${encodeURIComponent(props.agentId)}${props.metric ? `&metric=${encodeURIComponent(props.metric)}` : ''}`;
   const unseenCount = projectRows.filter(isUnseenResultsRow).length;
 
-  // Reported only once the answer is known, so the header does not offer a
-  // source-only revision for a moment before the run history arrives.
-  useEffect(() => {
-    if (!data && !error) return;
-    props.onRevisionSession?.(revisionContextSession(data?.sessions ?? [], props.project));
-  }, [data, error, props.project]);
-
   return (
-    <section class="group">
-      <div class="group-title">
-        <span class="count">
-          {props.metric ? <>runs that recorded <strong>{humanizeMetric(props.metric)}</strong> · last 30 days</> : 'last 30 days'}
-          {unseenCount > 0 && <> · <span class="unseen-count">{unseenCount} with results not opened yet</span></>}
-        </span>
-        <span class="rule" />
-        {props.metric && (
-          <a class="see-all" href={window.location.pathname}>all jobs →</a>
-        )}
-        <a class="see-all" href={seeAll}>view all →</a>
-      </div>
-      <div class="panel">
-        {loading && !data && <Loading label="Loading jobs…" />}
-        {error && <div class="empty err">Failed to load jobs: {error.message}</div>}
-        {data && rows.length === 0 && (
-          <div class="empty">
-            {props.metric
-              ? <>
-                  No top-level runs of this agent recorded {humanizeMetric(props.metric)} in the last 30 days.
-                  When it works as a delegated sub-agent, its results roll up to the run that delegated it.{' '}
-                  <a href={`/sessions?metric=${encodeURIComponent(props.metric)}`}>See every run that recorded it →</a>
-                </>
-              : 'No jobs in the last 30 days.'}
-          </div>
-        )}
-        {rows.length > 0 && <div class="job-list">{rows.map((r) => <RecentJobRow key={r.sessionId} row={r} />)}</div>}
-      </div>
-    </section>
+    <Card
+      title={props.metric ? <>Runs that recorded {humanizeMetric(props.metric)}</> : 'Recent jobs'}
+      count={data ? jobCount(data, props.project) : undefined}
+      class="agent-jobs-card"
+      meta={
+        <>
+          {unseenCount > 0 && <span class="agent-jobs-unseen">{unseenCount} with results not opened yet</span>}
+          <span class="agent-jobs-window">last 30 days</span>
+          {props.metric && <a class="ui-link" href={window.location.pathname}>all jobs</a>}
+          <a class="ui-link" href={seeAll}>view all <span aria-hidden="true">→</span></a>
+        </>
+      }
+    >
+      {loading && !data && <Loading label="Loading jobs…" />}
+      {error && <div class="empty err">Failed to load jobs: {error.message}</div>}
+      {data && rows.length === 0 && (
+        <div class="empty">
+          {props.metric
+            ? <>
+                No top-level runs of this agent recorded {humanizeMetric(props.metric)} in the last 30 days.
+                When it works as a delegated sub-agent, its results roll up to the run that delegated it.{' '}
+                <a href={`/sessions?metric=${encodeURIComponent(props.metric)}`}>See every run that recorded it →</a>
+              </>
+            : 'No jobs in the last 30 days.'}
+        </div>
+      )}
+      {rows.length > 0 && <div class="job-list">{rows.map((r) => <RecentJobRow key={r.sessionId} row={r} />)}</div>}
+    </Card>
   );
 }
 
-/** The agent's full learning store (every session), editable in place. */
-function LearningsGroup(props: {
-  project: string;
-  runPath: string;
-  hoistStranded: (strandedAt: string | null) => void;
+/** The failing streak, what broke, and the two ways out: fix it, or try again. */
+function FailingBanner(props: {
+  streak: SessionRow[];
+  autoPausedReason?: string | undefined;
+  canFix: boolean;
+  onFix: () => void;
+  onRetry: () => void;
+  retrying: boolean;
 }) {
+  const latest = props.streak[0]!;
+  const oldest = props.streak[props.streak.length - 1]!;
+  const reason = errorText(latest.errorMessage) || props.autoPausedReason || 'It stopped without saying why.';
+  const title = props.streak.length > 1 ? `Failing ${props.streak.length} runs in a row` : 'The last run failed';
+  const since = props.streak.length > 1 ? `Every run since ${runWhen(oldest.createdAt)} failed. ` : '';
   return (
-    <section class="group">
-      <div class="group-title">
-        <span class="count">all sessions</span>
-        <span class="rule" />
+    <section class="agent-failing" role="status" aria-label={title}>
+      <span class="agent-failing-icon" aria-hidden="true">×</span>
+      <div class="agent-failing-body">
+        <h2 class="agent-failing-title">{title}</h2>
+        <p class="agent-failing-text">{since}{reason}</p>
+        {props.autoPausedReason && <p class="agent-failing-note">Its schedule paused itself after failing twice.</p>}
+        <div class="agent-failing-actions">
+          {props.canFix && (
+            <button type="button" class="ui-btn is-spot" title="The reviser reads the failed run and proposes a fix. Nothing changes until you apply it." onClick={props.onFix}>
+              <Wrench aria-hidden="true" strokeWidth={1.8} />Fix
+            </button>
+          )}
+          <BusyButton
+            class="ui-btn"
+            busy={props.retrying}
+            label={<><RotateCw aria-hidden="true" strokeWidth={1.8} />Retry run</>}
+            busyLabel="Starting…"
+            onClick={props.onRetry}
+          />
+          <a class="ui-link agent-failing-open" href={`/sessions/${encodeURIComponent(latest.sessionId)}?project=${encodeURIComponent(latest.project)}`}>Open the failed run <span aria-hidden="true">→</span></a>
+        </div>
       </div>
-      <AgentLearningsPanel
-        project={props.project}
-        runPath={props.runPath}
-        hoistStranded={props.hoistStranded}
-      />
     </section>
   );
 }
@@ -362,14 +443,18 @@ function SourcePanel(props: { source: string; runPath: string }) {
   const [rendered, setRendered] = useState(true);
   const { frontmatter, body } = splitFrontmatter(props.source);
   return (
-    <section class="group">
-      <div class="group-title">
-        <span class="count">{props.runPath}</span>
-        <span class="rule" />
-        <button type="button" class="source-view-btn" onClick={() => setRendered((v) => !v)}>{rendered ? 'raw' : 'rendered'}</button>
-        <CopyButton text={props.source} label="the agent source" variant="button">copy</CopyButton>
-      </div>
-      <div class="panel source-panel">
+    <Card
+      title="Source"
+      class="agent-source-card"
+      meta={
+        <>
+          <code class="agent-source-path">{props.runPath}</code>
+          <button type="button" class="ui-btn is-small" onClick={() => setRendered((v) => !v)}>{rendered ? 'Raw' : 'Rendered'}</button>
+          <CopyButton text={props.source} label="the agent source" variant="button">Copy</CopyButton>
+        </>
+      }
+    >
+      <div class="source-panel">
         {rendered ? (
           <div class="source-rendered">
             {frontmatter !== null && <FrontmatterView yaml={frontmatter} />}
@@ -379,7 +464,7 @@ function SourcePanel(props: { source: string; runPath: string }) {
           <pre class="source-pre"><code>{props.source}</code></pre>
         )}
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -404,6 +489,20 @@ function AgentResults(props: { project: string; agentId: string }) {
   );
 }
 
+
+function formatNextRun(iso: string): string {
+  return new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
+
+function tabLabel(label: string, count?: number | undefined): ComponentChildren {
+  return (
+    <>
+      <span class="page-tab-label">{label}</span>
+      {count !== undefined && count > 0 && <span class="page-tab-count">{count}</span>}
+    </>
+  );
+}
+
 export default function AgentDetail() {
   const { params } = useRoute();
   const project = decodeURIComponent(params.project ?? '');
@@ -412,10 +511,11 @@ export default function AgentDetail() {
   const [tab, setTab] = useState<AgentDetailTab>(entryState.tab);
   const [tutorialStep, setTutorialStep] = useState(entryState.tutorialStep);
   const [runOpen, setRunOpen] = useState(false);
-  // undefined until the job list has answered; null when there is no finished run.
-  const [revisionSession, setRevisionSession] = useState<SessionRow | null | undefined>(undefined);
+  // Bumped by the "Revise agent" menu item; the launcher opens the reviser.
+  const [reviseRequest, setReviseRequest] = useState(0);
   const [scheduleBusy, setScheduleBusy] = useState(false);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [learningsCount, setLearningsCount] = useState<number | undefined>(undefined);
   const runButtonRef = useRef<HTMLButtonElement>(null);
   const tutorialActionRef = useRef<HTMLButtonElement>(null);
   // Reported up out of the Learnings tab. The tab is mounted from the start, so
@@ -428,6 +528,14 @@ export default function AgentDetail() {
     `agent-detail:${project}:${runPath}`,
     () => fetchAgentDetail(project, runPath)
   );
+  const agentId = data ? agentIdFromPath(data.path) : '';
+  const runs = useFetch(
+    `agent-jobs:${project}:${agentId}:`,
+    () => fetchSessions({ agent: agentId, window: '30d', detail: 'feed' }),
+    { refreshMs: 15_000, enabled: Boolean(agentId) }
+  );
+  const schedules = useFetch('agent-schedules', fetchSchedules, { refreshMs: 60_000, enabled: Boolean(data?.schedule) });
+  const revisionHistory = useFetch(`agent-revision-count:${project}:${runPath}`, () => fetchRevisionHistory(project, runPath));
 
   useTitle(pageTitle(data ? data.name : 'Agent'));
   const { run, busy, error: runError } = useRunAgent(runPath, project);
@@ -460,6 +568,7 @@ export default function AgentDetail() {
     try {
       await setAgentSchedulePaused(project, runPath, data.scheduleEnabled !== false);
       refetch();
+      schedules.refetch();
     } catch (error) {
       setScheduleError((error as Error).message);
     } finally {
@@ -502,204 +611,274 @@ export default function AgentDetail() {
     if (data && tutorialStep === 'schedule' && !data.schedule) finishTutorial();
   }, [data, tutorialStep]);
 
+  const projectRows = useMemo(
+    () => (runs.data?.sessions ?? []).filter((row) => row.project === data?.projectId),
+    [runs.data, data?.projectId],
+  );
+  const streak = useMemo(() => failingStreak(projectRows), [projectRows]);
+  const health = data ? agentHealth(projectRows, Boolean(data.schedule) && data.scheduleEnabled === false) : null;
+  const scheduleEntry = data && schedules.data?.schedules.find((entry) => entry.projectId === data.projectId && (entry.agentPath === data.path || entry.agentPath === data.runPath));
+  const autoPaused = data && schedules.data?.autoPaused?.find((entry) => entry.project === data.projectId && (entry.path === data.path || entry.path === data.runPath));
+  const revisionCount = revisionHistory.data ? revisionHistory.data.changesets.length + revisionHistory.data.revisions.length : undefined;
+
   const runTutorialCopy = firstAgentRunTutorialCopy(Boolean(data?.schedule));
+  // undefined until the job list has answered; null when there is no finished run.
+  const revisionSession = runs.data || runs.error ? revisionContextSession(runs.data?.sessions ?? [], project) : undefined;
   const currentRevisionSession = data
     && revisionSession?.project === data.projectId
     && revisionSession.agent.id === agentIdFromPath(data.path)
     ? revisionSession
     : null;
   const revisionSessionKnown = revisionSession !== undefined;
+  const canRevise = data?.source !== undefined && revisionSessionKnown;
+
+  if (!data) {
+    return (
+      <div class="page-agent">
+        <PageHead class="is-detail" title="Agent" search={false} onBack={() => goBack(new MouseEvent('click'))} />
+        <PageWell>
+          {loading && <Card><Loading label="Loading agent…" /></Card>}
+          {error && <Card><div class="empty err">Failed to load agent: {error.message}</div></Card>}
+        </PageWell>
+      </div>
+    );
+  }
+
+  const fix = () => {
+    const failed = streak[0];
+    openRevisePanel({
+      projectId: data.projectId,
+      agentPath: data.runPath,
+      agentName: data.name,
+      originSessionId: failed?.sessionId,
+      fix: true,
+      reason: failed ? undefined : autoPaused?.reason,
+    });
+  };
+
+  const runBars = projectRows.slice(0, 14).reverse().map((row) => runStatus(row).tone);
+  const schedule = data.scheduleHuman ?? data.schedule;
+  const scheduleOn = data.scheduleEnabled !== false;
+
+  const aboutFacts = [
+    { label: termTitle('project'), value: data.projectId, mono: true },
+    { label: 'File', value: data.path, mono: true },
+    ...(data.schedule ? [{
+      label: 'Schedule',
+      value: (
+        <div class={`schedule-spotlight-anchor${tutorialStep === 'schedule' ? ' is-active' : ''}`}>
+          <div class="agent-schedule-control" {...(tutorialStep === 'schedule' ? { 'aria-describedby': 'first-agent-schedule-tutorial-copy' } : {})}>
+            <span class="agent-schedule-copy">{schedule}</span>
+            <button
+              type="button"
+              class={`schedule-switch${scheduleOn ? ' is-on' : ''}`}
+              role="switch"
+              aria-checked={scheduleOn}
+              aria-label={scheduleOn ? 'Schedule on' : 'Schedule paused'}
+              disabled={scheduleBusy || tutorialStep === 'schedule'}
+              onClick={() => void toggleSchedule()}
+            >
+              <span aria-hidden="true" />
+              {scheduleBusy ? 'Saving…' : scheduleOn ? 'On' : 'Paused'}
+            </button>
+          </div>
+          {tutorialStep === 'schedule' && (
+            <div class="first-agent-spotlight-card schedule-spotlight-card" role="dialog" aria-modal="true" aria-label="Enable your agent schedule when ready">
+              <small>2 of 2</small>
+              <strong>Turn on autopilot</strong>
+              <span id="first-agent-schedule-tutorial-copy">When the results look right, enable the schedule. It stays paused until then.</span>
+              <button ref={tutorialActionRef} type="button" onClick={finishTutorial}>Finish</button>
+            </div>
+          )}
+        </div>
+      ),
+    }] : []),
+    ...(scheduleOn && scheduleEntry?.nextRun ? [{ label: 'Next run', value: formatNextRun(scheduleEntry.nextRun) }] : []),
+    ...(runBars.length > 0 ? [{ label: `Last ${runBars.length} run${runBars.length === 1 ? '' : 's'}`, value: <RunBars runs={runBars} /> }] : []),
+  ];
+
+  const revisionContext = currentRevisionSession
+    ? {
+      sessionId: currentRevisionSession.sessionId,
+      projectId: data.projectId,
+      agentName: data.name,
+      agentFilePath: currentRevisionSession.agent.filePath ?? data.path,
+      model: data.model,
+      sessionStatus: currentRevisionSession.status,
+      errorCode: currentRevisionSession.errorCode,
+      errorMessage: currentRevisionSession.errorMessage,
+    }
+    : { sessionId: '', projectId: data.projectId, agentName: data.name, agentFilePath: data.path, model: data.model };
 
   return (
-    <div class="page-agent-detail">
-      <main>
-        <a class="back" href="/agents" onClick={goBack}>← Back</a>
-
-        {loading && !data && <div class="panel"><Loading label="Loading agent…" /></div>}
-        {error && (
-          <div class="panel"><div class="empty err">Failed to load agent: {error.message}</div></div>
-        )}
-
-        {data && (
+    <div class="page-agent">
+      {tutorialStep && <div class="first-agent-spotlight-backdrop" aria-hidden="true" />}
+      <PageHead
+        class="is-detail agent-head"
+        onBack={() => goBack(new MouseEvent('click'))}
+        avatar={data.name}
+        title={data.name}
+        search={false}
+        status={health && <StatusPill tone={health.tone}>{health.label}</StatusPill>}
+        actions={
           <>
-            <header class="hero">
-              <div class="hero-text">
-                <div class="eyebrow">{data.projectId}</div>
-                <h1>{data.name}</h1>
-                <p class="lede">{data.description || <span class="muted">No description.</span>}</p>
-                <div class="hero-path"><code>{data.path}</code></div>
-              </div>
-              <div class="hero-actions">
-                {tutorialStep && <div class="first-agent-spotlight-backdrop" aria-hidden="true" />}
-                <div class="run-cta-row">
-                  <div class={`run-spotlight-anchor${tutorialStep === 'run' ? ' is-active' : ''}`}>
-                    <BusyButton
-                      buttonRef={runButtonRef}
-                      busy={busy}
-                      class="run-cta"
-                      ariaDisabled={tutorialStep === 'run'}
-                      {...(tutorialStep === 'run' ? { describedBy: 'first-agent-run-tutorial-copy' } : {})}
-                      label="▶ Run agent"
-                      busyLabel="Starting…"
-                      onClick={() => { if (!tutorialStep) void run(); }}
-                    />
-                    {tutorialStep === 'run' && (
-                      <div class="first-agent-spotlight-card" role="dialog" aria-modal="true" aria-label="Run your first agent">
-                        {runTutorialCopy.progress && <small>{runTutorialCopy.progress}</small>}
-                        <strong>Test it manually</strong>
-                        <span id="first-agent-run-tutorial-copy">Run once and review the result.</span>
-                        <button ref={tutorialActionRef} type="button" onClick={data.schedule ? advanceTutorial : finishTutorial}>{runTutorialCopy.action}</button>
-                      </div>
-                    )}
-                  </div>
+            <div class={`run-spotlight-anchor${tutorialStep === 'run' ? ' is-active' : ''}`}>
+              <BusyButton
+                buttonRef={runButtonRef}
+                busy={busy}
+                class="btn-cta agent-run-cta"
+                ariaDisabled={tutorialStep === 'run'}
+                {...(tutorialStep === 'run' ? { describedBy: 'first-agent-run-tutorial-copy' } : {})}
+                label={<><Play aria-hidden="true" strokeWidth={1.8} /><span class="agent-run-label">Run agent</span></>}
+                busyLabel="Starting…"
+                onClick={() => { if (!tutorialStep) void run(); }}
+              />
+              {tutorialStep === 'run' && (
+                <div class="first-agent-spotlight-card" role="dialog" aria-modal="true" aria-label="Run your first agent">
+                  {runTutorialCopy.progress && <small>{runTutorialCopy.progress}</small>}
+                  <strong>Test it manually</strong>
+                  <span id="first-agent-run-tutorial-copy">Run once and review the result.</span>
+                  <button ref={tutorialActionRef} type="button" onClick={data.schedule ? advanceTutorial : finishTutorial}>{runTutorialCopy.action}</button>
+                </div>
+              )}
+            </div>
+            <MenuPopover
+              wrapClass="agent-menu"
+              label="More actions for this agent"
+              title="More actions"
+              triggerClass={(open) => `page-icon-button agent-menu-trigger${open ? ' is-on' : ''}`}
+            >
+              {(close) => (
+                <>
                   <button
                     type="button"
-                    class="run-cta-alt"
+                    class="menu-item"
+                    role="menuitem"
                     disabled={busy}
                     title="Start a run with a one-off instruction, a different model, or both"
-                    onClick={() => setRunOpen(true)}
-                  >
-                    Run with custom…
-                  </button>
-                  {data.source !== undefined && revisionSessionKnown && (
-                    <div class="agent-revise-row">
-                      {/* Both branches reach the same reviser. A finished run is the
-                          best evidence, so it is used when there is one; a never-run
-                          agent is revised from its current source instead. */}
-                      {!currentRevisionSession ? (
-                        <AgentRevisionLauncher
-                          ended
-                          buttonLabel="Revise Agent"
-                          buttonClassName="run-cta-alt agent-revise-cta"
-                          buttonTitle="Revise this agent from its current source"
-                          target={{
-                            kind: 'agent',
-                            project: data.projectId,
-                            path: data.runPath,
-                          }}
-                          context={{
-                            sessionId: '',
-                            projectId: data.projectId,
-                            agentName: data.name,
-                            agentFilePath: data.path,
-                            model: data.model,
-                          }}
-                        />
-                      ) : (
-                        <AgentRevisionLauncher
-                          ended={isEndedStatus(currentRevisionSession.status)}
-                          atGate={currentRevisionSession.status === 'suspended'}
-                          buttonLabel="Revise Agent"
-                          buttonClassName="run-cta-alt agent-revise-cta"
-                          buttonTitle="Revise this agent using its latest completed job as context"
-                          context={{
-                            sessionId: currentRevisionSession.sessionId,
-                            projectId: data.projectId,
-                            agentName: data.name,
-                            agentFilePath: currentRevisionSession.agent.filePath ?? data.path,
-                            model: data.model,
-                            sessionStatus: currentRevisionSession.status,
-                            errorCode: currentRevisionSession.errorCode,
-                            errorMessage: currentRevisionSession.errorMessage,
-                          }}
-                        />
-                      )}
-                    </div>
+                    onClick={() => { close(); setRunOpen(true); }}
+                  >Run with custom…</button>
+                  {canRevise && (
+                    <button
+                      type="button"
+                      class="menu-item"
+                      role="menuitem"
+                      title={currentRevisionSession ? 'Revise this agent using its latest completed job as context' : 'Revise this agent from its current source'}
+                      onClick={() => { close(); setReviseRequest((count) => count + 1); }}
+                    >Revise agent</button>
                   )}
-                </div>
-                {data.schedule && (
-                  <div class={`schedule-spotlight-anchor${tutorialStep === 'schedule' ? ' is-active' : ''}`}>
-                    <div class="agent-schedule-control" {...(tutorialStep === 'schedule' ? { 'aria-describedby': 'first-agent-schedule-tutorial-copy' } : {})}>
-                      <span class="agent-schedule-copy">
-                        <strong>Schedule</strong>
-                        <span>{data.scheduleHuman ?? data.schedule}</span>
-                      </span>
-                      <button
-                        type="button"
-                        class={`schedule-switch${data.scheduleEnabled === false ? '' : ' is-on'}`}
-                        role="switch"
-                        aria-checked={data.scheduleEnabled !== false}
-                        disabled={scheduleBusy || tutorialStep === 'schedule'}
-                        onClick={() => void toggleSchedule()}
-                      >
-                        <span aria-hidden="true" />
-                        {scheduleBusy ? 'Saving…' : data.scheduleEnabled === false ? 'Paused' : 'On'}
-                      </button>
-                    </div>
-                    {tutorialStep === 'schedule' && (
-                      <div class="first-agent-spotlight-card schedule-spotlight-card" role="dialog" aria-modal="true" aria-label="Enable your agent schedule when ready">
-                        <small>2 of 2</small>
-                        <strong>Turn on autopilot</strong>
-                        <span id="first-agent-schedule-tutorial-copy">When the results look right, enable the schedule. It stays paused until then.</span>
-                        <button ref={tutorialActionRef} type="button" onClick={finishTutorial}>Finish</button>
-                      </div>
-                    )}
-                  </div>
-                )}
-                {runError && !runOpen && <span class="run-err">{runError}</span>}
-                {scheduleError && <span class="run-err">{scheduleError}</span>}
-              </div>
-            </header>
-
-            <Capabilities meta={data.meta} model={data.model} schedule={data.schedule} scheduleHuman={data.scheduleHuman} scheduleEnabled={data.scheduleEnabled} metadata={data.metadata} />
-
-            {data.meta.mcpServers.length > 0 && <McpServersPanel project={data.projectId} runPath={data.runPath} />}
-
-            <StrandedLearningsBanner strandedAt={strandedAt} />
-
-            <Tabs
-              label="Agent views"
-              value={tab}
-              onChange={setTab}
-              tabClass={() => undefined}
-              tabs={[
-                {
-                  id: 'jobs' as AgentDetailTab,
-                  label: 'Recent jobs',
-                  panelClass: 'tab-panel',
-                  panel: <RecentJobs agentId={agentIdFromPath(data.path)} project={data.projectId} metric={entryState.metric} onRevisionSession={setRevisionSession} />,
-                },
-                {
-                  id: 'results' as AgentDetailTab,
-                  label: 'Results',
-                  panelClass: 'tab-panel',
-                  panel: tab === 'results' ? <AgentResults project={data.projectId} agentId={agentIdFromPath(data.path)} /> : null,
-                },
-                {
-                  id: 'learnings' as AgentDetailTab,
-                  label: 'Learnings',
-                  panelClass: 'tab-panel',
-                  panel: <LearningsGroup project={data.projectId} runPath={data.runPath} hoistStranded={setStrandedAt} />,
-                },
-                {
-                  id: 'revisions' as AgentDetailTab,
-                  label: 'Revisions',
-                  panelClass: 'tab-panel',
-                  panel: tab === 'revisions' ? <AgentRevisionsPanel project={data.projectId} path={data.runPath} /> : null,
-                },
-                ...(data.source !== undefined
-                  ? [{
-                    id: 'source' as AgentDetailTab,
-                    label: 'Source',
-                    panelClass: 'tab-panel',
-                    panel: <SourcePanel source={data.source} runPath={data.runPath} />,
-                  }]
-                  : []),
-              ]}
-            />
-
-            <RunCustomDialog
-              open={runOpen}
-              agentName={data.name}
-              agentModel={data.model}
-              busy={busy}
-              error={runError}
-              onSubmit={(custom) => { void run(custom); }}
-              onClose={() => { if (!busy) setRunOpen(false); }}
-            />
+                  <a class="menu-item" role="menuitem" href={`/sessions?agent=${encodeURIComponent(agentIdFromPath(data.path))}`} onClick={() => close()}>All runs of this agent</a>
+                </>
+              )}
+            </MenuPopover>
           </>
+        }
+      />
+
+      <Tabs
+        label="Agent views"
+        value={tab}
+        onChange={setTab}
+        listWrapClass="page-tabs agent-tabs"
+        tabs={[
+          {
+            id: 'jobs' as AgentDetailTab,
+            label: tabLabel('Recent jobs', runs.data ? jobCount(runs.data, data.projectId) : undefined),
+            panelClass: 'tab-panel',
+            panel: <RecentJobs agentId={agentIdFromPath(data.path)} project={data.projectId} metric={entryState.metric} runs={runs} />,
+          },
+          {
+            id: 'results' as AgentDetailTab,
+            label: tabLabel('Results'),
+            panelClass: 'tab-panel',
+            panel: tab === 'results'
+              ? <Card title="Results" class="agent-results-card"><div class="ui-card-body"><AgentResults project={data.projectId} agentId={agentIdFromPath(data.path)} /></div></Card>
+              : null,
+          },
+          {
+            id: 'learnings' as AgentDetailTab,
+            label: tabLabel('Learnings', learningsCount),
+            panelClass: 'tab-panel',
+            panel: (
+              <Card title="Learnings" count={learningsCount} meta="all sessions" class="agent-learnings-card">
+                <div class="ui-card-body">
+                  <AgentLearningsPanel project={data.projectId} runPath={data.runPath} hoistStranded={setStrandedAt} onCount={setLearningsCount} />
+                </div>
+              </Card>
+            ),
+          },
+          {
+            id: 'revisions' as AgentDetailTab,
+            label: tabLabel('Revisions', revisionCount),
+            panelClass: 'tab-panel',
+            panel: tab === 'revisions'
+              ? <Card title="Revisions" count={revisionCount} class="agent-revisions-card"><div class="ui-card-body"><AgentRevisionsPanel project={data.projectId} path={data.runPath} /></div></Card>
+              : null,
+          },
+          ...(data.source !== undefined
+            ? [{
+              id: 'source' as AgentDetailTab,
+              label: tabLabel('Source'),
+              panelClass: 'tab-panel',
+              panel: <SourcePanel source={data.source} runPath={data.runPath} />,
+            }]
+            : []),
+        ]}
+        renderPanels={(panels) => (
+          <PageWell layout="aside" class="agent-well">
+            <div class="well-stack agent-main">
+              {(runError && !runOpen) || scheduleError ? <p class="agent-error" role="alert">{runError && !runOpen ? runError : scheduleError}</p> : null}
+              {streak.length > 0 && (
+                <FailingBanner
+                  streak={streak}
+                  autoPausedReason={autoPaused?.reason}
+                  canFix={data.source !== undefined}
+                  onFix={fix}
+                  onRetry={() => void run()}
+                  retrying={busy}
+                />
+              )}
+              <StrandedLearningsBanner strandedAt={strandedAt} />
+              {canRevise && (
+                <div class="agent-revise-row">
+                  {/* Both branches reach the same reviser. A finished run is the
+                      best evidence, so it is used when there is one; a never-run
+                      agent is revised from its current source instead. */}
+                  <AgentRevisionLauncher
+                    hideTrigger
+                    openRequest={reviseRequest}
+                    ended={currentRevisionSession ? isEndedStatus(currentRevisionSession.status) : true}
+                    atGate={currentRevisionSession?.status === 'suspended'}
+                    target={currentRevisionSession ? undefined : { kind: 'agent', project: data.projectId, path: data.runPath }}
+                    context={revisionContext}
+                  />
+                </div>
+              )}
+              {panels}
+            </div>
+            <aside class="well-stack agent-aside" aria-label="About this agent">
+              <Card title="About" class="agent-about-card">
+                <div class="ui-card-body">
+                  <p class={`agent-about-desc${data.description ? '' : ' is-empty'}`}>{data.description || 'No description.'}</p>
+                  <FactList items={aboutFacts} />
+                </div>
+              </Card>
+              <WhatItCanUse data={data} />
+              {data.meta.mcpServers.length > 0 && <McpServersPanel project={data.projectId} runPath={data.runPath} />}
+            </aside>
+          </PageWell>
         )}
-      </main>
+      />
+
+      <RunCustomDialog
+        open={runOpen}
+        agentName={data.name}
+        agentModel={data.model}
+        busy={busy}
+        error={runError}
+        onSubmit={(custom) => { void run(custom); }}
+        onClose={() => { if (!busy) setRunOpen(false); }}
+      />
     </div>
   );
 }

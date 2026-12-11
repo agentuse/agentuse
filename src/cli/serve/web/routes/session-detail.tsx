@@ -1,9 +1,9 @@
 import { budgetLabel } from '../../../../session/budget-label';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useLocation, useRoute } from 'preact-iso';
-import { ArrowUp, ChevronLeft, ChevronRight, RotateCw, Square, SquarePen } from 'lucide-preact';
+import { ArrowUp, ChevronRight, FileText, RotateCw, Square, SquarePen, Wrench } from 'lucide-preact';
 import type { ApprovalLogEntry, ApprovalPageInfo, LogSubagentSession, LogVerifySummary } from '../../types';
-import { CandidateVerdictList, LogEntry, artifactKind, toolChipLabel, type PriorReview } from '../components/log-entry';
+import { CandidateVerdictList, LogEntry, artifactKind, isApprovalDetails, toolChipLabel, type PriorReview } from '../components/log-entry';
 import { InlineMarkdown, LogContent } from '../components/content';
 import { AnswerBlocks } from '../components/answer-blocks';
 import type { AnswerBlock } from '../../../../shared/answer-blocks';
@@ -16,6 +16,9 @@ import { DebugPromptButton } from '../components/debug-prompt-button';
 import { AgentRevisionLauncher, AgentRevisionSessionPanel, type AgentRevisionSessionIdentity } from '../components/agent-revision';
 import { ChangesetSessionPanel } from '../components/changeset-session-panel';
 import { SessionMenu } from '../components/session-menu';
+import { Card, FactList, PageHead, PageTabs, PageWell, StatusPill, toneGlyph, type PageTab, type Tone } from '../components/page-chrome';
+import { useDeveloperDebug } from '../hooks/use-developer-debug';
+import { agentDetailHref } from '../lib/links';
 import { McpServersPanel } from '../components/mcp-servers-panel';
 import { useRunAgent } from '../hooks/use-run-agent';
 import { Loading } from '../components/loading';
@@ -40,6 +43,7 @@ import {
   formatApprovalTime,
   formatClockTime,
   formatLogTime,
+  formatRelativeTime,
   humanizeMetric,
   isDebugLog,
   isEndedStatus,
@@ -164,17 +168,69 @@ export function nowCardLabel(options: {
   }
 }
 
-/** Decision and working pages fold the transcript on every visit: the card is
- *  the surface, and a log that starts open would push it off screen. Every
- *  other page follows the reader's remembered preference. */
-export function transcriptFoldsPerVisit(mode: SessionPageMode): boolean {
-  return mode === 'decision' || mode === 'working';
+/** The run page's views. Report is what the run produced and what waits on
+ *  you; Log is the full stream; Files is what it saved. Context is its own
+ *  route (the diagnostic), linked from the same tab row. */
+export type SessionTab = 'report' | 'log' | 'files';
+
+export function sessionTabOf(value: string | undefined): SessionTab {
+  return value === 'log' || value === 'files' ? value : 'report';
 }
 
-export function sessionTranscriptFoldedCopy(mode: SessionPageMode): string {
-  if (mode === 'decision') return 'folded while a decision is pending';
-  if (mode === 'working') return 'folded while the run is working';
-  return 'folded, the summary is above';
+/** The run page URL for a tab, keeping the query that authorises the view. */
+export function sessionTabHref(sessionId: string, tab: SessionTab, query: { token?: string | undefined; project?: string | undefined }): string {
+  const params = new URLSearchParams();
+  if (query.token) params.set('token', query.token);
+  if (query.project) params.set('project', query.project);
+  if (tab !== 'report') params.set('tab', tab);
+  const search = params.toString();
+  return `/sessions/${encodeURIComponent(sessionId)}${search ? `?${search}` : ''}`;
+}
+
+/** The page's status word as a chrome tone: amber waits on you, blue runs,
+ *  red failed, grey is done. */
+export function sessionStatusTone(tone: 'ok' | 'bad' | 'wait' | 'busy', expired: boolean): Tone {
+  if (expired) return 'neutral';
+  switch (tone) {
+    case 'ok': return 'done';
+    case 'bad': return 'failed';
+    case 'wait': return 'waiting';
+    case 'busy': return 'running';
+  }
+}
+
+export interface SessionStep {
+  id: string;
+  label: string;
+  tone: Tone;
+  /** Offset from the run's start ("0:31"), or how long it has waited ("31m"). */
+  time: string;
+}
+
+/** The run's top-level steps for the side card: every tool call and gate, in
+ *  order, in the agent's own words where it gave them. Timed from the run's
+ *  start, except a gate still waiting, which says how long it has waited. */
+export function sessionSteps(logs: readonly ApprovalLogEntry[], startedAt: number | undefined, now: number): SessionStep[] {
+  return logs
+    .filter((entry) => (entry.type === 'tool' || isApprovalDetails(entry)) && !entry.parentCallId)
+    .map((entry) => {
+      const gate = isApprovalDetails(entry);
+      const pendingGate = gate && entry.status === 'pending';
+      const failed = entry.status === 'error' || entry.status === 'failed';
+      const tone: Tone = pendingGate ? 'waiting'
+        : failed ? 'failed'
+          : entry.status === 'running' || entry.status === 'streaming' ? 'running'
+            : 'done';
+      const label = pendingGate
+        ? 'Waiting on you to approve'
+        : gate && entry.details
+          ? gateDecisionText(entry.details).replace(/^./, (c) => c.toUpperCase())
+          : (entry.details?.intent ?? '').trim() || (entry.tool ? toolChipLabel(entry.tool) : entry.title);
+      const time = pendingGate
+        ? formatRelativeTime(entry.time, now).replace(/ ago$/, '')
+        : startedAt !== undefined && entry.time !== undefined ? formatElapsedClock(entry.time - startedAt) : '';
+      return { id: entry.id, label, tone, time };
+    });
 }
 
 const EXECUTING_SUBAGENT_STATUSES = new Set([
@@ -458,16 +514,10 @@ interface SessionViewState {
   logQuery: string;
   showLogSearch: boolean;
   logsLimit: number;
-  transcriptOpen: boolean;
   scrollY: number;
 }
 const sessionViewState = new Map<string, SessionViewState>();
 
-/** Transcript disclosure for a session with no banked state: the remembered
- *  preference, defaulting to open. */
-export function transcriptDefaultOpen(): boolean {
-  try { return localStorage.getItem('agentuse:session:transcriptOpen') !== '0'; } catch { return true; }
-}
 const SESSION_VIEW_STATE_CAP = 20;
 
 export function rememberSessionViewState(id: string, next: SessionViewState): void {
@@ -817,7 +867,7 @@ export function sessionStatusWord(options: {
   ended: boolean;
 }): { word: string; tone: 'ok' | 'bad' | 'wait' | 'busy' } {
   if (options.expired) return { word: 'Expired', tone: 'wait' };
-  if (options.mode === 'decision') return { word: 'Needs your decision', tone: 'wait' };
+  if (options.mode === 'decision') return { word: 'Waiting on you', tone: 'wait' };
   if (options.stranded) return { word: 'Stuck', tone: 'bad' };
   switch (options.status) {
     case 'timeout': return { word: 'Timed out', tone: 'bad' };
@@ -825,7 +875,7 @@ export function sessionStatusWord(options: {
     case 'incomplete': return { word: 'Incomplete', tone: 'bad' };
     case 'error':
     case 'failed': return { word: 'Failed', tone: 'bad' };
-    case 'completed': return { word: 'Completed', tone: 'ok' };
+    case 'completed': return { word: 'Done', tone: 'ok' };
     case 'preparing': return { word: 'Preparing', tone: 'busy' };
     case 'resuming': return { word: 'Resuming', tone: 'busy' };
     case 'loading': return { word: 'Loading', tone: 'busy' };
@@ -1013,6 +1063,17 @@ export function withoutQueuedApproval(
     || (approval.project !== undefined && row.project !== approval.project));
 }
 
+/** The time, refreshed each minute: enough for "asked 31m ago" without
+ *  re-rendering a long log every second. */
+function useMinuteClock(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
 export default function SessionDetail() {
   const { params } = useRoute();
   const location = useLocation();
@@ -1020,6 +1081,17 @@ export default function SessionDetail() {
   const sessionId = decodeURIComponent(params.sessionId ?? '');
   const token = location.query.token || undefined;
   const projectId = location.query.project || undefined;
+  const tab = sessionTabOf(location.query.tab);
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const showTab = (next: SessionTab) => {
+    if (next === tabRef.current) return;
+    location.route(sessionTabHref(sessionId, next, { token, project: projectId }), true);
+  };
+  const showTabRef = useRef(showTab);
+  showTabRef.current = showTab;
+  const now = useMinuteClock();
+  const { showDeveloperDebug } = useDeveloperDebug();
   const globalApprovals = useGlobalApprovals();
   // The diagnostic subpage, carrying whatever authorises this view.
   const diagnosticHref = (() => {
@@ -1101,18 +1173,6 @@ export default function SessionDetail() {
   const [logsTotal, setLogsTotal] = useState<number | null>(null);
   const [logQuery, setLogQuery] = useState('');
   const [showLogSearch, setShowLogSearch] = useState(false);
-  // Whether the summary-first transcript is open. Open by default: a collapsed
-  // log reads as absent rather than as available, so the common path was opening
-  // it by hand on every finished run. Collapsing it is remembered, so anyone who
-  // does want the tidy summary-only view keeps it. Controlled rather than left to
-  // the uncontrolled <details> so it can also be banked per session -- and a
-  // re-collapsed transcript leaves the page too short for the scroll restore
-  // below to land anywhere useful.
-  const [transcriptOpen, setTranscriptOpen] = useState<boolean>(transcriptDefaultOpen);
-  // Transcript disclosure on a decision or working page. Not the remembered
-  // preference above: that defaults open, and the point here is that the log
-  // starts closed on every visit while the card is the surface.
-  const [transcriptVisitOpen, setTranscriptVisitOpen] = useState(false);
   // Entry-type filter. A long run is mostly tool calls, so free-text search is a
   // poor way to find the agent's reasoning spine or the thing that failed.
   const [logFilter, setLogFilter] = useState<LogFilter>(() => {
@@ -1131,8 +1191,8 @@ export default function SessionDetail() {
   });
   // Latest per-session view state, read by the [sessionId] cleanup below (which
   // closes over the *outgoing* id) to bank what the reader had open.
-  const uiStateRef = useRef({ expandOverrides, logQuery, showLogSearch, logsLimit, transcriptOpen });
-  uiStateRef.current = { expandOverrides, logQuery, showLogSearch, logsLimit, transcriptOpen };
+  const uiStateRef = useRef({ expandOverrides, logQuery, showLogSearch, logsLimit });
+  uiStateRef.current = { expandOverrides, logQuery, showLogSearch, logsLimit };
   // Scroll offset to restore on the next first paint, set when returning to a
   // session we have banked state for. null = no restore pending.
   const restoreScrollRef = useRef<number | null>(null);
@@ -1170,9 +1230,7 @@ export default function SessionDetail() {
   // find overlay. Browser/PWA views get the same scoped Cmd/Ctrl+F behavior.
   useEffect(() => {
     const revealSearch = () => {
-      document.querySelector<HTMLDetailsElement>('.session-transcript')?.setAttribute('open', '');
-      setTranscriptVisitOpen(true);
-      setTranscriptOpen(true);
+      showTabRef.current('log');
       setShowLogSearch(true);
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
@@ -1272,8 +1330,6 @@ export default function SessionDetail() {
     setLogsTotal(null);
     setLogQuery(banked?.logQuery ?? '');
     setShowLogSearch(banked?.showLogSearch ?? false);
-    setTranscriptOpen(banked?.transcriptOpen ?? transcriptDefaultOpen());
-    setTranscriptVisitOpen(false);
     restoreScrollRef.current = banked && banked.scrollY > 0 ? banked.scrollY : null;
     restoreAttemptsRef.current = 0;
     // Bank this session's view state on the way out, so stepping into a
@@ -1525,9 +1581,6 @@ export default function SessionDetail() {
     try { localStorage.setItem('agentuse:session:logFilter', logFilter); } catch { /* ignore */ }
   }, [logFilter]);
 
-  useEffect(() => {
-    try { localStorage.setItem('agentuse:session:transcriptOpen', transcriptOpen ? '1' : '0'); } catch { /* ignore */ }
-  }, [transcriptOpen]);
 
   // Initial + follow scroll: stick to the page end while the user is near it.
   useLayoutEffect(() => {
@@ -1563,15 +1616,15 @@ export default function SessionDetail() {
         return;
       }
       hasScrolledRef.current = true;
-      // Otherwise jump to the newest entry only when there's something live to
-      // follow. On an ended session leave the reader at the top so the header
-      // orients them.
-      if (isLiveStatus(status, orderedLogs)) scrollToPageEnd();
+      // Otherwise jump to the newest entry only when the log is the view and
+      // there's something live to follow. On an ended session, or on the
+      // report, leave the reader at the top so the header orients them.
+      if (tabRef.current === 'log' && isLiveStatus(status, orderedLogs)) scrollToPageEnd();
       return;
     }
-    // Past first paint: keep live-follow behavior — stick to the end while the
-    // reader is already near it (followScrollRef is set in commitLogs).
-    if (followScrollRef.current) scrollToPageEnd();
+    // Past first paint: keep live-follow behavior on the log — stick to the end
+    // while the reader is already near it (followScrollRef is set in commitLogs).
+    if (tabRef.current === 'log' && followScrollRef.current) scrollToPageEnd();
   }, [logsVersion, orderedLogs.length]);
 
   useEffect(() => {
@@ -1585,7 +1638,7 @@ export default function SessionDetail() {
   // size while the session is live and stick to the end — but only when the
   // reader is already near it, so scrolling up still escapes the follow.
   useEffect(() => {
-    if (!isLiveStatus(status, orderedLogs) || typeof ResizeObserver === 'undefined') return;
+    if (tab !== 'log' || !isLiveStatus(status, orderedLogs) || typeof ResizeObserver === 'undefined') return;
     const feed = document.querySelector('.logs');
     if (!feed) return;
     const ro = new ResizeObserver(() => {
@@ -1595,7 +1648,22 @@ export default function SessionDetail() {
     });
     ro.observe(feed);
     return () => ro.disconnect();
-  }, [status, orderedLogs]);
+  }, [tab, status, orderedLogs]);
+
+  // A tab switch starts the new view at its top, except the log of a live run,
+  // which starts at its newest entry and follows from there.
+  const shownTabRef = useRef(tab);
+  useEffect(() => {
+    if (shownTabRef.current === tab) return;
+    shownTabRef.current = tab;
+    if (tab === 'log' && isLiveStatus(status, orderedLogs)) {
+      followScrollRef.current = true;
+      requestAnimationFrame(scrollToPageEnd);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
 
   // The sub-agent breadcrumb sticks directly below the sticky topbar, whose
   // height changes when its nav wraps to a second row on narrow screens. Measure
@@ -2331,15 +2399,8 @@ export default function SessionDetail() {
       ? `approval wait ${formatDuration(approval.timing.approvalMs)}`
       : undefined,
     toolCallCount > 0 ? `${toolCallCount} tool call${toolCallCount === 1 ? '' : 's'}` : undefined,
-    tokenUsage && (tokenUsage.input > 0 || tokenUsage.output > 0)
-      ? `${formatTokens(tokenUsage.input)} in / ${formatTokens(tokenUsage.output)} out`
-      : undefined,
-    tokenUsage && tokenUsage.cachedInput > 0 ? `+${formatTokens(tokenUsage.cachedInput)} cached` : undefined,
     correctionsShortfall ? `${correctionsShortfall} applied` : undefined,
   ].filter((fact): fact is string => Boolean(fact));
-  const factsLine = runFacts.length > 0 ? (
-    <div class="now-facts">{runFacts.map((fact) => <span key={fact}>{fact}</span>)}</div>
-  ) : null;
   // '' unless the session ended in error; leads the result card so a failed
   // run's outcome is the failure, not a mid-thought final message.
   const resultErrorText = status === 'error' ? sessionErrorText(approval) : '';
@@ -2354,25 +2415,27 @@ export default function SessionDetail() {
     ...(gateEntry?.details?.artifactPaths ?? []),
     ...(gateEntry?.details?.artifactSnapshots ?? []).map((s) => s.path),
   ]);
-  const resultArtifacts = artifacts.filter((a) => !gatePaths.has(a.name));
+  const artifactHref = (name: string): string => {
+    const encoded = name.split('/').map(encodeURIComponent).join('/');
+    const base = daemonUrl(`/sessions/${encodeURIComponent(sessionId)}/artifacts/${encoded}`);
+    const params = new URLSearchParams();
+    if (token) params.set('token', token);
+    if (resolvedTheme) params.set('theme', resolvedTheme);
+    const qs = params.toString();
+    return qs ? `${base}?${qs}` : base;
+  };
+  const sortedArtifacts = [...artifacts].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+  const resultArtifacts = sortedArtifacts.filter((a) => !gatePaths.has(a.name));
   const artifactTiles = resultArtifacts.length > 0 ? (
     <div class="artifact-tiles">
-      {[...resultArtifacts]
-        .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0))
+      {resultArtifacts
         .map((a) => {
-          const encoded = a.name.split('/').map(encodeURIComponent).join('/');
-          const base = daemonUrl(`/sessions/${encodeURIComponent(sessionId)}/artifacts/${encoded}`);
-          const params = new URLSearchParams();
-          if (token) params.set('token', token);
-          if (resolvedTheme) params.set('theme', resolvedTheme);
-          const qs = params.toString();
-          const href = qs ? `${base}?${qs}` : base;
           const label = a.title || a.name.split('/').pop() || a.name;
           return (
             <a
               key={a.name}
               class={`artifact-open is-${artifactKind(a.name)}`}
-              href={href}
+              href={artifactHref(a.name)}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Open artifact ${label} (new tab)`}
@@ -2444,11 +2507,6 @@ export default function SessionDetail() {
           const query = (event.currentTarget as HTMLInputElement).value;
           setLogQuery(query);
           if (query && logsTotal !== null && logsRef.current.size < logsTotal) setLogsLimit(5_000);
-          if (query) {
-            document.querySelector<HTMLDetailsElement>('.session-transcript')?.setAttribute('open', '');
-            setTranscriptVisitOpen(true);
-            setTranscriptOpen(true);
-          }
         }}
         onKeyDown={(event) => {
           if (event.key !== 'Escape') return;
@@ -2491,9 +2549,6 @@ export default function SessionDetail() {
     failed: Boolean(resultErrorText),
     hasResult,
   });
-  const transcriptPerVisit = transcriptFoldsPerVisit(mode);
-  const transcriptIsOpen = transcriptPerVisit ? transcriptVisitOpen : transcriptOpen;
-  const setTranscriptIsOpen = transcriptPerVisit ? setTranscriptVisitOpen : setTranscriptOpen;
   const runControls = sessionRunControls({
     ended,
     live,
@@ -2522,7 +2577,8 @@ export default function SessionDetail() {
       case 'discard': void submitStop(); return;
     }
   };
-  const menuControls = runControls.filter((control) => control.placement === 'menu');
+  // Revise is the head's own button, so the menu does not offer it twice.
+  const menuControls = runControls.filter((control) => control.placement === 'menu' && control.id !== 'revise');
   const barControls = runControls.filter((control) => control.placement === 'bar');
   const ControlIcon = (props: { icon: SessionRunControl['icon'] }) => {
     const Icon = props.icon === 'edit' ? SquarePen : props.icon === 'stop' ? Square : RotateCw;
@@ -2814,6 +2870,8 @@ export default function SessionDetail() {
     ended,
   });
   const wrappingUp = mode === 'working' && approval.sessionStatus === 'running' && approval.executionBudget?.noticeDeliveredAt !== undefined;
+  const statusText = wrappingUp ? 'Wrapping up' : statusWord;
+  const pillTone = sessionStatusTone(statusTone, expired);
   const budgetNote = budgetLabel(approval.sessionStatus, approval.errorCode, approval.executionBudget);
   const cardLabel = nowCardLabel({
     mode,
@@ -2942,19 +3000,52 @@ export default function SessionDetail() {
     </div>
   ) : null;
 
+  // The band across the card's top: the state in its tone, then the facts
+  // that say how it got there (when it asked, who approved, what it ran).
+  const bandFacts = [
+    mode === 'decision' && gateEntry?.time !== undefined
+      ? (formatRelativeTime(gateEntry.time, now) === 'just now' ? 'asked just now' : `asked ${formatRelativeTime(gateEntry.time, now)}`)
+      : undefined,
+    mode === 'decision' && approval.expiresAt !== undefined ? `expires ${formatClockTime(approval.expiresAt)}` : undefined,
+    mode === 'working' && elapsedLabel ? `${elapsedLabel} active` : undefined,
+    ...(ended ? runFacts : []),
+    isSubagentView ? 'view only' : undefined,
+  ].filter((fact): fact is string => Boolean(fact));
+  const band = (
+    <div class={`session-band tone-${pillTone}`}>
+      <StatusPill tone={pillTone}>{statusText}</StatusPill>
+      {bandFacts.length > 0 && <span class="session-band-facts">{bandFacts.map((fact) => <span key={fact}>{fact}</span>)}</span>}
+      {actionable && queueNext && (
+        <span class="session-band-queue">
+          <span>{queueIndex + 1} of {pendingQueue.length} waiting</span>
+          <a
+            class="ui-link"
+            href={`/sessions/${encodeURIComponent(queueNext.sessionId)}?project=${encodeURIComponent(queueNext.project)}`}
+            title={`Next waiting: ${queueNext.agentName}`}
+          >
+            Next
+            <ChevronRight size={14} aria-hidden="true" />
+          </a>
+        </span>
+      )}
+    </div>
+  );
+
   const nowCard = (
     <section
-      class={`panel now-card is-${mode}`}
+      class={`ui-card now-card session-now is-${mode}`}
       aria-label={cardLabel}
       role={mode === 'error' ? 'alert' : undefined}
     >
-      {headline}
-      {note && mode !== 'idle' && <p class="now-note">{note}</p>}
-      {focus}
-      {resultSlot}
-      {parentCta}
-      {sessionActions}
-      {ended && factsLine}
+      {band}
+      <div class="session-now-body">
+        {headline}
+        {note && mode !== 'idle' && <p class="now-note">{note}</p>}
+        {focus}
+        {resultSlot}
+        {parentCta}
+      </div>
+      <div class="session-now-foot">{sessionActions}</div>
     </section>
   );
 
@@ -2995,194 +3086,225 @@ export default function SessionDetail() {
     </div>
   );
 
-  // ---- The header, and its pinned stand-in ----
-  // One identity row (back, state dot, name, the immediate actions, ⋯) over one
-  // fact row, at every width. The state is a coloured dot beside the name and a
-  // coloured word leading the facts, so the name and its state read as one
-  // thing instead of sitting a row apart. The pinned bar is that same identity
-  // row with the state word folded back in and the live facts appended, so
-  // scrolling compacts the header rather than swapping in a different, smaller
-  // set of facts.
-  // These render into both the header and the pinned bar, so they are
-  // functions rather than shared elements: Preact hangs per-instance state off
-  // a vnode, and the same vnode object mounted in two trees fights over it.
-  const statusText = wrappingUp ? 'Wrapping up' : statusWord;
-  const statusDot = () => <span class={`session-status-dot is-${statusTone}`} aria-hidden="true" />;
-  // The facts that tick while a run is alive. They survive at every width and
-  // ride along in the pinned bar; the lookup keys below them do not.
-  const liveFacts = () => (
+  // ---- The frame: head, tab row, and the well (the view + this run's side cards) ----
+  const startedLabel = approval.createdAt !== undefined ? formatClockTime(approval.createdAt) : undefined;
+  const tabQuery = { token, project: projectId };
+  const reviseControl = runControls.find((control) => control.id === 'revise');
+  const headControls = (tabIndex?: number) => (
     <>
-      {elapsedLabel && (
-        <span class="session-facts-num" title="Time this run spent working">
-          {elapsedLabel}<span class="session-facts-word"> active</span>
-        </span>
+      {barControls.map((control) => renderBarControl(control, tabIndex))}
+      {reviseControl && (
+        <button
+          type="button"
+          class="ui-btn session-revise"
+          title={reviseControl.title}
+          aria-label="Revise agent"
+          {...(tabIndex === undefined ? {} : { tabIndex })}
+          onClick={() => runControl(reviseControl)}
+        >
+          <Wrench aria-hidden="true" strokeWidth={1.8} />
+          <span class="session-revise-label">Revise agent</span>
+        </button>
       )}
-      {costLabel && <span class="session-facts-num" title="Estimated cost so far">{costLabel}</span>}
-      {tokenUsage && <SessionContextUsage key={approval.sessionId} usage={tokenUsage} />}
-      {budgetNote && <span title={approval.executionBudget
-        ? `Execution budget: ${Math.round(approval.executionBudget.configuredMs / 1000)}s configured; ${Math.round(approval.executionBudget.effectiveMs / 1000)}s effective. Limiting session: ${approval.executionBudget.limitingSessionId ?? sessionId}`
-        : undefined}>{approval.sessionStatus === 'running' ? 'Execution budget nearly used' : budgetNote}</span>}
-      {approval?.mock && <span title="Tool outputs were LLM-generated; no real tools ran">mock</span>}
-      {isSubagentView && <span>view only</span>}
+      {sessionMenuShown && renderSessionMenu(tabIndex)}
     </>
   );
-  const backLink = () => isSubagentView && parentLink ? (
-    <a class="session-bar-back" href={parentLink} aria-label={`Back to ${parentLabel}`} title={`Back to ${parentLabel}`}>
-      <ChevronLeft size={16} aria-hidden="true" />
-      <span class="session-bar-back-label">{parentLabel}</span>
-    </a>
+
+  const fileCount = artifacts.length;
+  const tabs: PageTab[] = [
+    { id: 'report', label: 'Report' },
+    { id: 'log', label: 'Log', count: orderedLogs.length > 0 ? orderedLogs.length : undefined },
+    { id: 'files', label: 'Files', count: fileCount > 0 ? fileCount : undefined },
+    { id: 'context', label: 'Context', href: diagnosticHref, title: 'What this run put in the model\'s context window' },
+  ];
+  // The tab row pins under the window's top edge once the head scrolls away,
+  // carrying what the old pinned bar did: the run's immediate controls, the
+  // log search on the log, and a way back to the top.
+  const tabsEnd = (
+    <>
+      {scrolled && (
+        <span class="session-tabs-pinned">
+          <StatusPill tone={pillTone}>{statusText}</StatusPill>
+          {headControls(0)}
+          <button type="button" class="page-icon-button session-top" onClick={scrollToTop} aria-label="Scroll to top" title="Scroll to top">
+            <ArrowUp aria-hidden="true" strokeWidth={1.8} />
+          </button>
+        </span>
+      )}
+    </>
+  );
+
+  const runFactItems = [
+    { label: 'Agent', value: approval.agent.runPath && sessionProjectId
+      ? <a class="ui-link" href={agentDetailHref(sessionProjectId, approval.agent.runPath)}>{agentLabel}</a>
+      : agentLabel },
+    ...(isRevisionSession && revisionIdentity?.originSessionId ? [{
+      label: 'Revising',
+      value: <a class="ui-link" href={sessionTabHref(revisionIdentity.originSessionId, 'report', tabQuery)}>the originating run</a>,
+    }] : []),
+    ...(isSubagentView && parentLink ? [{ label: 'Part of', value: <a class="ui-link" href={parentLink}>{parentLabel}</a> }] : []),
+    { label: term('project').replace(/^./, (c) => c.toUpperCase()), value: projectId ?? approval.project ?? 'default', mono: true },
+    ...(approval.createdAt !== undefined ? [{ label: 'Started', value: <span title={formatApprovalTime(approval.createdAt)}>{formatClockTime(approval.createdAt)}</span> }] : []),
+    ...(elapsedLabel ? [{
+      label: 'Worked for',
+      value: approval.timing && approval.timing.approvalMs > 0
+        ? `${elapsedLabel}, then waited ${formatDuration(approval.timing.approvalMs)} on you`
+        : elapsedLabel,
+    }] : []),
+    ...(mode === 'decision' && approval.expiresAt !== undefined ? [{ label: 'Expires', value: <span title={formatApprovalTime(approval.expiresAt)}>{formatClockTime(approval.expiresAt)}</span> }] : []),
+    ...(budgetNote ? [{ label: 'Budget', value: approval.sessionStatus === 'running' ? 'Execution budget nearly used' : budgetNote }] : []),
+    ...(approval.mock ? [{ label: 'Tools', value: <span title="Tool outputs were LLM-generated; no real tools ran">mock run</span> }] : []),
+    { label: 'Run', value: <SessionIdCopy sessionId={approval.sessionId} short /> },
+    // Model and spend sit behind Settings > Developer: the page is about what
+    // the run did, and the Context tab has the full measured picture.
+    ...(showDeveloperDebug && approval.model ? [{ label: 'Model', value: approval.model, mono: true }] : []),
+    ...(showDeveloperDebug && costLabel ? [{ label: 'Est. cost', value: costLabel, mono: true }] : []),
+    ...(showDeveloperDebug && tokenUsage && (tokenUsage.input > 0 || tokenUsage.output > 0) ? [{
+      label: 'Tokens',
+      value: `${formatTokens(tokenUsage.input)} in / ${formatTokens(tokenUsage.output)} out${tokenUsage.cachedInput > 0 ? `, +${formatTokens(tokenUsage.cachedInput)} cached` : ''}`,
+      mono: true,
+    }] : []),
+    ...(showDeveloperDebug && tokenUsage?.context ? [{ label: 'Context', value: <SessionContextUsage key={approval.sessionId} usage={tokenUsage} /> }] : []),
+  ];
+
+  const STEPS_SHOWN = 8;
+  const steps = sessionSteps(orderedLogs, approval.createdAt, now);
+  const shownSteps = steps.slice(-STEPS_SHOWN);
+  const stepsCard = steps.length > 0 ? (
+    <Card
+      title="Steps"
+      count={steps.length > STEPS_SHOWN ? steps.length : undefined}
+      class="session-steps"
+      meta={<button type="button" class="session-card-link" onClick={() => showTab('log')}>Open log</button>}
+    >
+      <ol class="session-step-list">
+        {steps.length > STEPS_SHOWN && (
+          <li class="session-step is-more">{steps.length - STEPS_SHOWN} earlier {steps.length - STEPS_SHOWN === 1 ? 'step' : 'steps'}</li>
+        )}
+        {shownSteps.map((step) => (
+          <li key={step.id} class={`session-step tone-${step.tone}`}>
+            <span class="session-step-glyph" aria-hidden="true">{toneGlyph(step.tone)}</span>
+            <span class="session-step-label" title={step.label}>{step.label}</span>
+            {step.time && <span class="session-step-time">{step.time}</span>}
+          </li>
+        ))}
+      </ol>
+    </Card>
+  ) : null;
+
+  const fileRows = sortedArtifacts.map((a) => {
+    const label = a.title || a.name.split('/').pop() || a.name;
+    return (
+      <a key={a.name} class="ui-row session-file" href={artifactHref(a.name)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${label} (new tab)`}>
+        <FileText aria-hidden="true" strokeWidth={1.6} />
+        <span class="session-file-text">
+          <span class="session-file-name">{label}</span>
+          <span class="session-file-meta">{artifactKind(a.name)}{a.title ? ` · ${a.name}` : ''}</span>
+        </span>
+        <span class="session-file-open">Open</span>
+      </a>
+    );
+  });
+  const filesCard = fileCount > 0 ? (
+    <Card title="Files" count={fileCount} class="session-files">
+      <div class="session-file-list">{fileRows}</div>
+    </Card>
+  ) : null;
+
+  const logCard = (
+    <Card class="session-log" title="Log" count={visibleLogs.length > 0 ? visibleLogs.length : undefined} meta={!showDebug && debugCount > 0 ? `${debugCount} debug hidden` : undefined}>
+      {logTools && <div class="transcript-tools">{logTools}</div>}
+      {gateEntry && !logQuery && (
+        <button type="button" class="session-log-gate" onClick={() => showTab('report')}>
+          <StatusPill tone="waiting">Waiting on you</StatusPill>
+          <span>The question is on the report.</span>
+        </button>
+      )}
+      {logsFeed}
+    </Card>
+  );
+
+  const reportView = (
+    <>
+      {nowCard}
+      {neverStarted && approval.agent.runPath && sessionProjectId && (
+        <McpServersPanel project={sessionProjectId} runPath={approval.agent.runPath} />
+      )}
+      {runAgainAgent.error && <p class="notice error" role="alert">{runAgainAgent.error}</p>}
+
+      {approval.additionalInstruction && (
+        // The instruction a delegated run was handed can be the parent's
+        // whole brief, thousands of words. It folds like the other drawers;
+        // the first line shows in the row so the fold is not a mystery.
+        <details class="panel additional-instruction is-foldable">
+          <summary>
+            <span class="label">Brief from the parent</span>
+            <span class="additional-instruction-meta">{approval.additionalInstruction.split('\n').find((line) => line.trim())?.slice(0, 120) ?? ''}</span>
+          </summary>
+          <div class="body">{approval.additionalInstruction}</div>
+        </details>
+      )}
+
+      <JudgePanel rows={judgeRows} gateVisible={Boolean(gateEntry)} />
+
+      <LearningsPanel
+        hidden={!learningsVisible}
+        sessionId={sessionId}
+        token={token}
+        {...(projectId ? { project: projectId } : {})}
+      />
+
+      {/* The gate card hosts the failure while it shows; once the gate is
+          gone (answered elsewhere, expired) the same panel stands here. */}
+      {failurePanel && !actionable && <div class="approval-failure-standalone">{failurePanel}</div>}
+      {shouldShowResultNotice(result, mode === 'error', resultErrorText) && (
+        <p ref={noticeRef} class={`notice${result.error ? ' error' : ''}`} role={result.error ? 'alert' : 'status'}>{result.text}</p>
+      )}
+    </>
+  );
+
+  const filesView = fileCount > 0 ? (
+    <Card title="Files" count={fileCount} class="session-files is-full">
+      <div class="session-file-list">{fileRows}</div>
+    </Card>
   ) : (
-    <a class="session-bar-back" href="/sessions" onClick={goBack} aria-label="Back to sessions" title="Back to sessions">
-      <ChevronLeft size={16} aria-hidden="true" />
-    </a>
+    <Card class="session-files is-empty"><p class="session-empty">This run saved no files.</p></Card>
   );
 
   return (
-    <div class={`page-approval-detail${isRevisionSession ? ' is-internal-revision' : ''}`}>
-      <main>
-        {/* A zero-height sticky shell. At rest it draws nothing at all: the
-            header right below already carries the same row. Once the page
-            scrolls past the header, the bar inside fades in. */}
-        <div class={`session-sticky${scrolled ? ' is-scrolled' : ''}`}>
-          <div class="session-sticky-bar">
-            {statusDot()}
-            <span class={`session-status-word is-${statusTone}`}>{statusText}</span>
-            <span class="session-sticky-name">{pageAgentLabel}</span>
-            <span class="session-facts is-inline">{liveFacts()}</span>
-            <span class="session-sticky-spacer" />
-            {barControls.map((control) => renderBarControl(control, scrolled ? 0 : -1))}
-            {sessionMenuShown && renderSessionMenu(scrolled ? 0 : -1)}
-            <button
-              type="button"
-              class="session-bar-top"
-              onClick={scrollToTop}
-              aria-label="Scroll to top"
-              title="Scroll to top"
-              tabIndex={scrolled ? 0 : -1}
-            >
-              <ArrowUp size={14} aria-hidden="true" />
-            </button>
-          </div>
+    <div class={`page-approval-detail session-page is-${mode}${isRevisionSession ? ' is-internal-revision' : ''}`}>
+      <PageHead
+        class="is-detail session-header"
+        title={<span title={pageAgentLabel}>{pageAgentLabel}</span>}
+        subtitle={startedLabel ? `run ${startedLabel}` : 'run'}
+        avatar={agentLabel}
+        {...(isSubagentView && parentLink
+          ? { backHref: parentLink, backLabel: `Back to ${parentLabel}` }
+          : { onBack: () => goBack(new MouseEvent('click')), backLabel: 'Back to sessions' })}
+        status={<StatusPill tone={pillTone}>{statusText}</StatusPill>}
+        actions={headControls()}
+        search={false}
+      />
+      <PageTabs
+        class={`session-tabs${scrolled ? ' is-pinned' : ''}`}
+        label="Run views"
+        tabs={tabs}
+        active={tab}
+        onSelect={(id) => showTab(sessionTabOf(id))}
+        end={tabsEnd}
+      />
+      <PageWell layout="aside" class="session-well">
+        <div class="well-stack session-main">
+          {tab === 'report' ? reportView : tab === 'log' ? logCard : filesView}
         </div>
-        <header class="session-header">
-          <div class="session-identity">
-            {backLink()}
-            {statusDot()}
-            <h1 title={pageAgentLabel}>{pageAgentLabel}</h1>
-            {actionable && queueNext && (
-              <div class="session-bar-queue">
-                <span class="session-bar-queue-count">{queueIndex + 1} of {pendingQueue.length} pending</span>
-                <a
-                  class="session-bar-queue-next"
-                  href={`/sessions/${encodeURIComponent(queueNext.sessionId)}?project=${encodeURIComponent(queueNext.project)}`}
-                  title={`Next pending: ${queueNext.agentName}`}
-                >
-                  Next
-                  <ChevronRight size={12} aria-hidden="true" />
-                </a>
-              </div>
-            )}
-            {barControls.map((control) => renderBarControl(control))}
-            {sessionMenuShown ? renderSessionMenu() : (
-              <a class="meta-band-link session-header-diagnostic" href={diagnosticHref}>
-                Diagnostic
-                <ChevronRight size={12} aria-hidden="true" />
-              </a>
-            )}
-          </div>
-          {/* One fact row, one fixed order: the state, then what the run is
-              spending, then the keys you look a run up by. Under 700px the
-              keys group is the one thing that goes. */}
-          <div class="session-facts">
-            <span class={`session-status-word is-${statusTone}`}>{statusText}</span>
-            {isRevisionSession && (
-              <span>
-                by AgentUse
-                {revisionIdentity?.originSessionId && (
-                  <>
-                    {', from '}
-                    <a href={`/sessions/${encodeURIComponent(revisionIdentity.originSessionId)}${projectId ? `?project=${encodeURIComponent(projectId)}` : ''}`}>the originating run</a>
-                  </>
-                )}
-              </span>
-            )}
-            {liveFacts()}
-            <span class="session-facts-keys">
-              <span title={term('project')}>{projectId ?? approval.project ?? 'default'}</span>
-              {approval.model && <span class="session-meta-model" title="model">{approval.model}</span>}
-              {approval.createdAt !== undefined && (
-                <span title={`Started ${formatApprovalTime(approval.createdAt)}`}>started {formatClockTime(approval.createdAt)}</span>
-              )}
-              {mode === 'decision' && approval.expiresAt !== undefined && (
-                <span title={`Expires ${formatApprovalTime(approval.expiresAt)}`}>expires {formatClockTime(approval.expiresAt)}</span>
-              )}
-              <SessionIdCopy sessionId={approval.sessionId} short />
-            </span>
-          </div>
-        </header>
-
-        {nowCard}
-        {neverStarted && approval.agent.runPath && sessionProjectId && (
-          <McpServersPanel project={sessionProjectId} runPath={approval.agent.runPath} />
-        )}
-        {runAgainAgent.error && <p class="notice error" role="alert">{runAgainAgent.error}</p>}
-
-        {approval.additionalInstruction && (
-          // The instruction a delegated run was handed can be the parent's
-          // whole brief, thousands of words. It folds like the other drawers;
-          // the first line shows in the row so the fold is not a mystery.
-          <details class="panel additional-instruction is-foldable">
-            <summary>
-              <span class="label">Brief from the parent</span>
-              <span class="additional-instruction-meta">{approval.additionalInstruction.split('\n').find((line) => line.trim())?.slice(0, 120) ?? ''}</span>
-            </summary>
-            <div class="body">{approval.additionalInstruction}</div>
-          </details>
-        )}
-
-        {/* Above the session log, not below it. The log is the long thing on
-            this page: anything under it is read only by someone who scrolled
-            past every tool call to get there, which is not where a warning that
-            the agent's learnings have stopped being read belongs. */}
-        <JudgePanel rows={judgeRows} gateVisible={Boolean(gateEntry)} />
-
-        <LearningsPanel
-          hidden={!learningsVisible}
-          sessionId={sessionId}
-          token={token}
-          {...(projectId ? { project: projectId } : {})}
-        />
-
-        <details
-          class="session-transcript"
-          key={`transcript-${sessionId}`}
-          open={transcriptIsOpen}
-          onToggle={(e) => setTranscriptIsOpen((e.currentTarget as HTMLDetailsElement).open)}
-        >
-          <summary>
-            <span class="transcript-title">Log</span>
-            {visibleLogs.length > 0 && (
-              <span class="count">{visibleLogs.length} {visibleLogs.length === 1 ? 'entry' : 'entries'}</span>
-            )}
-            {!showDebug && debugCount > 0 && (
-              <span class="count">{debugCount} debug hidden</span>
-            )}
-            {!transcriptIsOpen && (
-              <span class="count">{sessionTranscriptFoldedCopy(mode)}</span>
-            )}
-            <span class="rule"></span>
-          </summary>
-          {logTools && <div class="transcript-tools">{logTools}</div>}
-          {logsFeed}
-        </details>
-
-        {/* The gate card hosts the failure while it shows; once the gate is
-            gone (answered elsewhere, expired) the same panel stands here. */}
-        {failurePanel && !actionable && <div class="approval-failure-standalone">{failurePanel}</div>}
-        {shouldShowResultNotice(result, mode === 'error', resultErrorText) && (
-          <p ref={noticeRef} class={`notice${result.error ? ' error' : ''}`} role={result.error ? 'alert' : 'status'}>{result.text}</p>
-        )}
-      </main>
+        <aside class="well-stack session-aside" aria-label="About this run">
+          <Card title="This run" class="session-facts-card">
+            <div class="ui-card-body"><FactList items={runFactItems} /></div>
+          </Card>
+          {stepsCard}
+          {tab !== 'files' && filesCard}
+        </aside>
+      </PageWell>
 
       <DecisionDialog
         open={decisionDialog !== null}

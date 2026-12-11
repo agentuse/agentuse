@@ -1,6 +1,7 @@
 import { activeDuration } from '../../../../session/timing';
 import { failureLabel } from '../../../../session/failure-label';
-import { Fragment, type ComponentChildren } from 'preact';
+import type { ComponentChildren } from 'preact';
+import { ListFilter, Plus, Search, Star } from 'lucide-preact';
 import { useLocation } from 'preact-iso';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ApprovalRow, SessionRow, SessionSort, SessionsPayload } from '../lib/api';
@@ -14,6 +15,8 @@ import { useSessionsStream } from '../hooks/use-sessions-stream';
 import { useTitle } from '../hooks/use-title';
 import { Loading } from '../components/loading';
 import { PushBell } from '../components/push-bell';
+import { AgentAvatar, Card, PageHead, PageTabs, PageWell, StatusPill, type PageTab, type Tone } from '../components/page-chrome';
+import { DashboardSelect, type DashboardSelectOption } from '../components/dashboard-select';
 import { AgentFilterSelect } from '../components/agent-filter-select';
 import { LogContent } from '../components/content';
 import { ResultChips, isUnseenResultsRow } from '../components/session-results';
@@ -29,23 +32,34 @@ import { BusyButton } from '../components/busy-button';
 const WINDOWS = ['24h', '7d', '30d', 'all'];
 /** Windows the URL accepts but the segmented control does not show. */
 const EXTRA_WINDOWS = ['1h', '6h', '90d'];
-const TRIGGERS = ['', 'manual', 'scheduled', 'slack', 'api'];
-const SORTS: Array<{ value: '' | SessionSort; label: string; title: string }> = [
-  { value: '', label: 'Updated', title: 'Most recently active first' },
-  { value: 'created', label: 'Started', title: 'Newest start first' },
+const WINDOW_LABELS: Record<string, string> = {
+  '1h': 'Last hour',
+  '6h': 'Last 6 hours',
+  '24h': 'Last 24 hours',
+  '7d': 'Last 7 days',
+  '30d': 'Last 30 days',
+  '90d': 'Last 90 days',
+  all: 'All time',
+};
+const TRIGGER_OPTIONS: DashboardSelectOption[] = [
+  { value: '', label: 'Any trigger' },
+  ...['manual', 'scheduled', 'slack', 'api'].map((value) => ({ value, label: value })),
 ];
-const MOCK_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: '', label: 'hidden' },
-  { value: 'include', label: 'shown' },
-  { value: 'only', label: 'only mock' },
+const SORTS: DashboardSelectOption[] = [
+  { value: '', label: 'Recently updated', description: 'Most recently active first' },
+  { value: 'created', label: 'Newest started', description: 'Newest start first' },
+];
+const MOCK_OPTIONS: DashboardSelectOption[] = [
+  { value: '', label: 'Hidden' },
+  { value: 'include', label: 'Shown' },
+  { value: 'only', label: 'Only mock runs' },
 ];
 /* Two panes need a reader wide enough to read a paragraph in. Below this much
-   room the reader takes the whole page instead (?open=), because the alternative
-   at ~1000px viewport was a 364px reader with one word per title line. Measured
-   on the page's own <main>, not the viewport: the shell's sidebar is 224px, 56px
-   collapsed, and user-resizable, so the viewport says nothing about the room
+   room the reader takes the whole page instead (?open=). Measured on the page's
+   own card, not the viewport: the rail is resizable, and in the Mac app a side
+   pane can take 40% of the window, so the viewport says nothing about the room
    this page actually has. */
-const TWO_PANE_MIN_WIDTH = 780;
+const TWO_PANE_MIN_WIDTH = 900;
 
 export function rowKey(row: Pick<SessionRow, 'project' | 'sessionId'>): string {
   return `${row.project}:${row.sessionId}`;
@@ -177,7 +191,7 @@ function stripStatusEcho(line: string): string {
 }
 
 /** A finished run shows this many lines of its output in the list. */
-const PREVIEW_LINES = 3;
+const PREVIEW_LINES = 2;
 
 /**
  * The lines under an agent name: what the run actually said, up to `maxLines`
@@ -255,10 +269,35 @@ export function Highlight(props: { text: string; query: string }): ComponentChil
   return <>{parts}</>;
 }
 
+/** The status pill a run carries in the list and the reader: one word and its
+ *  glyph. An incomplete run stopped short on a person, so it reads amber like a
+ *  run waiting on you; an idle one had nothing to do, so it reads quiet. */
+export function runStatusPill(
+  row: Pick<SessionRow, 'status' | 'outcome' | 'subagentActive' | 'errorCode' | 'errorCause'>
+): { tone: Tone; label: string } {
+  const dot = statusDot(row);
+  switch (dot) {
+    case 'running': return { tone: 'running', label: row.subagentActive ? 'Running · subagent' : 'Running' };
+    case 'waiting': return { tone: 'waiting', label: 'Waiting on you' };
+    case 'incomplete': return { tone: 'waiting', label: 'Incomplete' };
+    case 'idle': return { tone: 'neutral', label: 'Idle' };
+    case 'done': return { tone: 'done', label: 'Done' };
+    case 'failed': {
+      const word = displayStatusLabel(row.status, row.errorCode, row.errorCause);
+      return { tone: 'failed', label: word === 'error' ? 'Failed' : word.charAt(0).toUpperCase() + word.slice(1) };
+    }
+  }
+}
+
+/** A run's short handle: the tail of its id, which is the part that differs
+ *  between runs started close together. */
+export function shortRunId(sessionId: string): string {
+  return `#${sessionId.slice(-6)}`;
+}
+
 /**
- * One run in the left list: a status dot, the agent name, and a single line of
- * what the run produced. Name and line are stacked so the line can be long
- * enough to answer "is this the run I want" without opening it.
+ * One run in a day card: the agent's tile, its name over the run's handle and
+ * project, one line of what the run produced, then its status and time.
  */
 export function SessionListItem(props: {
   row: SessionRow;
@@ -282,24 +321,22 @@ export function SessionListItem(props: {
   const incomplete = dot === 'incomplete';
   const purposeLabel = sessionPurposeLabel(row);
   const now = props.now ?? Date.now();
+  const pill = runStatusPill(row);
 
-  let line: ComponentChildren;
+  let line: ComponentChildren = null;
   let lineClass = 'it-line';
   if (running) {
     lineClass = 'it-line live';
     const activeMs = activeDuration(row.timing, now);
     line = activeMs === null ? 'Working' : `Working · ${formatElapsedShort(activeMs)} active`;
-  } else if (dot === 'waiting') {
-    lineClass = 'it-line live';
-    line = 'Waiting on you';
   } else if (failed) {
-    // An incomplete run reads in amber and leads with its reason: the code word
-    // is already the dot's colour, and the reason is what a reader acts on.
+    // The pill already names the state, so the line carries what a reader acts
+    // on: a crash's code and message, an incomplete run's reason in amber.
     lineClass = incomplete ? 'it-line warn' : 'it-line err';
     const detail = errorText(row.errorMessage);
-    const code = incomplete ? displayStatusLabel(row.status, row.errorCode, row.errorCause) : (failureLabel(row.errorCause) ?? row.errorCode);
+    const code = incomplete ? undefined : (failureLabel(row.errorCause) ?? row.errorCode);
     line = [code, detail].filter(Boolean).join(' · ') || displayStatusLabel(row.status, row.errorCode, row.errorCause);
-  } else {
+  } else if (dot !== 'waiting') {
     const preview = outputPreview(row.finalResponse, PREVIEW_LINES);
     line = preview
       ? <Highlight text={preview} query={query} />
@@ -309,17 +346,16 @@ export function SessionListItem(props: {
 
   return (
     <a
-      class={`it${selected ? ' sel' : ''}${dismissed ? ' is-dismissed' : ''}`}
+      class={`sessions-row${selected ? ' is-selected' : ''}${dismissed ? ' is-dismissed' : ''}`}
       href={props.href}
       aria-current={selected ? 'true' : undefined}
       data-session-item={rowKey(row)}
       onClick={props.onSelect}
     >
-      <span class={`dot ${dot}`} aria-hidden="true" />
-      <span class="it-body">
+      <AgentAvatar name={name} />
+      <span class="sessions-row-body">
         <span class="it-agent">
           <span class="it-agent-name"><Highlight text={name} query={query} /></span>
-          {dot === 'idle' && <span class="chip status idle">idle</span>}
           {purposeLabel && <span class="chip internal">{purposeLabel}</span>}
           {/* A gated result and an ungated one sit in the same list; this says
               which one a person signed off before it went out. */}
@@ -328,11 +364,13 @@ export function SessionListItem(props: {
               still a failure, so it keeps its colour and loses its urgency. */}
           {dismissed && <span class="it-dismissed">dismissed</span>}
         </span>
-        <span class={lineClass}>{line}</span>
+        <span class="sessions-row-meta" title={row.sessionId}>{shortRunId(row.sessionId)} · {row.project}</span>
+        {line !== null && <span class={lineClass}>{line}</span>}
         {row.results && row.results.length > 0 && (
           <ResultChips results={row.results} unseen={isUnseenResultsRow(row)} />
         )}
       </span>
+      <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
       <span class="it-time" title={`${props.sort === 'created' ? 'Started' : 'Updated'} ${formatApprovalTime(time)}`}>
         {running ? 'now' : clockTime(time)}
       </span>
@@ -432,72 +470,53 @@ export function SessionReader(props: {
     }
   };
 
+  const activeMs = activeDuration(row.timing);
+  const pill = runStatusPill(row);
+
   return (
-    <section class="reader" aria-label={`${displayName(row)} output`}>
-      <div class="reader-head">
-        <div class="reader-identity">
-          <div class="reader-title">{displayName(row)}</div>
-          <div class="reader-meta">
-            <span class={`chip status ${row.subagentActive ? 'running' : status}`}>{statusText}</span>
-            {dismissed && <span class="chip dismissed" title="Reviewed and waved off: it no longer asks for attention on Home">dismissed</span>}
-            {purposeLabel && <span class="chip internal">{purposeLabel}</span>}
-            {props.approved && <span class="chip status approved">approved by you</span>}
-            <span class="chip trigger">{row.trigger}</span>
+    <section class="ui-card sessions-reader" aria-label={`${displayName(row)} output`}>
+      <header class="sessions-reader-head">
+        <AgentAvatar name={displayName(row)} size="lg" />
+        <div class="sessions-reader-identity">
+          <h2 class="sessions-reader-title">{displayName(row)}</h2>
+          <p class="sessions-reader-meta">
+            <span title={row.sessionId}>{shortRunId(row.sessionId)}</span>
+            <span>{row.project}</span>
+            <span>{row.trigger}</span>
+          </p>
+          <p class="sessions-reader-meta">
             <span>{formatApprovalTime(row.createdAt)}</span>
-            <span>{activeDuration(row.timing) === null ? 'Active time unavailable' : `${formatElapsedShort(activeDuration(row.timing)!)} active`}</span>
-            <code>{row.sessionId}</code>
-          </div>
-        </div>
-        <div class="reader-actions">
-          {followTarget && (
-            <button
-              type="button"
-              class={`btn follow${followed ? ' on' : ''}`}
-              aria-pressed={followed}
-              title={followed ? 'Stop following: its runs leave the Following list' : 'Follow: its runs show in the Following list'}
-              onClick={() => void following.toggle(followTarget)}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill={followed ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></svg>
-              {followed ? 'Following' : 'Follow'}
-            </button>
+            <span>{activeMs === null ? 'active time unavailable' : `${formatElapsedShort(activeMs)} active`}</span>
+          </p>
+          {(dismissed || purposeLabel || props.approved) && (
+            <p class="sessions-reader-chips">
+              {dismissed && <span class="chip dismissed" title="Reviewed and waved off: it no longer asks for attention on Home">dismissed</span>}
+              {purposeLabel && <span class="chip internal">{purposeLabel}</span>}
+              {props.approved && <span class="chip status approved">approved by you</span>}
+            </p>
           )}
+        </div>
+        <StatusPill tone={pill.tone} title={statusText}>{pill.label}</StatusPill>
+        {followTarget && (
           <button
             type="button"
-            class="btn primary"
-            onClick={copy}
-            disabled={!row.finalResponse}
-            title={row.finalResponse ? 'Copy the final output as Markdown' : 'This run produced no final output'}
-          >{copied ? 'Copied' : props.compact ? 'Copy' : 'Copy output'}</button>
-          {repeatRunPath && (
-            <BusyButton
-              busy={running}
-              class="btn"
-              label="Run again"
-              busyLabel="Starting…"
-              onClick={() => void runAgain()}
-            />
-          )}
-          {changesetHref && <a class="btn" href={changesetHref}>Review changes</a>}
-          {discardable && (
-            <BusyButton
-              busy={discarding}
-              class="btn"
-              label="Discard"
-              busyLabel="Discarding…"
-              title="Discard: mark this run reviewed so it stops asking for attention on Home (its status is kept)"
-              onClick={() => void discard()}
-            />
-          )}
-          <a class="btn" href={sessionHref(row)}>{props.compact ? 'Session' : 'Full session'}</a>
-        </div>
-      </div>
+            class={`ui-btn is-small sessions-follow${followed ? ' is-on' : ''}`}
+            aria-pressed={followed}
+            title={followed ? 'Stop following: its runs leave the Following list' : 'Follow: its runs show in the Following list'}
+            onClick={() => void following.toggle(followTarget)}
+          >
+            <Star aria-hidden="true" strokeWidth={1.8} fill={followed ? 'currentColor' : 'none'} />
+            {followed ? 'Following' : 'Follow'}
+          </button>
+        )}
+      </header>
       {/* The gate was the only place this agent's results got seen. Once it has
           been approved as asked often enough, say it could run without one:
           its results keep landing in this list either way. */}
       {props.approved && followTarget && (props.approvedStreak ?? 0) >= GATE_TRUST_STREAK && (
         <div class="gate-trust" role="note">
           <span>You approved this agent's last {props.approvedStreak} gates without changes. It could run without the gate; its results still show up here.</span>
-          <a class="btn" href={agentDetailHref(followTarget.projectId, followTarget.path)}>Open agent</a>
+          <a class="ui-btn is-small" href={agentDetailHref(followTarget.projectId, followTarget.path)}>Open agent</a>
         </div>
       )}
       {runError && <InlineError>Could not start a run: {runError}</InlineError>}
@@ -505,7 +524,7 @@ export function SessionReader(props: {
       <div class="out">
         <div class="out-label">
           {live ? 'Latest output' : 'Final output'}
-          {live && <span class="out-live"><span class="dot running" aria-hidden="true" />live</span>}
+          {live && <span class="out-live"><span class="out-live-dot" aria-hidden="true" />live</span>}
         </div>
         {row.errorMessage && <p class="out-error">{errorText(row.errorMessage)}</p>}
         {row.finalResponse
@@ -515,11 +534,41 @@ export function SessionReader(props: {
               {live
                 ? 'The agent is still working. Its output will appear here.'
                 : 'This run ended without a final output.'}
-              {' '}<a href={sessionHref(row)}>Open the full session</a>
+              {' '}<a class="ui-link" href={sessionHref(row)}>Open the full session</a>
             </p>
           )}
       </div>
-      <div class="prevnext">
+      <footer class="sessions-reader-foot">
+        <button
+          type="button"
+          class="ui-btn"
+          onClick={copy}
+          disabled={!row.finalResponse}
+          title={row.finalResponse ? 'Copy the final output as Markdown' : 'This run produced no final output'}
+        >{copied ? 'Copied' : props.compact ? 'Copy' : 'Copy output'}</button>
+        {repeatRunPath && (
+          <BusyButton
+            busy={running}
+            class="ui-btn"
+            label="Run again"
+            busyLabel="Starting…"
+            onClick={() => void runAgain()}
+          />
+        )}
+        {changesetHref && <a class="ui-btn" href={changesetHref}>Review changes</a>}
+        {discardable && (
+          <BusyButton
+            busy={discarding}
+            class="ui-btn"
+            label="Discard"
+            busyLabel="Discarding…"
+            title="Discard: mark this run reviewed so it stops asking for attention on Home (its status is kept)"
+            onClick={() => void discard()}
+          />
+        )}
+        <a class="ui-btn is-ink sessions-open" href={sessionHref(row)}>{props.compact ? 'Session' : 'Full session'}</a>
+      </footer>
+      <nav class="prevnext" aria-label="Neighbouring runs">
         {/* Buttons, not links: the SPA router routes every same-origin anchor
             click at the document level (it never checks defaultPrevented), so
             an <a> here would open the full session page instead of moving
@@ -532,7 +581,7 @@ export function SessionReader(props: {
           ? <button type="button" class="prevnext-step" onClick={() => props.onNavigate?.(props.older!)}>Older: {displayName(props.older)} →</button>
           : <span class="prevnext-end">Oldest loaded run</span>}
         {props.showKeyHints && <span class="prevnext-keys"><kbd>j</kbd>/<kbd>k</kbd></span>}
-      </div>
+      </nav>
     </section>
   );
 }
@@ -570,12 +619,10 @@ export default function SessionsList() {
   const win = q.window || defaultWin;
 
   useTitle(pageTitle('Sessions'));
-  // min(1140, viewport - sidebar - gutter) is what the stylesheet gives <main>;
+  // The viewport less the rail and its gutter is what the shell gives the page;
   // the estimate only has to pick the right side of the threshold on frame one.
-  const [mainRef, mainWidth] = useElementWidth(
-    Math.min(1140, (typeof window === 'undefined' ? 1440 : window.innerWidth) - 256),
-  );
-  const narrow = mainWidth < TWO_PANE_MIN_WIDTH;
+  const [pageRef, pageWidth] = useElementWidth((typeof window === 'undefined' ? 1440 : window.innerWidth) - 88);
+  const narrow = pageWidth < TWO_PANE_MIN_WIDTH;
 
   // The input is local so typing stays instant; the URL (and therefore the
   // query the server runs) catches up on a short debounce.
@@ -732,7 +779,6 @@ export default function SessionsList() {
     a.sessionId.localeCompare(b.sessionId)
   );
   const counts = resolvedData?.counts;
-  const runningCount = counts?.running ?? rows.filter(isRunningRow).length;
 
   // Selection is a session key, not an index: SSE snapshots reorder and replace
   // rows constantly, and an index would silently point at a different run.
@@ -782,10 +828,6 @@ export default function SessionsList() {
     }, 280);
     return () => clearTimeout(timer);
   }, [searchText, searchParam, withParam]);
-
-  const onSelect = (key: string) => (event: Event) => {
-    location.route(withParam({ [key]: (event.target as HTMLSelectElement).value }));
-  };
 
   const commitAgent = (value: string) => {
     const next = value.trim();
@@ -864,116 +906,133 @@ export default function SessionsList() {
     else groups.push({ key: day, label: dayLabel(time), rows: [row] });
   }
 
-  const statusChip = (value: string, label: string, count: number | undefined, dot?: string) => {
-    const on = statusFilter === value;
-    const nextStatus = on ? '' : value;
-    return (
-      <a
-        class={`st-tab${on ? ' on' : ''}`}
-        // Moving to a status nothing can be dismissed under drops the triage
-        // filter with it, rather than leaving it applied behind a control that
-        // is no longer on screen.
-        href={withParam({ status: nextStatus, ...(hasDismissals(nextStatus) ? {} : { triage: '' }) })}
-        aria-current={on ? 'page' : undefined}
-      >
-        {dot && <span class={`dot ${dot}`} aria-hidden="true" />}
-        {label}
-        {count !== undefined && <span class="n">{count}</span>}
-      </a>
-    );
-  };
+  const waitingCount = counts
+    ? Math.max(0, counts.all - counts.running - counts.done - counts.idle - counts.failed - counts.incomplete)
+    : undefined;
+  const statusTab = (value: string, label: string, count: number | undefined, tone?: Tone): PageTab => ({
+    id: value || 'all',
+    label,
+    count,
+    tone,
+    // Moving to a status nothing can be dismissed under drops the triage
+    // filter with it, rather than leaving it applied behind a control that
+    // is no longer on screen.
+    href: withParam({ status: value, ...(hasDismissals(value) ? {} : { triage: '' }) }),
+  });
+  const statusTabs: PageTab[] = [
+    statusTab('', 'All', counts?.all),
+    statusTab('running', 'Running', counts?.running, 'running'),
+    statusTab('suspended', 'Waiting', waitingCount, 'waiting'),
+    statusTab('error', 'Failed', counts?.failed, 'failed'),
+    statusTab('incomplete', 'Incomplete', counts?.incomplete, 'waiting'),
+    statusTab('completed', 'Done', counts?.done, 'done'),
+    statusTab('idle', 'Idle', counts?.idle, 'neutral'),
+  ];
+  const windowOptions = [...WINDOWS, ...(EXTRA_WINDOWS.includes(win) ? [win] : [])]
+    .map((value) => ({ value, label: WINDOW_LABELS[value] ?? value }));
 
-  // Every filter in one bar above both panes: which runs (search, agent, time)
-  // on top, what state they ended in as tabs underneath. They all narrow the
-  // same list, so they read as one control rather than chips scattered down
-  // the list column.
-  const filterBar = (
-    <div class="sessions-bar" role="search" aria-label="Filter sessions">
-      <div class="sessions-bar-top">
-        {followedCount > 0 && !agentFilter && (
-          <div class="seg" role="group" aria-label="Which agents">
-            <a class={`seg-i${followingOn ? ' on' : ''}`} href={withParam({ who: '' })} aria-current={followingOn ? 'true' : undefined}>
-              <svg class="seg-star" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></svg>
-              Following <span class="n">{followedCount}</span>
-            </a>
-            <a class={`seg-i${followingOn ? '' : ' on'}`} href={withParam({ who: 'all' })} aria-current={followingOn ? undefined : 'true'}>All agents</a>
-          </div>
-        )}
-        <div class="sessions-search">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.3-4.3" /></svg>
-          <input
-            ref={searchRef}
-            type="search"
-            value={searchText}
-            placeholder="Search agents and outputs"
-            aria-label="Search agent names and output text"
-            onInput={(event) => setSearchText((event.target as HTMLInputElement).value)}
+  const head = (
+    <PageHead
+      title="Sessions"
+      subtitle={counts ? `${counts.all.toLocaleString()} ${counts.all === 1 ? 'run' : 'runs'}` : undefined}
+      actions={<PushBell category="sessions" />}
+    />
+  );
+
+  const tabs = (
+    <PageTabs
+      class="sessions-tabs"
+      label="Run status"
+      cta={(
+        <a class="btn-cta" href="/agents" title="Pick an agent to run">
+          <Plus aria-hidden="true" strokeWidth={1.8} />New run
+        </a>
+      )}
+      tabs={statusTabs}
+      active={statusFilter || 'all'}
+      end={(
+        <div class="sessions-select sessions-window">
+          <DashboardSelect
+            ariaLabel="Time window"
+            value={win}
+            options={windowOptions}
+            onChange={(value) => location.route(withParam({ window: value }))}
           />
-          {!narrow && <kbd>/</kbd>}
         </div>
-        <AgentFilterSelect options={agentOptions} value={agentFilter ?? ''} onChange={commitAgent} />
-        <div class="seg" role="group" aria-label="Sort by">
-          {SORTS.map((o) => {
-            const on = (sortParam ?? '') === o.value;
-            return <a class={`seg-i${on ? ' on' : ''}`} href={withParam({ sort: o.value })} key={o.value || 'updated'} title={o.title} aria-current={on ? 'true' : undefined}>{o.label}</a>;
-          })}
+      )}
+    />
+  );
+
+  // Which runs (search, agent, who, order) sit above both panes; what state
+  // they ended in is the tab row. They all narrow the same list.
+  const tools = (
+    <div class="sessions-tools" role="search" aria-label="Filter sessions">
+      {followedCount > 0 && !agentFilter && (
+        <div class="sessions-seg" role="group" aria-label="Which agents">
+          <a class={`sessions-seg-i${followingOn ? ' is-on' : ''}`} href={withParam({ who: '' })} aria-current={followingOn ? 'true' : undefined}>
+            <Star class="sessions-seg-star" aria-hidden="true" strokeWidth={1.8} fill="currentColor" />
+            Following <span class="sessions-seg-n">{followedCount}</span>
+          </a>
+          <a class={`sessions-seg-i${followingOn ? '' : ' is-on'}`} href={withParam({ who: 'all' })} aria-current={followingOn ? undefined : 'true'}>All agents</a>
         </div>
-        <div class="seg" role="group" aria-label="Time window">
-          {[...WINDOWS, ...(EXTRA_WINDOWS.includes(win) ? [win] : [])].map((w) => (
-            <a class={`seg-i${w === win ? ' on' : ''}`} href={withParam({ window: w })} key={w} aria-current={w === win ? 'true' : undefined}>{w}</a>
-          ))}
-        </div>
+      )}
+      <label class="sessions-search">
+        <Search aria-hidden="true" strokeWidth={1.8} />
+        <input
+          ref={searchRef}
+          type="search"
+          value={searchText}
+          placeholder="Find a run by agent or output"
+          aria-label="Search agent names and output text"
+          onInput={(event) => setSearchText((event.target as HTMLInputElement).value)}
+        />
+        {!narrow && <kbd>/</kbd>}
+      </label>
+      <AgentFilterSelect options={agentOptions} value={agentFilter ?? ''} onChange={commitAgent} />
+      <div class="sessions-select sessions-sort">
+        <DashboardSelect
+          ariaLabel="Sort by"
+          value={sortParam ?? ''}
+          options={SORTS}
+          onChange={(value) => location.route(withParam({ sort: value }))}
+        />
       </div>
-      <div class="sessions-tabs">
-        <nav class="sessions-tab-list" aria-label="Run status">
-          {statusChip('', 'All', counts?.all)}
-          {statusChip('running', 'Running', counts?.running, 'running')}
-          {statusChip('completed', 'Done', counts?.done)}
-          {statusChip('idle', 'Idle', counts?.idle, 'idle')}
-          {statusChip('incomplete', 'Incomplete', counts?.incomplete, 'incomplete')}
-          {statusChip('error', 'Failed', counts?.failed, 'failed')}
-          {/* Triage, not status, so it composes with the tabs beside it: the
-              counts themselves drop the waved-off runs while it is on. Only a run
-              that ended badly can be dismissed, so the toggle stays out of the
-              Running and Done views — and appears regardless while any triage
-              filter is on, including the `dismissed` one the URL can still ask
-              for, so no filter is ever applied by a control the reader cannot see. */}
-          {(hasDismissals(statusFilter) || triageFilter !== '') && (
-            <a
-              class={`qc qc-check${triageFilter !== '' ? ' on' : ''}`}
-              href={withParam({ triage: hideDismissed ? '' : 'undismissed' })}
-              role="switch"
-              aria-checked={hideDismissed}
-              title={onlyDismissed
-                ? 'Showing only runs already reviewed and waved off'
-                : 'Hide runs already reviewed and waved off'}
-            >
-              {/* A box, not a tab: the tabs to its left are one-of, this is
-                  on/off, and two controls that behave differently should not
-                  look the same. */}
-              <span class="qc-box" aria-hidden="true" />
-              {onlyDismissed ? 'Only dismissed' : 'Hide dismissed'}
-            </a>
-          )}
-        </nav>
-        {/* The rarely used filters close the tab row rather than taking a line of
-            their own above it; opened, their fields drop to a full-width line. */}
-        <details class="filters-advanced" open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}>
-          <summary>More filters{advancedFilterCount > 0 && <span>{advancedFilterCount}</span>}</summary>
-          <div class="filter-grid filter-grid-advanced">
-            <label class="filter-field">trigger
-              <select value={triggerFilter} onChange={onSelect('trigger')}>
-                {TRIGGERS.map((t) => <option value={t} key={t || 'any'}>{t || 'any'}</option>)}
-              </select>
-            </label>
-            <label class="filter-field">mock runs
-              <select value={mockFilter} onChange={onSelect('mock')}>
-                {MOCK_OPTIONS.map((m) => <option value={m.value} key={m.value || 'hidden'}>{m.label}</option>)}
-              </select>
-            </label>
+      {/* Triage, not status, so it composes with the tabs: the counts drop the
+          waved-off runs while it is on. Only a run that ended badly can be
+          dismissed, so it stays out of the Running and Done views, and shows
+          regardless while any triage filter is on, including the `dismissed`
+          one the URL can still ask for, so no filter is ever applied by a
+          control the reader cannot see. */}
+      {(hasDismissals(statusFilter) || triageFilter !== '') && (
+        <a
+          class={`sessions-check${triageFilter !== '' ? ' is-on' : ''}`}
+          href={withParam({ triage: hideDismissed ? '' : 'undismissed' })}
+          role="switch"
+          aria-checked={hideDismissed}
+          title={onlyDismissed
+            ? 'Showing only runs already reviewed and waved off'
+            : 'Hide runs already reviewed and waved off'}
+        >
+          <span class="sessions-check-box" aria-hidden="true" />
+          {onlyDismissed ? 'Only dismissed' : 'Hide dismissed'}
+        </a>
+      )}
+      <details class="sessions-more" open={advancedOpen} onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}>
+        <summary>
+          <ListFilter aria-hidden="true" strokeWidth={1.8} />
+          More filters{advancedFilterCount > 0 && <span class="sessions-more-n">{advancedFilterCount}</span>}
+        </summary>
+        <div class="sessions-more-grid">
+          <div class="sessions-field">
+            <span class="sessions-field-label">Trigger</span>
+            <DashboardSelect ariaLabel="Trigger" value={triggerFilter} options={TRIGGER_OPTIONS} onChange={(value) => location.route(withParam({ trigger: value }))} />
           </div>
-        </details>
-      </div>
+          <div class="sessions-field">
+            <span class="sessions-field-label">Mock runs</span>
+            <DashboardSelect ariaLabel="Mock runs" value={mockFilter} options={MOCK_OPTIONS} onChange={(value) => location.route(withParam({ mock: value }))} />
+          </div>
+        </div>
+      </details>
     </div>
   );
 
@@ -989,61 +1048,60 @@ export default function SessionsList() {
   );
 
   const listPane = (
-    <div class="sessions-pane">
+    <div class="sessions-list">
       {resolvedError && <InlineError>Failed to load sessions: {resolvedError.message}</InlineError>}
       {resolvedData && resolvedData.errors.length > 0 && (
         <InlineError>Some {term('project', 2)} failed: <ul>{resolvedData.errors.map((e) => <li key={e.projectId}>{e.projectId}: {e.message}</li>)}</ul></InlineError>
       )}
-      {resolvedLoading && <Loading label="Loading sessions…" />}
+      {resolvedLoading && <Card><Loading label="Loading sessions…" /></Card>}
       {resolvedData && (rows.length === 0
         ? (
-          <p class="empty">
-            {searchParam
-              ? <>No run mentions “{searchParam}”.</>
-              : activeCount > 0 ? 'No sessions match the current filters.' : 'No sessions in this window.'}
-            {win !== 'all' && (
-              <a class="empty-action" href={withParam({ window: widerWindow })}>
-                {widerWindow === 'all' ? 'Search all time' : `Widen to ${widerWindow}`}
-              </a>
-            )}
-            {followingOn && <a class="empty-action" href={withParam({ who: 'all' })}>Show all agents</a>}
-            {activeCount > 0 && <a class="empty-action" href="/sessions">Clear all filters</a>}
-          </p>
+          <Card class="sessions-empty">
+            <p class="sessions-empty-text">
+              {searchParam
+                ? <>No run mentions “{searchParam}”.</>
+                : activeCount > 0 ? 'No sessions match the current filters.' : 'No sessions in this window.'}
+            </p>
+            <p class="sessions-empty-actions">
+              {win !== 'all' && (
+                <a class="ui-btn is-small" href={withParam({ window: widerWindow })}>
+                  {widerWindow === 'all' ? 'Search all time' : `Widen to ${widerWindow}`}
+                </a>
+              )}
+              {followingOn && <a class="ui-btn is-small" href={withParam({ who: 'all' })}>Show all agents</a>}
+              {activeCount > 0 && <a class="ui-btn is-small is-ghost" href="/sessions">Clear all filters</a>}
+            </p>
+          </Card>
         )
-        : (
-          <div class="list">
-            {groups.map((group) => (
-              <Fragment key={group.key}>
-                <div class="day"><span>{group.label}</span><span class="rule" /></div>
-                {group.rows.map((row) => (
-                  <SessionListItem
-                    key={rowKey(row)}
-                    row={row}
-                    query={searchParam}
-                    dismissed={isDismissedRow(row, justDismissed, rowKey(row))}
-                    sort={sortParam}
-                    approved={isApproved(row)}
-                    selected={!narrow && selected !== undefined && rowKey(selected) === rowKey(row)}
-                    href={narrow ? withParam({ open: row.sessionId }) : sessionHref(row)}
-                    onSelect={narrow ? undefined : (event) => {
-                      // Let modifier/middle clicks open the full session in a new tab.
-                      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-                      event.preventDefault();
-                      // The router routes every same-origin anchor click at the window
-                      // level without checking defaultPrevented, so stop it here.
-                      event.stopPropagation();
-                      select(row);
-                    }}
-                  />
-                ))}
-              </Fragment>
+        : groups.map((group) => (
+          <Card key={group.key} title={group.label} class="sessions-day">
+            {group.rows.map((row) => (
+              <SessionListItem
+                key={rowKey(row)}
+                row={row}
+                query={searchParam}
+                dismissed={isDismissedRow(row, justDismissed, rowKey(row))}
+                sort={sortParam}
+                approved={isApproved(row)}
+                selected={!narrow && selected !== undefined && rowKey(selected) === rowKey(row)}
+                href={narrow ? withParam({ open: row.sessionId }) : sessionHref(row)}
+                onSelect={narrow ? undefined : (event) => {
+                  // Let modifier/middle clicks open the full session in a new tab.
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+                  event.preventDefault();
+                  // The router routes every same-origin anchor click at the window
+                  // level without checking defaultPrevented, so stop it here.
+                  event.stopPropagation();
+                  select(row);
+                }}
+              />
             ))}
-          </div>
-        ))}
+          </Card>
+        )))}
       {nextCursor && (
         <BusyButton
           busy={loadingMore}
-          class="load-more"
+          class="ui-btn sessions-load-more"
           label="Load more"
           busyLabel="Loading…"
           onClick={loadMore}
@@ -1052,14 +1110,21 @@ export default function SessionsList() {
     </div>
   );
 
-  // Phone: one thing at a time. The list is the page; tapping a run swaps in
-  // the reader, addressed by ?open= so back and share both work.
+  // Phone (and a narrow window): one thing at a time. The list is the page;
+  // tapping a run swaps in the reader, addressed by ?open= so back and share
+  // both work.
   if (narrow && openRow) {
     const index = rows.findIndex((row) => rowKey(row) === rowKey(openRow));
     return (
-      <div class="page-sessions is-phone">
-        <main ref={mainRef}>
-          <a class="reader-back" href={withParam({ open: '' })}>← Sessions</a>
+      <div class="page-sessions is-phone is-reading" ref={pageRef}>
+        <PageHead
+          class="is-detail"
+          title={displayName(openRow)}
+          backHref={withParam({ open: '' })}
+          backLabel="Back to sessions"
+          search={false}
+        />
+        <PageWell class="sessions-well">
           <SessionReader
             row={openRow}
             newer={index > 0 ? rows[index - 1] : undefined}
@@ -1071,25 +1136,19 @@ export default function SessionsList() {
             approvedStreak={streakFor(openRow)}
             compact
           />
-        </main>
+        </PageWell>
       </div>
     );
   }
 
   return (
-    <div class={`page-sessions${narrow ? ' is-phone' : ' is-split'}`}>
-      <main ref={mainRef}>
-        <div class="sessions-head">
-          <h1>Sessions <PushBell category="sessions" /></h1>
-          <span class="sessions-lede">Find a finished run and read what it produced.</span>
-          <span class="sessions-count">
-            {counts?.all ?? rows.length} runs in {win === 'all' ? 'all time' : win}
-            {runningCount > 0 && ` · ${runningCount} running`}
-          </span>
-        </div>
-        {filterBar}
+    <div class={`page-sessions${narrow ? ' is-phone' : ' is-split'}`} ref={pageRef}>
+      {head}
+      {tabs}
+      <PageWell class="sessions-well">
         {scopeNotice}
-        {narrow
+        {tools}
+        {narrow || rows.length === 0
           ? listPane
           : (
             <div class="sessions-split">
@@ -1109,16 +1168,18 @@ export default function SessionsList() {
                     approvedStreak={streakFor(selected)}
                   />
                 )
-                : <section class="reader reader-blank"><p class="out-empty">Pick a run to read its output.</p></section>}
+                : <section class="ui-card sessions-reader is-blank"><p class="out-empty">Pick a run to read its output.</p></section>}
             </div>
           )}
-        {!narrow && (
-          <div class="sessions-keys">
-            <kbd>/</kbd> search · <kbd>j</kbd>/<kbd>k</kbd> next / previous run · <kbd>c</kbd> copy output · <kbd>enter</kbd> full session
-          </div>
-        )}
-        <footer>{streamFallback ? 'auto-refreshes every 10s' : 'live updates'}</footer>
-      </main>
+        <p class="sessions-foot">
+          {!narrow && (
+            <span class="sessions-keys">
+              <kbd>/</kbd> search · <kbd>j</kbd>/<kbd>k</kbd> next / previous run · <kbd>c</kbd> copy output · <kbd>enter</kbd> full session
+            </span>
+          )}
+          <span>{streamFallback ? 'auto-refreshes every 10s' : 'live updates'}</span>
+        </p>
+      </PageWell>
     </div>
   );
 }

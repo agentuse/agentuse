@@ -19,8 +19,12 @@ export function SchedulePill(props: {
   human?: string | undefined;
   enabled?: boolean | undefined;
   class?: string | undefined;
+  /** Lead with the readable wording and keep the expression for the tooltip. */
+  showHuman?: boolean | undefined;
 }) {
   const explanation = props.human ?? props.schedule;
+  const shown = props.showHuman ? explanation : props.schedule;
+  const detail = props.showHuman ? props.schedule : explanation;
   const paused = props.enabled === false;
   const pillRef = useRef<HTMLSpanElement>(null);
   const tooltipId = useId();
@@ -73,7 +77,7 @@ export function SchedulePill(props: {
         }}
       >
         {paused && <span class="schedule-pill-state">Paused</span>}
-        <span>{props.schedule}</span>
+        <span class="schedule-pill-text">{shown}</span>
       </span>
       {position && createPortal(
         <span
@@ -82,7 +86,7 @@ export function SchedulePill(props: {
           role="tooltip"
           style={{ left: `${position.left}px`, top: `${position.top}px` }}
         >
-          {paused ? `Paused · ${explanation}` : explanation}
+          {paused ? `Paused · ${detail}` : detail}
         </span>,
         document.body
       )}

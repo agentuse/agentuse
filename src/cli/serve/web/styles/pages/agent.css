@@ -1,1 +1,350 @@
-/* agent page (redesign). Loaded after app.css and chrome.css. */
+/* ═══════════════ Agent page (/agents/:project/:agent*) and the reviser ═══════════════
+   One agent: the shared head and tab row, then a well with the jobs on the left
+   and what the agent is (About, What it can use) on the right. The reviser
+   screens (change set review, drafts, revisions, tidy-up, revise start) follow
+   below; they render full page, or inside the side pane with ?panel=1. */
+
+/* ---------------- head ---------------- */
+.page-agent .agent-head .page-head-end { gap: 10px; }
+.page-agent .agent-run-cta { height: 44px; padding: 0 20px; }
+.page-agent .agent-run-cta:disabled,
+.page-agent .agent-run-cta[aria-disabled="true"] { cursor: default; }
+.page-agent .agent-run-cta:disabled { opacity: 0.6; }
+.page-agent .agent-menu { position: relative; }
+.page-agent .agent-menu-trigger svg { width: 18px; height: 18px; }
+.page-agent .menu-popover {
+  position: fixed;
+  z-index: 200;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(26, 26, 24, 0.14);
+}
+.page-agent .menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--font-size-supporting);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.page-agent .menu-item:hover,
+.page-agent .menu-item:focus-visible { background: var(--well); outline: none; }
+.page-agent .menu-item:disabled { color: var(--faint); cursor: default; }
+
+/* The tab row is the shared pill row; Tabs draws it with its own aria wiring. */
+.page-agent .agent-tabs { min-height: 78px; }
+.page-agent .tab-panel[hidden] { display: none; }
+
+/* ---------------- well ---------------- */
+.page-agent .agent-well { align-items: start; }
+.page-agent .agent-main,
+.page-agent .agent-aside { gap: 20px; }
+.page-agent .agent-error { margin: 0; color: var(--status-failed); font-size: var(--font-size-caption); }
+.page-agent .empty { padding: 20px 24px; color: var(--dim); font-size: var(--font-size-supporting); }
+.page-agent .empty.err { color: var(--status-failed); }
+
+/* The failing banner: the loudest thing on the page when it is there. */
+.page-agent .agent-failing {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 24px;
+  border: 1px solid color-mix(in srgb, var(--status-failed) 26%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--status-failed-bg);
+}
+.page-agent .agent-failing-icon {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--status-failed);
+  color: var(--surface);
+  font-weight: var(--weight-bold);
+}
+.page-agent .agent-failing-body { flex: 1; min-width: 0; }
+.page-agent .agent-failing-title { margin: 0; color: var(--ink); font-size: var(--font-size-subtitle); line-height: var(--lh-tight); font-weight: var(--weight-medium); }
+.page-agent .agent-failing-text { margin: 6px 0 0; color: var(--ink); font-size: var(--font-size-supporting); line-height: var(--lh-snug); overflow-wrap: anywhere; }
+.page-agent .agent-failing-note { margin: 4px 0 0; color: var(--dim); font-size: var(--font-size-caption); }
+.page-agent .agent-failing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.page-agent .agent-failing-open { margin-left: 6px; font-size: var(--font-size-caption); }
+
+/* Revision cards the launcher shows while a change is open. */
+.page-agent .agent-revise-row:empty { display: none; }
+.page-agent .agent-revise-row .agent-revision-history { width: 100%; }
+.page-agent .agent-revision-link { border-radius: var(--radius-lg); background: var(--surface); }
+
+/* ---------------- recent jobs ---------------- */
+.page-agent .agent-jobs-card .ui-card-meta { flex-wrap: wrap; justify-content: flex-end; }
+.page-agent .agent-jobs-window { font-family: var(--mono); font-size: var(--font-size-micro); }
+.page-agent .agent-jobs-unseen { color: var(--status-running); }
+.page-agent .job-list { display: flex; flex-direction: column; }
+.page-agent .job-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 150px 124px minmax(0, 1fr) 56px;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--line);
+}
+.page-agent .job-row:last-child { border-bottom: 0; }
+.page-agent .job-row:hover { background: var(--chrome); }
+.page-agent .job-row.unseen { box-shadow: inset 3px 0 0 var(--status-running); }
+.page-agent .job-row .status-pill { justify-self: start; }
+.page-agent .job-row-when { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.page-agent .job-row-link { color: var(--ink); font-size: var(--font-size-caption); font-weight: var(--weight-medium); text-decoration: none; white-space: nowrap; }
+/* The run's link covers the row, so the outcome you read is what you click. */
+.page-agent .job-row-link::after { content: ""; position: absolute; inset: 0; }
+.page-agent .job-row-link:focus-visible { outline: none; }
+.page-agent .job-row:has(.job-row-link:focus-visible) { box-shadow: inset 0 0 0 2px var(--spot); }
+.page-agent .job-row-trigger { color: var(--dim); font-family: var(--mono); font-size: var(--font-size-micro); }
+.page-agent .job-row-outcome { min-width: 0; }
+.page-agent .job-row-headline {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--font-size-supporting);
+  line-height: var(--lh-snug);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-agent .job-row-headline.tone-failed { color: var(--status-failed); }
+.page-agent .job-row-extra { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.page-agent .job-response > summary { color: var(--dim); font-size: var(--font-size-micro); cursor: pointer; width: fit-content; }
+.page-agent .job-response > summary:hover { color: var(--ink); }
+.page-agent .job-response[open] { flex-basis: 100%; }
+.page-agent .job-response-content {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--chrome);
+}
+.page-agent .job-response-content .content-render { font-size: var(--font-size-caption); line-height: var(--lh-loose); }
+.page-agent .job-row-duration { color: var(--dim); font-family: var(--mono); font-size: var(--font-size-caption); text-align: right; }
+
+/* ---------------- about + what it can use ---------------- */
+.page-agent .agent-about-desc { margin: 0 0 16px; color: var(--ink); font-size: var(--font-size-supporting); line-height: var(--lh-snug); }
+.page-agent .agent-about-desc.is-empty { color: var(--dim); font-style: italic; }
+.page-agent .agent-about-card .fact-list { gap: 12px; }
+.page-agent .agent-about-card .fact-list-row { grid-template-columns: 96px minmax(0, 1fr); align-items: center; }
+.page-agent .schedule-spotlight-anchor { position: relative; }
+.page-agent .agent-schedule-control { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.page-agent .agent-schedule-copy { min-width: 0; color: var(--ink); }
+.page-agent .schedule-switch {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--dim);
+  font: var(--weight-medium) var(--font-size-micro) var(--sans);
+  cursor: pointer;
+}
+.page-agent .schedule-switch > span { position: relative; width: 34px; height: 20px; border-radius: 999px; background: var(--line-strong); transition: background 120ms ease; }
+.page-agent .schedule-switch > span::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  transition: transform 120ms ease;
+}
+.page-agent .schedule-switch.is-on { color: var(--spot); border-color: color-mix(in srgb, var(--spot) 40%, transparent); background: var(--spot-tint); }
+.page-agent .schedule-switch.is-on > span { background: var(--spot); }
+.page-agent .schedule-switch.is-on > span::after { transform: translateX(14px); }
+.page-agent .schedule-switch:disabled { cursor: default; opacity: 0.65; }
+.page-agent .schedule-spotlight-anchor.is-active .schedule-switch:disabled { opacity: 1; }
+
+.page-agent .agent-use-body { display: flex; flex-direction: column; gap: 16px; }
+.page-agent .agent-use-summary { margin: 0; color: var(--dim); font-size: var(--font-size-caption); line-height: var(--lh-snug); }
+.page-agent .agent-use-label { margin: 0 0 8px; color: var(--ink); font-size: var(--font-size-caption); font-weight: var(--weight-medium); }
+.page-agent .agent-use-text { margin: 0; color: var(--ink); font-size: var(--font-size-caption); line-height: var(--lh-snug); }
+.page-agent .agent-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.page-agent .agent-chip {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--well);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--font-size-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-agent .agent-use-more > summary { color: var(--dim); font-size: var(--font-size-caption); cursor: pointer; width: fit-content; }
+.page-agent .agent-use-more > summary:hover { color: var(--ink); }
+.page-agent .agent-use-more[open] > summary { margin-bottom: 10px; }
+
+.page-agent .mcp-panel { margin: 0; padding: 18px 24px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
+.page-agent .mcp-title { margin: 0 0 10px; font-size: var(--font-size-subtitle); font-weight: var(--weight-medium); }
+
+/* ---------------- source, results, learnings, revisions ---------------- */
+.page-agent .agent-source-path { color: var(--dim); font-family: var(--mono); font-size: var(--font-size-micro); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.page-agent .agent-source-card .ui-card-meta { min-width: 0; }
+.page-agent .source-pre {
+  margin: 0;
+  padding: 18px 24px;
+  overflow-x: auto;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--font-size-caption);
+  line-height: var(--lh-loose);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.page-agent .source-frontmatter { border-bottom: 1px solid var(--line); background: var(--chrome); }
+.page-agent .source-frontmatter .yk { color: var(--spot); }
+.page-agent .source-frontmatter .yd,
+.page-agent .source-frontmatter .yc { color: var(--faint); }
+.page-agent .source-frontmatter .yc { font-style: italic; }
+.page-agent .source-frontmatter .yv-str { color: var(--ink); }
+.page-agent .source-frontmatter .yv-quote { color: var(--spot); }
+.page-agent .source-frontmatter .yv-num,
+.page-agent .source-frontmatter .yv-kw { color: var(--status-waiting); }
+.page-agent .source-body { padding: 8px 24px 24px; }
+.page-agent .source-body .content-render { font-size: var(--font-size-supporting); line-height: var(--lh-loose); }
+.page-agent .learnings-banner { border-radius: var(--radius-lg); }
+.page-agent .learnings-panel { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.page-agent .agent-revisions-card .ui-card-body { padding: 0; }
+.page-agent .agent-revisions-card .empty { padding: 20px 24px; }
+.page-agent .agent-revisions-card .agent-revision-list { gap: 0; }
+.page-agent .agent-revisions-card .agent-revision-list + .agent-revision-list { border-top: 1px solid var(--line); }
+.page-agent .agent-revisions-card .agent-revision-list .agent-revision-link {
+  padding: 14px 24px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+.page-agent .agent-revisions-card .agent-revision-list .agent-revision-link:last-child { border-bottom: 0; }
+.page-agent .agent-revisions-card .agent-revision-list .agent-revision-link:hover { background: var(--chrome); }
+.page-agent .agent-revisions-card .agent-revision-link-copy strong { font-size: var(--font-size-supporting); font-weight: var(--weight-medium); }
+.page-agent .agent-revisions-card .agent-revision-link-copy span { color: var(--dim); font-size: var(--font-size-caption); }
+
+/* ---------------- first-run tutorial spotlight ---------------- */
+.page-agent .first-agent-spotlight-backdrop { position: fixed; inset: 0; z-index: 900; background: rgba(10, 12, 14, 0.62); }
+.page-agent .run-spotlight-anchor { position: relative; }
+.page-agent .run-spotlight-anchor.is-active,
+.page-agent .schedule-spotlight-anchor.is-active { z-index: 901; }
+.page-agent .run-spotlight-anchor.is-active::before,
+.page-agent .schedule-spotlight-anchor.is-active::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  z-index: -1;
+  border: 2px solid var(--spot);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px var(--spot-tint);
+}
+.page-agent .first-agent-spotlight-card {
+  position: absolute;
+  top: calc(100% + 22px);
+  right: -2px;
+  z-index: 2;
+  width: 284px;
+  display: grid;
+  gap: 5px;
+  padding: 17px 18px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
+}
+.page-agent .first-agent-spotlight-card::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  right: 48px;
+  width: 12px;
+  height: 12px;
+  border-top: 1px solid var(--line-strong);
+  border-left: 1px solid var(--line-strong);
+  background: var(--surface);
+  transform: rotate(45deg);
+}
+.page-agent .first-agent-spotlight-card strong { font-size: var(--font-size-body); font-weight: var(--weight-bold); }
+.page-agent .first-agent-spotlight-card > small { color: var(--spot); font: var(--weight-bold) var(--font-size-micro)/var(--lh-tight) var(--mono); letter-spacing: var(--tracking-caps); text-transform: uppercase; }
+.page-agent .first-agent-spotlight-card > span { color: var(--dim); font-size: var(--font-size-supporting); }
+.page-agent .first-agent-spotlight-card button {
+  justify-self: end;
+  margin-top: 8px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--spot);
+  font: var(--weight-bold) var(--font-size-caption) var(--sans);
+  cursor: pointer;
+}
+
+/* The run dialog keeps the agents list's buttons. */
+.page-agent .run-dialog .dialog-foot button {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--weight-medium) var(--font-size-supporting) var(--sans);
+  cursor: pointer;
+}
+.page-agent .run-dialog .dialog-foot button:hover { background: var(--well); }
+.page-agent .run-dialog .dialog-foot button.primary { border-color: transparent; background: var(--cta-bg); color: var(--cta-fg); }
+.page-agent .run-dialog .dialog-foot button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ---------------- narrow: browser, the Mac app with its pane open, phones ---------------- */
+@media (max-width: 1100px) {
+  .page-agent .job-row { grid-template-columns: 156px 108px minmax(0, 1fr) 44px; gap: 12px; }
+}
+@media (max-width: 860px) {
+  .page-agent .agent-run-label { display: none; }
+  .page-agent .agent-run-cta { width: 44px; padding: 0; justify-content: center; }
+  .page-agent .agent-head .page-head-title { min-width: 0; }
+  .page-agent .agent-head .page-head-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .page-agent .job-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "when pill" "outcome outcome"; row-gap: 8px; padding: 14px 18px; }
+  .page-agent .job-row-when { grid-area: when; flex-direction: row; align-items: baseline; gap: 10px; }
+  .page-agent .job-row .status-pill { grid-area: pill; justify-self: end; }
+  .page-agent .job-row-outcome { grid-area: outcome; }
+  .page-agent .job-row-headline { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .page-agent .job-row-duration { display: none; }
+  .page-agent .agent-failing { padding: 16px 18px; gap: 12px; }
+  .page-agent .first-agent-spotlight-card { right: auto; left: -2px; }
+  .page-agent .first-agent-spotlight-card::before { right: auto; left: 48px; }
+}
+@media (max-width: 720px) {
+  .page-agent .agent-head .status-pill,
+  .page-agent .agent-head .agent-avatar { display: none; }
+  .page-agent .agent-jobs-card .ui-card-head { flex-wrap: wrap; row-gap: 6px; }
+  .page-agent .agent-jobs-card .ui-card-meta { flex: 1 1 100%; margin-left: 0; justify-content: flex-start; }
+  .page-agent .agent-schedule-control { flex-wrap: wrap; }
+  .page-agent .agent-about-card .fact-list-row { grid-template-columns: 84px minmax(0, 1fr); }
+}

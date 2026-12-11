@@ -33,7 +33,7 @@ export function Tabs<Id extends string>(props: {
   value: Id;
   onChange: (id: Id) => void;
   tabs: Array<TabItem<Id>>;
-  /** Class for the tablist itself; defaults to the dashboard's `tabs`. */
+  /** Class for the tablist itself; defaults to the page chrome's pill tabs. */
   listClass?: string;
   /** Optional wrapper around the tablist, when the design frames it. */
   listWrapClass?: string;
@@ -46,6 +46,8 @@ export function Tabs<Id extends string>(props: {
   /** Rendered between the tablist and the panels. */
   beforePanels?: ComponentChildren;
   tabClass?: (active: boolean) => string | undefined;
+  /** Wraps the panels, for layouts that place them beside other content (an aside). */
+  renderPanels?: (panels: ComponentChildren) => ComponentChildren;
 }) {
   const prefix = props.idPrefix ? `${props.idPrefix}-` : '';
   const tabId = (id: Id) => `${prefix}tab-${id}`;
@@ -72,7 +74,7 @@ export function Tabs<Id extends string>(props: {
 
   const list = (
     <div
-      class={props.listClass ?? 'tabs'}
+      class={props.listClass ?? 'page-tabs-list'}
       role="tablist"
       aria-label={props.label}
       ref={listRef}
@@ -89,7 +91,7 @@ export function Tabs<Id extends string>(props: {
             aria-controls={panelId(tab.id)}
             aria-selected={active}
             tabIndex={active ? 0 : -1}
-            class={props.tabClass ? props.tabClass(active) : (active ? 'is-active' : '')}
+            class={props.tabClass ? props.tabClass(active) : `page-tab${active ? ' is-active' : ''}`}
             onClick={() => props.onChange(tab.id)}
           >
             {tab.label}
@@ -100,29 +102,31 @@ export function Tabs<Id extends string>(props: {
     </div>
   );
 
+  const panels = props.tabs.map((tab) => {
+    const active = tab.id === props.value;
+    if (!active && tab.mount === 'active') return null;
+    return (
+      <div
+        key={tab.id}
+        id={panelId(tab.id)}
+        class={tab.panelClass}
+        {...(tab.panelRef ? { ref: tab.panelRef } : {})}
+        role="tabpanel"
+        aria-labelledby={tabId(tab.id)}
+        hidden={!active}
+      >
+        {tab.panel}
+      </div>
+    );
+  });
+
   return (
     <>
       {props.listWrapClass || props.head || props.afterList
         ? <div class={props.listWrapClass}>{props.head}{list}{props.afterList}</div>
         : list}
       {props.beforePanels}
-      {props.tabs.map((tab) => {
-        const active = tab.id === props.value;
-        if (!active && tab.mount === 'active') return null;
-        return (
-          <div
-            key={tab.id}
-            id={panelId(tab.id)}
-            class={tab.panelClass}
-            {...(tab.panelRef ? { ref: tab.panelRef } : {})}
-            role="tabpanel"
-            aria-labelledby={tabId(tab.id)}
-            hidden={!active}
-          >
-            {tab.panel}
-          </div>
-        );
-      })}
+      {props.renderPanels ? props.renderPanels(panels) : panels}
     </>
   );
 }

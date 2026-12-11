@@ -1,139 +1,105 @@
-import { useMemo, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
-import { fetchStores } from '../lib/api';
+import { Database } from 'lucide-preact';
+import { fetchStores, type StoresIndexPayload } from '../lib/api';
 import { useFetch } from '../hooks/use-fetch';
 import { useTitle } from '../hooks/use-title';
 import { Loading } from '../components/loading';
 import { ErrorBanner, InlineError } from '../components/error-banner';
 import { ListFilter } from '../components/list-filter';
+import { Card, PageHead, PageWell, StatusPill } from '../components/page-chrome';
 import { formatApprovalTime, formatRelativeTime, storeNeedsAttention } from '../lib/format';
-import { statusBar, statusSlices, typeSummary } from '../lib/store-view';
+import { storeFlags } from '../lib/store-view';
 import { pageTitle } from '../lib/brand';
 import type { StoreBrowserSummary } from '../../stores';
+import { StoreItemsPanel } from './store-items';
 
 type Segment = 'all' | 'attention' | 'pipelines' | 'quiet';
+export type StoresMode = 'index' | 'store' | 'item';
+
+export interface StoreSelection {
+  name: string;
+  project?: string | undefined;
+}
 
 /** Nothing written in a month: shelved rather than in use. */
 const QUIET_MS = 30 * 24 * 60 * 60 * 1000;
-/** Status names the mix line has room for before it starts eliding. */
-const MIX_STATUSES = 4;
 
 export function isQuietStore(store: StoreBrowserSummary, now: number): boolean {
   return !store.updatedAt || now - store.updatedAt > QUIET_MS;
 }
 
-function ChevronRight() {
+function storeKey(store: StoreBrowserSummary): string {
+  return `${store.projectId}:${store.name}`;
+}
+
+export function storeHref(name: string, project: string | undefined): string {
+  return `/stores/${encodeURIComponent(name)}${project ? `?project=${encodeURIComponent(project)}` : ''}`;
+}
+
+// Opening a store remounts the route, so the list keeps its last answer and
+// its scroll position here and does not flash empty or jump to the top.
+const listCache = new Map<string, StoresIndexPayload>();
+let listScrollTop: number | null = null;
+
+function needsAttention(store: StoreBrowserSummary): boolean {
+  return store.display === 'pipeline' && storeNeedsAttention(store.statusCounts);
+}
+
+function StoreFlag({ store, now }: { store: StoreBrowserSummary; now: number }) {
+  if (store.display === 'pipeline') {
+    const flags = storeFlags(store.statusCounts);
+    if (flags.waiting > 0) return <span class="store-row-flag"><StatusPill tone="waiting">{flags.waiting.toLocaleString()} waiting</StatusPill></span>;
+    if (flags.blocked > 0) return <span class="store-row-flag"><StatusPill tone="failed">{flags.blocked.toLocaleString()} blocked</StatusPill></span>;
+    if (flags.open > 0) return <span class="store-row-flag"><StatusPill tone="running">{flags.open.toLocaleString()} open</StatusPill></span>;
+  }
+  if (isQuietStore(store, now)) return <span class="store-row-flag store-quiet">Quiet</span>;
+  return null;
+}
+
+function StoreRow({ store, href, selected, now }: { store: StoreBrowserSummary; href: string; selected: boolean; now: number }) {
   return (
-    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="m9 6 6 6-6 6" />
-    </svg>
+    <a class={`store-row${selected ? ' is-selected' : ''}`} href={href} aria-current={selected ? 'page' : undefined}>
+      <Database class="store-row-icon" aria-hidden="true" strokeWidth={1.7} />
+      <span class="store-row-name">{store.name}</span>
+      <span class="store-row-meta">
+        {store.itemCount.toLocaleString()} item{store.itemCount === 1 ? '' : 's'}
+        {' · '}
+        <span title={store.updatedAt ? formatApprovalTime(store.updatedAt) : 'Never written'}>
+          {store.updatedAt ? formatRelativeTime(store.updatedAt) : 'never written'}
+        </span>
+      </span>
+      <StoreFlag store={store} now={now} />
+    </a>
   );
 }
 
-function PipelineMix(props: { store: StoreBrowserSummary }) {
-  const { store } = props;
-  if (store.display !== 'pipeline') return <span class="mix-none">—</span>;
-  const bar = statusBar(store.statusCounts);
-  const slices = statusSlices(store.statusCounts);
-  if (bar.length === 0) return <span class="mix-none">—</span>;
-  const shown = slices.slice(0, MIX_STATUSES);
-  const rest = slices.length - shown.length;
-  return (
-    <div class="mix">
-      <div class="mix-bar" aria-hidden="true">
-        {bar.map((segment) => (
-          <span key={segment.bucket} class={`seg ${segment.bucket}`} style={{ width: `${segment.pct}%` }} />
-        ))}
-      </div>
-      <div class="mix-text">
-        {shown.map((slice, index) => (
-          <span key={slice.status}>
-            {index > 0 && <span class="sep"> · </span>}
-            <span class={slice.bucket}>{slice.count.toLocaleString()} {slice.status}</span>
-          </span>
-        ))}
-        {rest > 0 && <span class="sep"> · {rest} more</span>}
-      </div>
-    </div>
-  );
-}
-
-function StoreRow(props: { store: StoreBrowserSummary; href: string }) {
-  const location = useLocation();
-  const { store, href } = props;
-  return (
-    <div
-      class="store-row"
-      onClick={(event) => {
-        if ((event.target as Element).closest('a')) return;
-        location.route(href);
-      }}
-    >
-      <div class="store-row-name">
-        <a href={href}>{store.name}</a>
-        <div class="store-row-types">{typeSummary(store.types) || <span class="dim">no types</span>}</div>
-      </div>
-      <div class="num">{store.itemCount.toLocaleString()}</div>
-      <PipelineMix store={store} />
-      <div class="when" title={store.updatedAt ? formatApprovalTime(store.updatedAt) : 'Never written'}>
-        {store.updatedAt ? formatRelativeTime(store.updatedAt) : 'never'}
-      </div>
-      <ChevronRight />
-    </div>
-  );
-}
-
-export default function StoresIndex() {
-  const location = useLocation();
-  const project = location.query.project || undefined;
-  const now = Date.now();
-
-  useTitle(pageTitle('Stores'));
-
-  const { data, error, loading } = useFetch(
-    `stores:${project ?? ''}`,
-    () => fetchStores(project)
-  );
-
-  const [segment, setSegment] = useState<Segment>('all');
-  const [query, setQuery] = useState('');
-  const [showQuiet, setShowQuiet] = useState(false);
-
+function StoreList(props: {
+  data: StoresIndexPayload | null;
+  error: Error | null;
+  loading: boolean;
+  visible: StoreBrowserSummary[];
+  collapsed: StoreBrowserSummary[];
+  selectedKey: string | undefined;
+  segment: Segment;
+  onSegment: (segment: Segment) => void;
+  query: string;
+  onQuery: (query: string) => void;
+  onShowQuiet: () => void;
+  now: number;
+}) {
+  const { data, visible, collapsed, selectedKey, segment, now } = props;
+  const stores = data?.stores ?? [];
   const multiProject = data?.multiProject ?? false;
-  const stores = useMemo(() => data?.stores ?? [], [data]);
+  const scroller = useRef<HTMLDivElement>(null);
 
-  const storeHref = (store: StoreBrowserSummary): string => {
-    const params = new URLSearchParams();
-    if (multiProject) params.set('project', store.projectId);
-    return `/stores/${encodeURIComponent(store.name)}${params.toString() ? `?${params.toString()}` : ''}`;
+  const counts: Record<Segment, number> = {
+    all: stores.length,
+    attention: stores.filter(needsAttention).length,
+    pipelines: stores.filter((store) => store.display === 'pipeline').length,
+    quiet: stores.filter((store) => isQuietStore(store, now)).length,
   };
-
-  const attention = useMemo(
-    () => new Set(stores.filter((store) => store.display === 'pipeline' && storeNeedsAttention(store.statusCounts)).map((store) => `${store.projectId}:${store.name}`)),
-    [stores]
-  );
-  const pipelines = stores.filter((store) => store.display === 'pipeline');
-  const quiet = stores.filter((store) => isQuietStore(store, now));
-
-  const matches = (store: StoreBrowserSummary): boolean => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return true;
-    return [store.name, store.projectId, ...store.types].some((value) => value.toLowerCase().includes(needle));
-  };
-
-  const inSegment = (store: StoreBrowserSummary): boolean => {
-    if (segment === 'attention') return attention.has(`${store.projectId}:${store.name}`);
-    if (segment === 'pipelines') return store.display === 'pipeline';
-    if (segment === 'quiet') return isQuietStore(store, now);
-    return true;
-  };
-
-  const filtered = stores.filter((store) => matches(store) && inSegment(store));
-  // Quiet stores are shelved, so they collapse to one footer row unless the
-  // reader asked for them — either through the segment or by expanding it.
-  const collapseQuiet = segment !== 'quiet' && !showQuiet;
-  const visible = collapseQuiet ? filtered.filter((store) => !isQuietStore(store, now)) : filtered;
-  const collapsed = collapseQuiet ? filtered.filter((store) => isQuietStore(store, now)) : [];
 
   const groups = useMemo(() => {
     if (!multiProject) return [{ projectId: '', list: visible }];
@@ -146,82 +112,154 @@ export default function StoresIndex() {
     return [...byProject.entries()].map(([projectId, list]) => ({ projectId, list }));
   }, [visible, multiProject]);
 
-  const projectCount = new Set(stores.map((store) => store.projectId)).size;
-  const lede = data
-    ? <>
-      {stores.length} store{stores.length === 1 ? '' : 's'}
-      {multiProject && <> across {projectCount} project{projectCount === 1 ? '' : 's'}</>}.
-      {pipelines.length > 0 && <> {pipelines.length} {pipelines.length === 1 ? 'is a pipeline' : 'are pipelines'}
-        {attention.size > 0
-          ? <>, and <span class="attention">{attention.size} of those</span> {attention.size === 1 ? 'has' : 'have'} items waiting on you or blocked.</>
-          : <>, and none of those have items waiting on you or blocked.</>}
-      </>}
-    </>
-    : loading ? 'Loading stores…' : '';
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (!element || !data) return;
+    if (listScrollTop !== null) {
+      element.scrollTop = listScrollTop;
+      return;
+    }
+    const row = element.querySelector<HTMLElement>('.store-row.is-selected');
+    if (!row) return;
+    const offset = row.getBoundingClientRect().top - element.getBoundingClientRect().top;
+    if (offset > element.clientHeight - row.offsetHeight) element.scrollTop = offset - element.clientHeight / 3;
+  }, [Boolean(data)]);
 
-  const seg = (id: Segment, label: string, n: number, tone?: string) => (
-    <button type="button" class={`segment${segment === id ? ' active' : ''}`} aria-pressed={segment === id} onClick={() => setSegment(id)}>
-      <span>{label}</span><span class={`count${tone ? ` ${tone}` : ''}`}>{n}</span>
+  const seg = (id: Segment, label: string) => (
+    <button type="button" class={`store-seg${segment === id ? ' is-active' : ''}${id === 'attention' ? ' tone-waiting' : ''}`} aria-pressed={segment === id} onClick={() => props.onSegment(id)}>
+      {id === 'attention' && <span class="store-seg-glyph" aria-hidden="true">◆</span>}
+      {label}<span class="store-seg-count">{counts[id]}</span>
     </button>
   );
 
   return (
-    <div class="page-stores page-stores-index">
-      <main>
-        <header>
-          <div class="header-text">
-            <div class="eyebrow">shared state</div>
-            <h1>Stores</h1>
-            <p class="lede">{lede}</p>
+    <Card title="Stores" count={data ? stores.length : undefined} class="stores-list-card">
+      {props.error && <InlineError>Failed to load stores: {props.error.message}</InlineError>}
+      {data && <ErrorBanner errors={data.errors} />}
+      {stores.length > 0 && (
+        <div class="stores-list-tools">
+          <ListFilter value={props.query} onInput={props.onQuery} placeholder="Filter stores…" label="Filter stores" />
+          <div class="store-segs" role="group" aria-label="Show stores">
+            {seg('all', 'All')}
+            {seg('attention', 'Needs attention')}
+            {seg('pipelines', 'Pipelines')}
+            {seg('quiet', 'Quiet')}
           </div>
-        </header>
-        {error && <InlineError>Failed to load stores: {error.message}</InlineError>}
-        {data && <ErrorBanner errors={data.errors} />}
-
-        {stores.length > 0 && (
-          <div class="stores-toolbar">
-            <ListFilter value={query} onInput={setQuery} placeholder="Filter stores…" label="Filter stores" />
-            <div class="segments" role="group" aria-label="Filter stores">
-              {seg('all', 'All', stores.length)}
-              {seg('attention', 'Needs attention', attention.size, 'warn')}
-              {seg('pipelines', 'Pipelines', pipelines.length)}
-              {seg('quiet', 'Quiet', quiet.length, 'dim')}
-            </div>
+        </div>
+      )}
+      <div class="stores-list-body" ref={scroller} onScroll={(event) => { listScrollTop = (event.currentTarget as HTMLDivElement).scrollTop; }}>
+        {props.loading && !data && <Loading label="Loading stores…" />}
+        {data && stores.length === 0 && <p class="stores-empty">No stores yet. Agents create them the first time they save data.</p>}
+        {data && stores.length > 0 && visible.length === 0 && collapsed.length === 0 && <p class="stores-empty">Nothing matches this filter.</p>}
+        {groups.filter((group) => group.list.length > 0).map((group) => (
+          <section class="stores-group" key={group.projectId} aria-label={group.projectId || undefined}>
+            {multiProject && (
+              <h3 class="stores-group-title"><span>{group.projectId}</span><span class="stores-group-count">{group.list.length}</span></h3>
+            )}
+            {group.list.map((store) => (
+              <StoreRow
+                key={storeKey(store)}
+                store={store}
+                href={storeHref(store.name, multiProject ? store.projectId : undefined)}
+                selected={storeKey(store) === selectedKey}
+                now={now}
+              />
+            ))}
+          </section>
+        ))}
+        {collapsed.length > 0 && (
+          <div class="stores-quiet-row">
+            <span class="stores-quiet-note">
+              {collapsed.length} quiet store{collapsed.length === 1 ? '' : 's'}, nothing written in 30+ days
+              <span class="stores-quiet-names">{collapsed.map((store) => store.name).join(', ')}</span>
+            </span>
+            <button type="button" class="ui-btn is-small is-ghost" onClick={props.onShowQuiet}>Show</button>
           </div>
         )}
+      </div>
+    </Card>
+  );
+}
 
-        {loading && !data && <div class="panel"><Loading label="Loading stores…" /></div>}
-        {data && stores.length === 0 && (
-          <div class="panel"><div class="empty">No stores yet. Agents create them the first time they save data.</div></div>
-        )}
-        {data && stores.length > 0 && (
-          visible.length === 0 && collapsed.length === 0
-            ? <div class="panel"><div class="empty">Nothing matches this filter.</div></div>
-            : <div class="stores-table surface">
-              <div class="stores-head" aria-hidden="true">
-                <span>Store</span><span>Items</span><span>Pipeline</span><span>Updated</span><span></span>
-              </div>
-              {groups.filter((group) => group.list.length > 0).map((group) => (
-                <section class="group" key={group.projectId}>
-                  {multiProject && (
-                    <h2 class="group-title"><span>{group.projectId}</span><span class="count">{group.list.length} store{group.list.length === 1 ? '' : 's'}</span></h2>
-                  )}
-                  {group.list.map((store) => (
-                    <StoreRow key={`${store.projectId}:${store.name}`} store={store} href={storeHref(store)} />
-                  ))}
-                </section>
-              ))}
-              {collapsed.length > 0 && (
-                <div class="quiet-row">
-                  <span class="quiet-label">Quiet</span>
-                  <span class="quiet-note">{collapsed.length} store{collapsed.length === 1 ? '' : 's'}, nothing written in 30+ days</span>
-                  <span class="quiet-names">{collapsed.map((store) => store.name).join(', ')}</span>
-                  <button type="button" class="quiet-show" onClick={() => setShowQuiet(true)}>Show</button>
-                </div>
-              )}
-            </div>
-        )}
-      </main>
+/**
+ * The stores page frame: the list of stores on the left, the chosen store or
+ * item on the right. All three routes render it, so a store or item link keeps
+ * the list in place. On narrow windows only one side shows at a time.
+ */
+export function StoresLayout(props: {
+  mode: StoresMode;
+  selected?: StoreSelection | undefined;
+  detail: (first: StoreBrowserSummary | undefined, multiProject: boolean) => ComponentChildren;
+}) {
+  const location = useLocation();
+  const listProject = props.mode === 'index' ? location.query.project || undefined : undefined;
+  const cacheKey = listProject ?? '';
+  const now = Date.now();
+
+  const fetched = useFetch(`stores:${cacheKey}`, () => fetchStores(listProject));
+  if (fetched.data) listCache.set(cacheKey, fetched.data);
+  const data = fetched.data ?? listCache.get(cacheKey) ?? null;
+
+  const [segment, setSegment] = useState<Segment>('all');
+  const [query, setQuery] = useState('');
+  const [showQuiet, setShowQuiet] = useState(false);
+
+  const stores = data?.stores ?? [];
+  const multiProject = data?.multiProject ?? false;
+
+  const needle = query.trim().toLowerCase();
+  const filtered = stores.filter((store) => {
+    if (segment === 'attention' && !needsAttention(store)) return false;
+    if (segment === 'pipelines' && store.display !== 'pipeline') return false;
+    if (segment === 'quiet' && !isQuietStore(store, now)) return false;
+    return !needle || [store.name, store.projectId, ...store.types].some((value) => value.toLowerCase().includes(needle));
+  });
+  // Quiet stores are shelved, so they fold into one row unless the reader
+  // asked for them, through the segment or by opening the row.
+  const foldQuiet = segment !== 'quiet' && !showQuiet;
+  const visible = foldQuiet ? filtered.filter((store) => !isQuietStore(store, now)) : filtered;
+  const collapsed = foldQuiet ? filtered.filter((store) => isQuietStore(store, now)) : [];
+
+  const first = visible[0];
+  const selectedStore = props.selected
+    ? stores.find((store) => store.name === props.selected!.name && (!multiProject || !props.selected!.project || store.projectId === props.selected!.project))
+    : first;
+  const selectedKey = selectedStore
+    ? storeKey(selectedStore)
+    : props.selected ? `${props.selected.project ?? ''}:${props.selected.name}` : undefined;
+
+  return (
+    <div class={`stores-page is-${props.mode}`}>
+      <PageHead title="Stores" subtitle={data ? `${stores.length.toLocaleString()} store${stores.length === 1 ? '' : 's'}` : undefined} />
+      <PageWell class="stores-well">
+        <StoreList
+          data={data}
+          error={fetched.error}
+          loading={fetched.loading}
+          visible={visible}
+          collapsed={collapsed}
+          selectedKey={selectedKey}
+          segment={segment}
+          onSegment={setSegment}
+          query={query}
+          onQuery={setQuery}
+          onShowQuiet={() => setShowQuiet(true)}
+          now={now}
+        />
+        <div class="stores-detail">{props.detail(first, multiProject)}</div>
+      </PageWell>
     </div>
+  );
+}
+
+export default function StoresIndex() {
+  useTitle(pageTitle('Stores'));
+  return (
+    <StoresLayout
+      mode="index"
+      detail={(first, multiProject) => first
+        ? <StoreItemsPanel key={storeKey(first)} storeName={first.name} project={multiProject ? first.projectId : undefined} />
+        : null}
+    />
   );
 }

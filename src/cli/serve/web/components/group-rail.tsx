@@ -14,8 +14,9 @@ export interface RailItem {
  * there isn't enough room beside the centered page column, and when there's
  * only one (or zero) section to jump to.
  */
-export function GroupRail(props: { items: RailItem[] }) {
-  const roomy = useMediaQuery('(min-width: 1320px)');
+export function GroupRail(props: { items: RailItem[]; /** The page's own room check, when the window width is the wrong measure. */ roomy?: boolean | undefined }) {
+  const wide = useMediaQuery('(min-width: 1320px)');
+  const roomy = props.roomy ?? wide;
   const activeId = useScrollspy(props.items.map((i) => i.id));
   if (!roomy || props.items.length < 2) return null;
   return (

@@ -444,6 +444,29 @@ export function revisionReturnHref(
 
 
 /**
+ * Both records of an agent's revisions. Changesets are what the reviser writes
+ * now; the revision list is read-only history from before it. Either side may
+ * fail on its own (an older daemon), which leaves that side empty.
+ */
+export async function fetchRevisionHistory(project: string, path: string): Promise<{
+  changesets: ChangesetEntry[];
+  revisions: AgentRevisionSummary[];
+  error: string | null;
+}> {
+  const [changesetResult, revisionResult] = await Promise.allSettled([
+    fetchProjectChangesets(project, path),
+    fetchAgentRevisions(project, path),
+  ]);
+  return {
+    changesets: changesetResult.status === 'fulfilled' ? changesetEntries(changesetResult.value.changesets) : [],
+    revisions: revisionResult.status === 'fulfilled' ? revisionResult.value.revisions : [],
+    error: changesetResult.status === 'rejected' && revisionResult.status === 'rejected'
+      ? (changesetResult.reason as Error).message
+      : null,
+  };
+}
+
+/**
  * Revision history for one agent. The agent header only carries the action and
  * anything still awaiting a decision; everything finished reads better as a
  * list in its own tab, next to jobs and learnings.
@@ -455,23 +478,12 @@ export function AgentRevisionsPanel(props: { project: string; path: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    void (async () => {
-      /* Two record types answer the same question. Changesets are what this
-         flow writes now; the revision list is read-only history from before it,
-         so it is rendered only while a project still has some. */
-      const [changesetResult, revisionResult] = await Promise.allSettled([
-        fetchProjectChangesets(props.project, props.path),
-        fetchAgentRevisions(props.project, props.path),
-      ]);
+    void fetchRevisionHistory(props.project, props.path).then((history) => {
       if (cancelled) return;
-      setChangesets(changesetResult.status === 'fulfilled'
-        ? changesetEntries(changesetResult.value.changesets)
-        : []);
-      setRevisions(revisionResult.status === 'fulfilled' ? revisionResult.value.revisions : []);
-      setError(changesetResult.status === 'rejected' && revisionResult.status === 'rejected'
-        ? (changesetResult.reason as Error).message
-        : null);
-    })();
+      setChangesets(history.changesets);
+      setRevisions(history.revisions);
+      setError(history.error);
+    });
     return () => { cancelled = true; };
   }, [props.project, props.path]);
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { Plus } from 'lucide-preact';
 import type { ProviderStatus } from '../../../../auth/provider-status';
 import type { ReasoningLevel } from '../../../../model-compatibility';
 import {
@@ -15,6 +16,7 @@ import { DashboardSelect } from './dashboard-select';
 import { hasConfiguredProvider, ProviderSetupDialog } from './provider-setup';
 import { SendToCodingAgentDialog } from './send-to-coding-agent-dialog';
 import { Modal } from './modal';
+import { CtaButton } from './page-chrome';
 
 export interface AgentCreationDraft {
   projectId: string;
@@ -323,7 +325,7 @@ export function NewAgentButton(props: { initialProjectId?: string; autoOpen?: bo
 
   return (
     <>
-      <button type="button" class="new-agent-button" disabled={busy} aria-busy={busy} onClick={() => void begin()}><span aria-hidden="true">＋</span>{busy ? 'Checking…' : 'New agent'}</button>
+      <CtaButton class="new-agent-button" icon={<Plus aria-hidden="true" strokeWidth={2} />} disabled={busy} aria-busy={busy} onClick={() => void begin()}>{busy ? 'Checking…' : 'New agent'}</CtaButton>
       {error && <span class="new-agent-error" role="alert">{error}</span>}
       <AgentCreateDialog
         open={createOpen}

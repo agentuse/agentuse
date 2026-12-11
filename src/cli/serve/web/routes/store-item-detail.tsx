@@ -8,7 +8,10 @@ import { Loading } from '../components/loading';
 import { CopyButton } from '../components/copy-button';
 import { ListFilter } from '../components/list-filter';
 import { formatApprovalTime, formatRelativeTime, looksLikeUlid, shortAgentName, storeItemTitle, valueAsRecord } from '../lib/format';
-import { statusChipClass } from '../lib/store-view';
+import { statusTone } from '../lib/store-view';
+import { FactList, StatusPill } from '../components/page-chrome';
+import { ArrowLeft } from 'lucide-preact';
+import { StoresLayout } from './stores-index';
 import { pageTitle } from '../lib/brand';
 import type { StoreItemRef } from '../../stores';
 import { InlineError } from '../components/error-banner';
@@ -95,7 +98,7 @@ function FieldNode(props: {
 }) {
   const { name, value, depth, needle, links } = props;
   const [open, setOpen] = useState(false);
-  const indent = { paddingLeft: `${18 + depth * INDENT_PX}px` };
+  const indent = { paddingLeft: `${24 + depth * INDENT_PX}px` };
 
   if (!isContainer(value)) {
     return (
@@ -123,12 +126,9 @@ function FieldNode(props: {
   );
 }
 
-export default function StoreItemDetail() {
-  const { params } = useRoute();
-  const location = useLocation();
-  const storeName = decodeURIComponent(params.store ?? '');
-  const itemId = decodeURIComponent(params.item ?? '');
-  const project = location.query.project || undefined;
+/** One item's card: its status, where it links, and its fields as a tree or raw JSON. */
+function StoreItemPanel(props: { storeName: string; itemId: string; project: string | undefined }) {
+  const { storeName, itemId, project } = props;
   const [tab, setTab] = useState<'fields' | 'json'>('fields');
   const [query, setQuery] = useState('');
 
@@ -143,6 +143,7 @@ export default function StoreItemDetail() {
 
   const storeParams = new URLSearchParams();
   if (multiProject && data?.project) storeParams.set('project', data.project);
+  else if (project) storeParams.set('project', project);
   const backParams = new URLSearchParams(storeParams);
   backParams.set('highlight', itemId);
   const backHref = `/stores/${encodeURIComponent(storeName)}?${backParams.toString()}`;
@@ -164,108 +165,115 @@ export default function StoreItemDetail() {
   const visibleFields = fields.filter(([key, value]) => nodeMatches(key, value, needle));
 
   return (
-    <div class="page-stores page-store-item">
-      <main>
-        <div class="crumbs">
-          <a href="/stores">Stores</a><span class="sep">›</span>
-          <a href={backHref} onClick={goBack}>{storeName}</a>
-          {item && <><span class="sep">›</span><span>{storeItemTitle(item)}</span></>}
+    <section class="ui-card store-card store-item-card" aria-label={item ? storeItemTitle(item) : itemId}>
+      <header class="store-card-head">
+        <a class="store-card-back is-always" href={backHref} onClick={goBack} aria-label={`Back to ${storeName}`} title={`Back to ${storeName}`}>
+          <ArrowLeft aria-hidden="true" strokeWidth={1.8} />
+        </a>
+        <div class="store-card-title">
+          <span class="store-card-crumb">{storeName}</span>
+          <h2 class="store-item-title">{item ? storeItemTitle(item) : itemId}</h2>
         </div>
-        {error && <InlineError>Failed to load item: {error.message}</InlineError>}
-        {loading && !item && <div class="panel"><Loading label="Loading item…" /></div>}
-        {item && data && (
-          <>
-            <header>
-              <div class="header-text">
-                <div class="item-chips">
-                  {item.status && <span class={statusChipClass(item.status)}>{item.status}</span>}
-                  {item.type && <span class="chip">{item.type}</span>}
-                  {multiProject && <code class="proj-tag">{data.project}</code>}
-                </div>
-                <h1>{storeItemTitle(item)}</h1>
-                <p class="lede">
-                  {item.createdBy ? <>Written by {shortAgentName(item.createdBy)} on </> : <>Created </>}
-                  {formatApprovalTime(Date.parse(item.createdAt))}
-                  {' · last updated '}
-                  <span title={formatApprovalTime(Date.parse(item.updatedAt))}>{formatRelativeTime(Date.parse(item.updatedAt))}</span>
-                </p>
-              </div>
-              <div class="header-actions">
-                <CopyButton text={item.id} label="item ID" variant="button">Copy ID</CopyButton>
-                <CopyButton text={JSON.stringify(item, null, 2)} label="item JSON" variant="button">Copy JSON</CopyButton>
-              </div>
-            </header>
-
-            <div class="item-meta surface">
-              <div class="item-meta-cell">
-                <div class="caps">ID</div>
-                <code>{item.id}</code>
-              </div>
-              {data.parent && (
-                <div class="item-meta-cell">
-                  <div class="caps">Parent</div>
-                  <a href={refHref(data.parent)}>{data.parent.title}</a>
-                  <code class="item-meta-sub">{[data.parent.type, data.parent.status, data.parent.id].filter(Boolean).join(' · ')}</code>
-                </div>
-              )}
-              <div class="item-meta-cell">
-                <div class="caps">Linked items</div>
-                {data.children.length === 0
+        {item && (
+          <div class="store-card-actions">
+            <CopyButton class="store-copy" text={item.id} label="item ID" variant="button">Copy ID</CopyButton>
+            <CopyButton class="store-copy" text={JSON.stringify(item, null, 2)} label="item JSON" variant="button">Copy JSON</CopyButton>
+          </div>
+        )}
+      </header>
+      {error && <InlineError>Failed to load item: {error.message}</InlineError>}
+      {loading && !item && <div class="store-card-body"><Loading label="Loading item…" /></div>}
+      {item && data && (
+        <>
+          <div class="store-item-summary">
+            <div class="store-item-chips">
+              {item.status && <StatusPill tone={statusTone(item.status)}>{item.status}</StatusPill>}
+              {item.type && <span class="store-chip">{item.type}</span>}
+              {multiProject && <span class="store-chip is-mono">{data.project}</span>}
+            </div>
+            <p class="store-item-byline">
+              {item.createdBy ? <>Written by {shortAgentName(item.createdBy)} on </> : <>Created </>}
+              {formatApprovalTime(Date.parse(item.createdAt))}
+              {' · last updated '}
+              <span title={formatApprovalTime(Date.parse(item.updatedAt))}>{formatRelativeTime(Date.parse(item.updatedAt))}</span>
+            </p>
+            <FactList items={[
+              { label: 'ID', value: item.id, mono: true },
+              ...(data.parent ? [{
+                label: 'Parent',
+                value: <><a class="ui-link" href={refHref(data.parent)}>{data.parent.title}</a><span class="store-fact-sub">{[data.parent.type, data.parent.status, data.parent.id].filter(Boolean).join(' · ')}</span></>,
+              }] : []),
+              {
+                label: 'Linked items',
+                value: data.children.length === 0
                   ? <span class="muted">None</span>
                   : <>
-                    <span class="item-meta-count">{data.children.length} item{data.children.length === 1 ? '' : 's'} point{data.children.length === 1 ? 's' : ''} here</span>
-                    <span class="item-meta-sub">
+                    {data.children.length} item{data.children.length === 1 ? '' : 's'} point{data.children.length === 1 ? 's' : ''} here
+                    <span class="store-fact-sub">
                       {data.children.slice(0, LINKED_SHOWN).map((child, index) => (
-                        <span key={child.id}>{index > 0 && ' · '}<a href={refHref(child)}>{child.title}</a></span>
+                        <span key={child.id}>{index > 0 && ' · '}<a class="ui-link" href={refHref(child)}>{child.title}</a></span>
                       ))}
                       {data.children.length > LINKED_SHOWN && <span class="muted"> · {data.children.length - LINKED_SHOWN} more</span>}
                     </span>
-                  </>}
-              </div>
-              {item.tags && item.tags.length > 0 && (
-                <div class="item-meta-cell wide">
-                  <div class="caps">Tags</div>
-                  <div class="chips">{item.tags.map((tag) => <span class="chip" key={tag}>{tag}</span>)}</div>
-                </div>
-              )}
-            </div>
+                  </>,
+              },
+              ...(item.tags && item.tags.length > 0 ? [{
+                label: 'Tags',
+                value: <span class="store-chips">{item.tags.map((tag) => <span class="store-chip" key={tag}>{tag}</span>)}</span>,
+              }] : []),
+            ]} />
+          </div>
 
-            <Tabs
-              listWrapClass="item-tabs"
-              listClass="segments"
-              label="Store item views"
-              value={tab}
-              onChange={setTab}
-              tabClass={(active) => `segment${active ? ' active' : ''}`}
-              afterList={tab === 'fields' && fields.length > 0
-                ? <ListFilter value={query} onInput={setQuery} placeholder="Find a field…" label="Find a field" />
-                : undefined}
-              tabs={[
-                {
-                  id: 'fields' as typeof tab,
-                  label: <><span>Fields</span><span class="count">{fields.length}</span></>,
-                  panelClass: 'tab-panel surface field-tree',
-                  panel: (
-                    <>
-                      {fields.length === 0 && <div class="empty">No item data.</div>}
-                      {fields.length > 0 && visibleFields.length === 0 && <div class="empty">No field matches “{query}”.</div>}
-                      {visibleFields.map(([key, value]) => (
-                        <FieldNode key={key} name={key} value={value} depth={0} needle={needle} links={links} />
-                      ))}
-                    </>
-                  ),
-                },
-                {
-                  id: 'json' as typeof tab,
-                  label: <span>Raw JSON</span>,
-                  panelClass: 'tab-panel panel',
-                  panel: <pre class="raw-json"><code>{JSON.stringify(item, null, 2)}</code></pre>,
-                },
-              ]}
-            />
-          </>
-        )}
-      </main>
-    </div>
+          <Tabs
+            listWrapClass="store-item-tabs"
+            listClass="seg-switch"
+            label="Store item views"
+            value={tab}
+            onChange={setTab}
+            tabClass={() => 'seg-tab'}
+            afterList={tab === 'fields' && fields.length > 0
+              ? <ListFilter value={query} onInput={setQuery} placeholder="Find a field…" label="Find a field" />
+              : undefined}
+            tabs={[
+              {
+                id: 'fields' as typeof tab,
+                label: <><span>Fields</span><span class="seg-count">{fields.length}</span></>,
+                panelClass: 'store-tab-panel field-tree',
+                panel: (
+                  <>
+                    {fields.length === 0 && <p class="stores-empty">No item data.</p>}
+                    {fields.length > 0 && visibleFields.length === 0 && <p class="stores-empty">No field matches “{query}”.</p>}
+                    {visibleFields.map(([key, value]) => (
+                      <FieldNode key={key} name={key} value={value} depth={0} needle={needle} links={links} />
+                    ))}
+                  </>
+                ),
+              },
+              {
+                id: 'json' as typeof tab,
+                label: <span>Raw JSON</span>,
+                panelClass: 'store-tab-panel',
+                panel: <pre class="raw-json"><code>{JSON.stringify(item, null, 2)}</code></pre>,
+              },
+            ]}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
+export default function StoreItemDetail() {
+  const { params } = useRoute();
+  const location = useLocation();
+  const storeName = decodeURIComponent(params.store ?? '');
+  const itemId = decodeURIComponent(params.item ?? '');
+  const project = location.query.project || undefined;
+  return (
+    <StoresLayout
+      mode="item"
+      selected={{ name: storeName, project }}
+      detail={() => <StoreItemPanel storeName={storeName} itemId={itemId} project={project} />}
+    />
   );
 }

@@ -24,7 +24,7 @@ import { escapeHtml, renderLogContentValue, renderMarkdownBlock } from '../src/c
 import { parseChartSpec } from '../src/cli/serve/web/lib/chart-svg';
 import { highlightJsonSource } from '../src/cli/serve/web/lib/json-highlight';
 import { displayAgentName, isDebugLog, latestReviewerComment, logEntrySignature } from '../src/cli/serve/web/lib/format';
-import { aggregateToolStats, collapseTrailingRunErrors, displaySessionStatus, failedSessionEntry, hasActionableApproval, headerTokenUsage, isActionableApproval, isBackgroundSessionActionFailure, matchesLogFilter, nestedCallIdsToExpand, reconcileSessionNotice, SessionIdCopy, sessionLogMatches, sessionLogSearchTerms, nowCardLabel, sessionPageMode, sessionFailureHeadline, sessionResumeMode, sessionRunControls, sessionStatusWord, sessionTranscriptFoldedCopy, shouldExpandForNestedSearch, transcriptFoldsPerVisit, shouldShowResultNotice, withoutQueuedApproval, workingSessionEntry } from '../src/cli/serve/web/routes/session-detail';
+import { aggregateToolStats, collapseTrailingRunErrors, displaySessionStatus, failedSessionEntry, hasActionableApproval, headerTokenUsage, isActionableApproval, isBackgroundSessionActionFailure, matchesLogFilter, nestedCallIdsToExpand, reconcileSessionNotice, SessionIdCopy, sessionLogMatches, sessionLogSearchTerms, nowCardLabel, sessionPageMode, sessionFailureHeadline, sessionResumeMode, sessionRunControls, sessionStatusWord, shouldExpandForNestedSearch, shouldShowResultNotice, withoutQueuedApproval, workingSessionEntry } from '../src/cli/serve/web/routes/session-detail';
 import { tokenUsageMetaItems } from '../src/cli/serve/web/components/token-usage-strip';
 import { dayLabel, Highlight, outputPreview, sessionPurposeLabel, sessionRepeatRunPath, SessionListItem, statusDot } from '../src/cli/serve/web/routes/sessions-list';
 import { formatElapsedClock, formatElapsedShort, formatElapsedWithSeconds } from '../src/cli/serve/web/lib/format';
@@ -897,7 +897,7 @@ describe('Session list item', () => {
       activeMs: 60_000, calculatedAt: base.createdAt + 60_000, running: true,
     } });
 
-    expect(html).toContain('class="dot running"');
+    expect(html).toContain('status-pill tone-running');
     expect(html).toContain('it-line live');
     expect(html).toContain('Working · 6m active');
     expect(html).toContain('now');
@@ -912,7 +912,7 @@ describe('Session list item', () => {
   it('puts the failure on the line in mono red, not a generic status word', () => {
     const html = render({ ...base, status: 'error', errorCode: 'TOOL_ERROR', errorMessage: 'github 401' });
 
-    expect(html).toContain('class="dot failed"');
+    expect(html).toContain('status-pill tone-failed');
     expect(html).toContain('it-line err');
     expect(html).toContain('TOOL_ERROR · github 401');
   });
@@ -932,8 +932,8 @@ describe('Session list item', () => {
   it('labels an idle completion explicitly', () => {
     const html = render({ ...base, outcome: 'idle', finalResponse: '💤 Idle: No messages waiting' });
 
-    expect(html).toContain('class="dot idle"');
-    expect(html).toContain('class="chip status idle">idle</span>');
+    expect(html).toContain('status-pill tone-neutral');
+    expect(html).toContain('Idle</span>');
     expect(html).toContain('💤 Idle: No messages waiting');
   });
 
@@ -1882,10 +1882,10 @@ describe('SessionDetail header', () => {
 
   it('says the status in one plain word, with a tone for the dot', () => {
     const base = { status: 'completed', mode: 'result' as const, expired: false, stranded: false, suspended: false, ended: true };
-    expect(sessionStatusWord(base)).toEqual({ word: 'Completed', tone: 'ok' });
+    expect(sessionStatusWord(base)).toEqual({ word: 'Done', tone: 'ok' });
     expect(sessionStatusWord({ ...base, status: 'timeout', mode: 'error' })).toEqual({ word: 'Timed out', tone: 'bad' });
     expect(sessionStatusWord({ ...base, status: 'incomplete', mode: 'error' })).toEqual({ word: 'Incomplete', tone: 'bad' });
-    expect(sessionStatusWord({ ...base, status: 'waiting', mode: 'decision', ended: false })).toEqual({ word: 'Needs your decision', tone: 'wait' });
+    expect(sessionStatusWord({ ...base, status: 'waiting', mode: 'decision', ended: false })).toEqual({ word: 'Waiting on you', tone: 'wait' });
     expect(sessionStatusWord({ ...base, status: 'waiting', mode: 'decision', ended: false, expired: true })).toEqual({ word: 'Expired', tone: 'wait' });
     expect(sessionStatusWord({ ...base, status: 'running', mode: 'working', ended: false })).toEqual({ word: 'Working', tone: 'busy' });
     expect(sessionStatusWord({ ...base, status: 'suspended', mode: 'idle', ended: false, suspended: true })).toEqual({ word: 'Paused', tone: 'wait' });
@@ -1938,16 +1938,6 @@ describe('SessionDetail header', () => {
     expect(collapseTrailingRunErrors(distinct).map((e) => e.id)).toEqual(['a', 'b']);
   });
 
-  it('folds the shared transcript card per visit only while the decision or working card is the surface', () => {
-    expect(transcriptFoldsPerVisit('decision')).toBe(true);
-    expect(transcriptFoldsPerVisit('working')).toBe(true);
-    expect(transcriptFoldsPerVisit('result')).toBe(false);
-    expect(transcriptFoldsPerVisit('error')).toBe(false);
-    expect(transcriptFoldsPerVisit('idle')).toBe(false);
-    expect(sessionTranscriptFoldedCopy('decision')).toBe('folded while a decision is pending');
-    expect(sessionTranscriptFoldedCopy('working')).toBe('folded while the run is working');
-    expect(sessionTranscriptFoldedCopy('result')).toBe('folded, the summary is above');
-  });
 
   it('shows active delegated work instead of a stale nested running tool', () => {
     const staleNested: ApprovalLogEntry = {

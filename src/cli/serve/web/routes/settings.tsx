@@ -12,6 +12,7 @@ import { ConnectAppsSettingsGroup } from '../components/connect-apps-settings';
 import { SettingsGroup as Group, SettingsRow as Row } from '../components/settings-layout';
 import { BusyButton } from '../components/busy-button';
 import { DeveloperSettings } from '../components/developer-settings';
+import { PageHead, PageWell } from '../components/page-chrome';
 
 /** Two per-category checkboxes when push can work here; otherwise a single
  *  explanation of what stands in the way (mirrors the push-bell dialogs). */
@@ -46,6 +47,7 @@ function BrowserNotificationsGroup() {
                 <label class="settings-check" key={row.label}>
                   <input
                     type="checkbox"
+                    role="switch"
                     checked={row.bell.state === 'on'}
                     disabled={row.bell.state !== 'on' && row.bell.state !== 'off'}
                     onChange={row.bell.toggle}
@@ -115,8 +117,8 @@ export default function Settings() {
 
   const moveTabFocus = (event: KeyboardEvent, index: number) => {
     let nextIndex: number | undefined;
-    if (event.key === 'ArrowRight') nextIndex = (index + 1) % SETTINGS_TABS.length;
-    if (event.key === 'ArrowLeft') nextIndex = (index - 1 + SETTINGS_TABS.length) % SETTINGS_TABS.length;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') nextIndex = (index + 1) % SETTINGS_TABS.length;
+    if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') nextIndex = (index - 1 + SETTINGS_TABS.length) % SETTINGS_TABS.length;
     if (event.key === 'Home') nextIndex = 0;
     if (event.key === 'End') nextIndex = SETTINGS_TABS.length - 1;
     if (nextIndex === undefined) return;
@@ -148,39 +150,32 @@ export default function Settings() {
     location.reload();
   };
 
+  const activeLabel = SETTINGS_TABS.find((tab) => tab.id === activeTab)?.label ?? 'General';
+
   return (
-    <div class="page-settings">
-      <main>
-        <header>
-          <div class="eyebrow">dashboard</div>
-          <h1>Settings</h1>
-          <p class="lede">{isDesktop
-            ? 'Manage appearance, projects, and models on this Mac.'
-            : 'Manage appearance, projects, and models.'}</p>
-        </header>
+    <div class="settings-page">
+      <PageHead title="Settings" subtitle={activeLabel} search={false} />
+      <PageWell class="settings-well">
+        <nav class="ui-card settings-nav" aria-label="Settings sections">
+          <div class="settings-nav-list" role="tablist" aria-orientation="vertical" aria-label="Settings sections">
+            {SETTINGS_TABS.map((tab, index) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                id={`settings-tab-${tab.id}`}
+                class="settings-nav-item"
+                aria-controls={`settings-panel-${tab.id}`}
+                aria-selected={activeTab === tab.id}
+                tabIndex={activeTab === tab.id ? 0 : -1}
+                onClick={() => selectTab(tab.id)}
+                onKeyDown={(event) => moveTabFocus(event, index)}
+              >{tab.label}</button>
+            ))}
+          </div>
+        </nav>
 
-        <div class="settings-tabs" role="tablist" aria-label="Settings sections" style={{ '--tab-count': SETTINGS_TABS.length }}>
-          <span
-            class="settings-tab-thumb"
-            aria-hidden="true"
-            style={{ transform: `translateX(calc(${SETTINGS_TABS.findIndex((tab) => tab.id === activeTab)} * (100% + 4px)))` }}
-          />
-          {SETTINGS_TABS.map((tab, index) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              id={`settings-tab-${tab.id}`}
-              aria-controls={`settings-panel-${tab.id}`}
-              aria-selected={activeTab === tab.id}
-              tabIndex={activeTab === tab.id ? 0 : -1}
-              onClick={() => selectTab(tab.id)}
-              onKeyDown={(event) => moveTabFocus(event, index)}
-            >{tab.label}</button>
-          ))}
-        </div>
-
-        <div class="settings-tab-panel" key={activeTab} id={`settings-panel-${activeTab}`} role="tabpanel" aria-labelledby={`settings-tab-${activeTab}`}>
+        <div class="ui-card settings-panel" key={activeTab} id={`settings-panel-${activeTab}`} role="tabpanel" aria-labelledby={`settings-tab-${activeTab}`}>
           {(activeTab === 'providers' || activeTab === 'plugins') && <ProviderSettingsGroup
             key={activeTab}
             section={activeTab}
@@ -191,6 +186,12 @@ export default function Settings() {
           {typeof __AGENTUSE_WEB_DEV__ !== 'undefined' && __AGENTUSE_WEB_DEV__ && activeTab === 'developer' && <DeveloperSettings />}
           {activeTab === 'general' && (
             <>
+              <Group title="Appearance">
+                <Row label="Theme" hint="Light, dark, or follow the system.">
+                  <ThemeToggle />
+                </Row>
+              </Group>
+
               {isDesktop && (
                 <Group title="AgentUse for Mac">
                   <Row label="App settings" hint="Server, launch at login, shortcut, CLI, native notifications, and logs.">
@@ -201,12 +202,6 @@ export default function Settings() {
                 </Group>
               )}
 
-              <Group title="Appearance">
-                <Row label="Theme" hint="Light, dark, or follow the system.">
-                  <ThemeToggle />
-                </Row>
-              </Group>
-
               <Group title="Home page">
                 <p class="settings-group-hint">Sections shown on the home page.</p>
                 <div class="settings-checks">
@@ -214,10 +209,11 @@ export default function Settings() {
                     <label class="settings-check" key={section.id}>
                       <input
                         type="checkbox"
+                        role="switch"
                         checked={homeSections.isVisible(section.id)}
                         onChange={() => homeSections.toggle(section.id)}
                       />
-                      {section.label}
+                      <span class="settings-check-text"><span>{section.label}</span></span>
                     </label>
                   ))}
                 </div>
@@ -252,7 +248,7 @@ export default function Settings() {
             </>
           )}
         </div>
-      </main>
+      </PageWell>
     </div>
   );
 }

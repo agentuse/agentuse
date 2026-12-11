@@ -1,4 +1,3 @@
-import type { ComponentChildren } from 'preact';
 import { useLocation } from 'preact-iso';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ApprovalRow, ApprovalsListPayload } from '../lib/api';
@@ -7,11 +6,11 @@ import { useFetch } from '../hooks/use-fetch';
 import { useApprovalsStream } from '../hooks/use-approvals-stream';
 import { useTitle } from '../hooks/use-title';
 import { useRunAgent } from '../hooks/use-run-agent';
+import { useScrollspy } from '../hooks/use-scrollspy';
 import { Loading } from '../components/loading';
 import { PushBell } from '../components/push-bell';
-import { GroupRail } from '../components/group-rail';
-import type { AgentGroup } from '../components/pending-approval-card';
-import { PendingApprovalGroups, expiresSoon, groupPendingByAgent, pendingGroupId } from '../components/pending-approval-card';
+import { PendingApprovalCard, groupPendingByAgent, pendingGroupId } from '../components/pending-approval-card';
+import { AgentAvatar, Card, PageHead, PageTabs, PageWell, StatusPill, type Tone } from '../components/page-chrome';
 import { syncAppBadge } from '../lib/badge';
 import { displayAgentName, formatApprovalTime, formatRelativeTime } from '../lib/format';
 import { pageTitle } from '../lib/brand';
@@ -28,11 +27,13 @@ import {
   decidedViaSlack,
   formatCompactAge,
   formatReplyDuration,
+  median,
   pendingHeadline,
   pendingSessionIds,
   recordSentence,
   reviewerLabel,
   statsByKey,
+  windowLabel,
 } from '../lib/approval-stats';
 
 const HOUR = 3_600_000;
@@ -43,6 +44,8 @@ const WINDOWS: Array<{ id: ApprovalWindow; label: string }> = [
   { id: '30', label: '30 days' },
   { id: 'all', label: 'All' },
 ];
+
+type View = 'waiting' | 'after' | 'agents';
 
 /** Rows link to where a decision is actually made: the change set review
  *  page when the row has one, otherwise the session. A row with no resume
@@ -70,12 +73,35 @@ function windowFrom(value: string | undefined): ApprovalWindow {
   return value === '7' || value === 'all' ? value : '30';
 }
 
-/** The run's own status after the reviewer answered: a dot or ✕, a short
- *  phrase, and at most one thing to do about it. */
+function viewFrom(value: string | undefined): View {
+  return value === 'after' || value === 'agents' ? value : 'waiting';
+}
+
+/** The reviewer's call as a pill: the word plus a glyph, never colour alone. */
+const CALL_TONE: Record<ApprovalRow['status'], Tone> = {
+  pending: 'waiting',
+  approved: 'ok',
+  commented: 'running',
+  rejected: 'neutral',
+  expired: 'failed',
+  errored: 'failed',
+};
+const CALL_LABEL: Record<ApprovalRow['status'], string> = {
+  pending: 'Waiting',
+  approved: 'Approved',
+  commented: 'Commented',
+  rejected: 'Rejected',
+  expired: 'Missed',
+  errored: 'Errored',
+};
+
+/** The run's own status after the reviewer answered: a pill naming it, a short
+ *  note, and at most one thing to do about it. */
 function OutcomeCell(props: {
   outcome: ApprovalOutcome;
   agentPath: string | undefined;
   project: string;
+  onJump: (anchor: string) => void;
 }) {
   const { outcome } = props;
   const { run, busy, error } = useRunAgent(props.agentPath ?? '', props.project);
@@ -95,46 +121,50 @@ function OutcomeCell(props: {
     case 'running':
       return (
         <span class="appr-outcome">
-          <span class="lastrun running"><span class="lastrun-dot running" aria-hidden="true"></span>
-            <span class="lastrun-text">running now{outcome.sinceMs !== undefined ? ` · ${formatCompactAge(outcome.sinceMs)} in` : ''}</span>
-          </span>
+          <StatusPill tone="running">running{outcome.sinceMs !== undefined ? ` · ${formatCompactAge(outcome.sinceMs)} in` : ''}</StatusPill>
         </span>
       );
     case 'failed':
       return (
         <span class="appr-outcome">
-          <span class="lastrun failed"><span class="lastrun-dot failed" aria-hidden="true"></span><span class="lastrun-text">failed</span></span>
+          <StatusPill tone="failed">failed</StatusPill>
           {outcome.text && <span class="appr-outcome-note" title={outcome.text}>{outcome.text}</span>}
-          {action('retry')}
+          {action('Retry')}
         </span>
       );
     case 'revised':
       return (
         <span class="appr-outcome">
           {outcome.anchor
-            ? <a class="lastrun waiting" href={`#${outcome.anchor}`} onClick={(e) => e.stopPropagation()}>
-              <span class="lastrun-dot waiting" aria-hidden="true"></span><span class="lastrun-text">revised · waiting above ↑</span>
-            </a>
-            : <span class="lastrun waiting"><span class="lastrun-dot waiting" aria-hidden="true"></span><span class="lastrun-text">revised</span></span>}
+            ? (
+              <a
+                class="appr-outcome-jump"
+                href={`#${outcome.anchor}`}
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); props.onJump(outcome.anchor!); }}
+              ><StatusPill tone="waiting">revised · waiting on you</StatusPill></a>
+            )
+            : <StatusPill tone="neutral">revised</StatusPill>}
         </span>
       );
     case 'stopped':
       return (
         <span class="appr-outcome">
-          <span class="lastrun"><span class="lastrun-dot stopped" aria-hidden="true"></span><span class="lastrun-text">stopped · nothing sent</span></span>
+          <StatusPill tone="neutral">stopped</StatusPill>
+          <span class="appr-outcome-note">nothing sent</span>
         </span>
       );
     case 'missed':
       return (
         <span class="appr-outcome">
-          <span class="lastrun failed"><span class="lastrun-dot failed" aria-hidden="true"></span><span class="lastrun-text">missed · never sent</span></span>
-          {action('run again')}
+          <StatusPill tone="failed">missed</StatusPill>
+          <span class="appr-outcome-note">never sent</span>
+          {action('Run again')}
         </span>
       );
     default:
       return (
         <span class="appr-outcome">
-          <span class="lastrun"><span class="lastrun-dot ok" aria-hidden="true"></span><span class="lastrun-text">completed</span></span>
+          <StatusPill tone="done">completed</StatusPill>
         </span>
       );
   }
@@ -147,6 +177,7 @@ function DecidedRow(props: {
   multiProject: boolean;
   outcome: ApprovalOutcome;
   agentPath: string | undefined;
+  onJump: (anchor: string) => void;
 }) {
   const { row, multiProject, outcome } = props;
   const href = sessionHref(row, multiProject);
@@ -154,11 +185,18 @@ function DecidedRow(props: {
   const decidedAt = row.decisionAt ?? row.expiresAt;
   const who = row.status === 'expired' ? 'nobody' : reviewerLabel(row);
   const channel = row.status === 'expired' ? null : (decidedViaSlack(row) ? 'Slack' : 'web');
+  const name = displayAgentName(row.agentName, row.agentFilePath, row.agentId);
 
   const inner = (
     <>
-      <span class="appr-call"><span class={`chip status ${row.status}`}>{row.status}</span></span>
-      <span class="appr-agent">{displayAgentName(row.agentName, row.agentFilePath, row.agentId)}</span>
+      <span class="appr-call"><StatusPill tone={CALL_TONE[row.status]}>{CALL_LABEL[row.status]}</StatusPill></span>
+      <span class="appr-agent">
+        <AgentAvatar name={name} size="sm" />
+        <span class="appr-agent-text">
+          <span class="appr-agent-name">{name}</span>
+          <span class="appr-agent-project">{row.project}</span>
+        </span>
+      </span>
       <span class="appr-asked">
         {summaryText(row)}
         {row.decisionComment && <span class="appr-comment"> “{row.decisionComment}”</span>}
@@ -166,9 +204,9 @@ function DecidedRow(props: {
       <span class="appr-decided" title={formatApprovalTime(decidedAt)}>
         {who}
         {channel && <> · <span class="appr-channel">{channel}</span></>}
-        {' · '}{row.status === 'expired' ? `expired ${formatRelativeTime(decidedAt)}` : formatRelativeTime(decidedAt)}
+        <span class="appr-decided-when">{row.status === 'expired' ? `expired ${formatRelativeTime(decidedAt)}` : formatRelativeTime(decidedAt)}</span>
       </span>
-      <OutcomeCell outcome={outcome} agentPath={props.agentPath} project={row.project} />
+      <OutcomeCell outcome={outcome} agentPath={props.agentPath} project={row.project} onJump={props.onJump} />
     </>
   );
 
@@ -186,7 +224,13 @@ function ByAgentRow(props: { stats: AgentApprovalStats; href: string | null }) {
 
   const inner = (
     <>
-      <span class="agent-name">{s.name}</span>
+      <span class="agent-who">
+        <AgentAvatar name={s.name} size="sm" />
+        <span class="appr-agent-text">
+          <span class="agent-name">{s.name}</span>
+          <span class="appr-agent-project">{s.project}</span>
+        </span>
+      </span>
       <span class="agent-asked mono">{s.asked}</span>
       <span class="agent-ratio">
         <span class="ratio" aria-hidden="true">
@@ -209,17 +253,59 @@ function ByAgentRow(props: { stats: AgentApprovalStats; href: string | null }) {
     : <div class="agent-row">{inner}</div>;
 }
 
-function Section(props: { id?: string; title: string; count: ComponentChildren; aside?: ComponentChildren; children: ComponentChildren }) {
+interface JumpItem { id: string; name: string; count: number }
+
+/** The waiting list's side card: the numbers approval-stats already counts,
+ *  the order the cards follow, and a jump list to each agent's cards. */
+function RightNow(props: {
+  waiting: number;
+  oldestMs: number | undefined;
+  medianReplyMs: number | undefined;
+  missed: number;
+  window: ApprovalWindow;
+  expiringSoon: number;
+  soonestExpiryMs: number | undefined;
+  decidedWeek: number;
+  jump: JumpItem[];
+}) {
+  const activeId = useScrollspy(props.jump.map((item) => item.id));
+  const oldestTone = props.oldestMs === undefined ? '' : props.oldestMs >= 72 * HOUR ? ' bad' : props.oldestMs >= 24 * HOUR ? ' warn' : '';
   return (
-    <section class="bucket" {...(props.id ? { id: props.id } : {})}>
-      <h2 class="section-title">
-        <span>{props.title}</span>
-        <span class="count">{props.count}</span>
-        <span class="rule"></span>
-        {props.aside}
-      </h2>
-      {props.children}
-    </section>
+    <aside class="appr-aside">
+      <Card class="appr-now" title="Right now">
+        <div class="appr-now-body">
+          <dl class="appr-stats">
+            <div class="appr-stat"><dt>Waiting on you</dt><dd>{props.waiting}</dd></div>
+            <div class="appr-stat"><dt>Oldest</dt><dd class={oldestTone.trim()}>{props.oldestMs !== undefined ? formatCompactAge(props.oldestMs) : '—'}</dd></div>
+            <div class="appr-stat"><dt>Your median reply</dt><dd>{props.medianReplyMs !== undefined ? formatReplyDuration(props.medianReplyMs) : '—'}</dd></div>
+            <div class="appr-stat"><dt>Missed {windowLabel(props.window)}</dt><dd class={props.missed > 0 ? 'bad' : ''}>{props.missed}</dd></div>
+          </dl>
+          {(props.expiringSoon > 0 || props.decidedWeek > 0) && (
+            <p class="appr-now-line">
+              {props.expiringSoon > 0 && (
+                <span class={props.soonestExpiryMs !== undefined && props.soonestExpiryMs <= HOUR ? 'bad' : 'warn'}>
+                  {props.expiringSoon} expire{props.expiringSoon === 1 ? 's' : ''} in {props.soonestExpiryMs !== undefined ? `<${formatCompactAge(Math.max(props.soonestExpiryMs, 60_000))}` : '<6h'}
+                </span>
+              )}
+              {props.expiringSoon > 0 && props.decidedWeek > 0 && ' · '}
+              {props.decidedWeek > 0 && <span>{props.decidedWeek} decided this week</span>}
+            </p>
+          )}
+          {props.waiting > 0 && <p class="appr-now-order">Stalest agent first. Inside each agent, newest gate first.</p>}
+        </div>
+        {props.jump.length > 1 && (
+          <nav class="appr-jump" aria-label="Jump to an agent">
+            {props.jump.map((item) => (
+              <a key={item.id} href={`#${item.id}`} class={`appr-jump-item${item.id === activeId ? ' is-active' : ''}`}>
+                <AgentAvatar name={item.name} size="sm" />
+                <span class="appr-jump-name">{item.name}</span>
+                <span class="appr-jump-count">{item.count}</span>
+              </a>
+            ))}
+          </nav>
+        )}
+      </Card>
+    </aside>
   );
 }
 
@@ -227,6 +313,7 @@ export default function ApprovalsList() {
   const location = useLocation();
   const days = location.query.days || undefined;
   const project = location.query.project || undefined;
+  const view = viewFrom(location.query.view);
   const window_ = windowFrom(days);
 
   useTitle(pageTitle('Approvals'));
@@ -236,6 +323,7 @@ export default function ApprovalsList() {
   const [streamError, setStreamError] = useState<Error | null>(null);
   const [streamFallback, setStreamFallback] = useState(false);
   const [showAllDecided, setShowAllDecided] = useState(false);
+  const [jumpTo, setJumpTo] = useState<string | null>(null);
 
   useEffect(() => {
     setStreamData(null);
@@ -294,38 +382,50 @@ export default function ApprovalsList() {
   const statsIndex = useMemo(() => statsByKey(stats), [stats]);
   const runPathFor = useMemo(() => agentRunPathResolver(agents.data?.agents ?? []), [agents.data]);
   const stillPending = useMemo(() => pendingSessionIds(pending), [pending]);
+  const groups = useMemo(() => groupPendingByAgent(pending, 'stalest'), [pending]);
   // A commented gate that produced a fresh gate for the same session points at
   // the group holding it, rather than claiming the run merely finished.
   const anchorBySession = useMemo(() => {
     const map = new Map<string, string>();
-    for (const group of groupPendingByAgent(pending, 'stalest')) {
+    for (const group of groups) {
       for (const row of group.rows) map.set(`${row.project}:${row.sessionId}`, pendingGroupId(group));
     }
     return map;
-  }, [pending]);
+  }, [groups]);
 
   const head = useMemo(() => pendingHeadline(pending, now), [pending, now]);
   const decidedWeek = useMemo(() => decidedThisWeek(settled, now), [settled, now]);
-  const medianReply = useMemo(() => {
-    const all = stats.map((s) => s.medianReplyMs).filter((v): v is number => v !== undefined).sort((a, b) => a - b);
-    if (all.length === 0) return undefined;
-    const mid = all.length >> 1;
-    return all.length % 2 ? all[mid]! : (all[mid - 1]! + all[mid]!) / 2;
-  }, [stats]);
+  const medianReply = useMemo(
+    () => median(stats.map((s) => s.medianReplyMs).filter((v): v is number => v !== undefined)),
+    [stats],
+  );
+  const missed = useMemo(() => stats.reduce((sum, s) => sum + s.missed, 0), [stats]);
 
   const projects = useMemo(() => [...new Set(allRows.map((r) => r.project))].sort(), [allRows]);
-  const railItems = useMemo(
-    () => groupPendingByAgent(pending, 'stalest').map((g) => ({ id: pendingGroupId(g), label: g.name, count: g.rows.length })),
-    [pending],
+  const jump = useMemo(
+    () => groups.map((g) => ({ id: pendingGroupId(g), name: g.name, count: g.rows.length })),
+    [groups],
   );
 
   const setQuery = (patch: Record<string, string | undefined>) => {
     const params = new URLSearchParams();
-    const next = { days, project, ...patch };
+    const next = { days, project, view: view === 'waiting' ? undefined : view, ...patch };
     for (const [k, v] of Object.entries(next)) if (v) params.set(k, v);
     const query = params.toString();
     location.route(query ? `/approvals?${query}` : '/approvals');
   };
+
+  // "revised · waiting on you" lives on the After tab but points at a card on
+  // the Waiting tab: switch tabs, then scroll once the card is on the page.
+  const onJump = (anchor: string) => {
+    setJumpTo(anchor);
+    setQuery({ view: undefined });
+  };
+  useEffect(() => {
+    if (!jumpTo || view !== 'waiting') return;
+    document.getElementById(jumpTo)?.scrollIntoView({ block: 'start' });
+    setJumpTo(null);
+  }, [jumpTo, view]);
 
   // The list is the source of truth for the app-icon badge: opening it (or
   // watching it live) corrects whatever count pushes left behind.
@@ -336,113 +436,111 @@ export default function ApprovalsList() {
   const visibleDecided = showAllDecided ? settled : settled.slice(0, DECIDED_FOLD);
   const hiddenDecided = settled.length - visibleDecided.length;
 
-  const groupAside = (group: AgentGroup) => {
-    const stat = statsIndex.get(group.key);
-    const runPath = runPathFor(group.project, group.agentFilePath);
-    // Phones have no room for a second pill per row, so the group's soonest
-    // deadline surfaces here instead (hidden on wider screens).
-    const soonest = group.rows
-      .map((row) => expiresSoon(row, now))
-      .filter((v): v is { leftMs: number; urgent: boolean } => v !== undefined)
-      .sort((a, b) => a.leftMs - b.leftMs)[0];
-    return (
-      <>
-        <span class="pending-group-rule"></span>
-        {soonest && (
-          <span class={`pending-group-expires${soonest.urgent ? ' urgent' : ''}`}>expires {formatCompactAge(soonest.leftMs)}</span>
-        )}
-        {stat && <span class="pending-group-record">{recordSentence(stat, window_)}</span>}
-        {runPath && <a class="pending-group-link" href={agentDetailHref(group.project, runPath)}>agent →</a>}
-      </>
-    );
-  };
-
-  const lede = (
-    <>
-      <span class="lede-strong">{head.waiting} waiting</span>
-      {head.agents > 0 && <> across {head.agents} agent{head.agents === 1 ? '' : 's'}</>}
-      {head.oldestMs !== undefined && (
-        <> · oldest <span class={head.oldestMs >= 72 * HOUR ? 'bad' : head.oldestMs >= 24 * HOUR ? 'warn' : ''}>{formatCompactAge(head.oldestMs)}</span></>
-      )}
-      {head.expiringSoon > 0 && (
-        <> · <span class={head.soonestExpiryMs !== undefined && head.soonestExpiryMs <= HOUR ? 'bad' : 'warn'}>
-          {head.expiringSoon} expire{head.expiringSoon === 1 ? 's' : ''} in {head.soonestExpiryMs !== undefined ? `<${formatCompactAge(Math.max(head.soonestExpiryMs, 60_000))}` : '<6h'}
-        </span></>
-      )}
-      {decidedWeek > 0 && <> · {decidedWeek} decided this week</>}
-      {medianReply !== undefined && <> · your median reply <code>{formatReplyDuration(medianReply)}</code></>}
-    </>
+  const periodSwitch = (
+    <span class="appr-period" role="group" aria-label="Time window">
+      {WINDOWS.map((w) => (
+        <button
+          key={w.id}
+          type="button"
+          class={`appr-period-btn${window_ === w.id ? ' is-active' : ''}`}
+          aria-pressed={window_ === w.id}
+          onClick={() => setQuery({ days: w.id === '30' ? undefined : w.id })}
+        >{w.label}</button>
+      ))}
+    </span>
   );
+  const projectFilter = multiProject && projects.length > 1 && (
+    <select
+      class="appr-project-filter"
+      aria-label={term('project')}
+      value={project ?? ''}
+      onChange={(e) => setQuery({ project: (e.currentTarget as HTMLSelectElement).value || undefined })}
+    >
+      <option value="">All {term('project', 2)}</option>
+      {projects.map((p) => <option key={p} value={p}>{p}</option>)}
+    </select>
+  );
+
+  const subtitle = data
+    ? (totalPending > 0 ? `${totalPending} waiting on you` : 'nothing waiting on you')
+    : undefined;
 
   return (
     <div class="page-approvals">
-      <GroupRail items={railItems} />
-      <main>
-        <header>
-          <div class="header-text">
-            <div class="eyebrow">waiting on you</div>
-            <h1>Approvals <PushBell category="approvals" /></h1>
-            <p class="lede">{data ? lede : loading ? 'Loading…' : ''}</p>
+      <PageHead title="Approvals" subtitle={subtitle} actions={<PushBell category="approvals" />} />
+      <PageTabs
+        label="Approvals"
+        active={view}
+        onSelect={(id) => setQuery({ view: id === 'waiting' ? undefined : id })}
+        tabs={[
+          { id: 'waiting', label: 'Waiting on you', count: data ? totalPending : undefined, tone: 'waiting' },
+          { id: 'after', label: 'After your call', count: data ? settled.length : undefined, tone: 'done' },
+          { id: 'agents', label: 'By agent', count: data ? stats.length : undefined, tone: 'neutral' },
+        ]}
+        end={<>{periodSwitch}{projectFilter}</>}
+      />
+
+      <PageWell layout={view === 'waiting' && data && totalPending > 0 ? 'aside' : 'single'} class="appr-well">
+        {(error || (data && data.errors.length > 0) || (loading && !data)) && (
+          <div class="appr-notices">
+            {error && <InlineError>Failed to load approvals: {error.message}</InlineError>}
+            {data && data.errors.length > 0 && (
+              <InlineError>
+                Some {term('project', 2)} failed to load:
+                <ul>{data.errors.map((e) => <li key={e.projectId}>{e.projectId}: {e.message}</li>)}</ul>
+              </InlineError>
+            )}
+            {loading && !data && <Loading label="Loading approvals…" />}
           </div>
-          {multiProject && projects.length > 1 && (
-            <select
-              class="project-filter"
-              aria-label={term('project')}
-              value={project ?? ''}
-              onChange={(e) => setQuery({ project: (e.currentTarget as HTMLSelectElement).value || undefined })}
-            >
-              <option value="">All {term('project', 2)}</option>
-              {projects.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-          )}
-        </header>
-
-        {error && (
-          <InlineError>Failed to load approvals: {error.message}</InlineError>
         )}
-        {data && data.errors.length > 0 && (
-          <InlineError>
-            Some {term('project', 2)} failed to load:
-            <ul>{data.errors.map((e) => <li key={e.projectId}>{e.projectId}: {e.message}</li>)}</ul>
-          </InlineError>
+
+        {data && view === 'waiting' && (
+          totalPending === 0
+            ? <Card class="appr-empty-card"><p class="appr-empty">Nothing waiting on you.{decidedWeek > 0 ? ` You decided ${decidedWeek} this week.` : ''}</p></Card>
+            : (
+              <>
+                <div class="appr-cards">
+                  {groups.map((group) => {
+                    const stat = statsIndex.get(group.key);
+                    const runPath = runPathFor(group.project, group.agentFilePath);
+                    return group.rows.map((row, index) => (
+                      <PendingApprovalCard
+                        key={`${row.project}:${row.sessionId}`}
+                        row={row}
+                        now={now}
+                        id={index === 0 ? pendingGroupId(group) : undefined}
+                        agentHref={runPath ? agentDetailHref(group.project, runPath) : undefined}
+                        note={stat ? recordSentence(stat, window_) : undefined}
+                      />
+                    ));
+                  })}
+                </div>
+                <RightNow
+                  waiting={head.waiting}
+                  oldestMs={head.oldestMs}
+                  medianReplyMs={medianReply}
+                  missed={missed}
+                  window={window_}
+                  expiringSoon={head.expiringSoon}
+                  soonestExpiryMs={head.soonestExpiryMs}
+                  decidedWeek={decidedWeek}
+                  jump={jump}
+                />
+              </>
+            )
         )}
-        {loading && !data && <Loading label="Loading approvals…" />}
 
-        {data && (
-          <>
-            <Section
-              id="waiting"
-              title="Waiting on you"
-              count={pending.length}
-              aside={pending.length > 0 ? <span class="section-note">stalest agent first · newest gate first inside</span> : undefined}
-            >
-              {pending.length === 0
-                ? <p class="empty">Nothing waiting on you.</p>
-                : <div class="surface appr-surface">
-                  <PendingApprovalGroups rows={pending} now={now} order="stalest" anchored showExpiry groupAside={groupAside} />
-                </div>}
-            </Section>
-
-            <Section
-              title="After your call"
-              count={settled.length}
-              aside={
-                <span class="segments" role="group" aria-label="Time window">
-                  {WINDOWS.map((w) => (
-                    <button
-                      key={w.id}
-                      type="button"
-                      class={`segment${window_ === w.id ? ' active' : ''}`}
-                      aria-pressed={window_ === w.id}
-                      onClick={() => setQuery({ days: w.id === '30' ? undefined : w.id })}
-                    >{w.label}</button>
-                  ))}
-                </span>
-              }
-            >
-              {settled.length === 0
-                ? <p class="empty">No decisions in this window.</p>
-                : <div class="surface appr-table">
+        {data && view === 'after' && (
+          <Card
+            class="appr-table-card"
+            title="After your call"
+            count={settled.length}
+            meta={<span>newest first · {windowLabel(window_)}</span>}
+          >
+            {settled.length === 0
+              ? <p class="appr-empty">No decisions in this window.</p>
+              : (
+                <div class="appr-table">
                   <div class="appr-head-row" aria-hidden="true">
                     <span>Your call</span><span>Agent</span><span>What was asked</span><span>Decided</span><span>What happened next</span>
                   </div>
@@ -457,22 +555,29 @@ export default function ApprovalsList() {
                         multiProject={multiProject}
                         outcome={approvalOutcome(row, { now, revisedAnchor: anchor })}
                         agentPath={runPathFor(row.project, row.agentFilePath) ?? row.agentFilePath}
+                        onJump={onJump}
                       />
                     );
                   })}
                   {hiddenDecided > 0 && (
                     <button type="button" class="appr-more" onClick={() => setShowAllDecided(true)}>{hiddenDecided} more →</button>
                   )}
-                </div>}
-            </Section>
+                </div>
+              )}
+          </Card>
+        )}
 
-            {stats.length > 0 && (
-              <Section
-                title="By agent"
-                count={WINDOWS.find((w) => w.id === window_)!.label.toLowerCase()}
-                aside={<span class="section-note">who asks most, and what you tend to say</span>}
-              >
-                <div class="surface agent-table">
+        {data && view === 'agents' && (
+          <Card
+            class="appr-table-card"
+            title="By agent"
+            count={stats.length}
+            meta={<span>who asks most, and what you tend to say · {windowLabel(window_)}</span>}
+          >
+            {stats.length === 0
+              ? <p class="appr-empty">No agent asked in this window.</p>
+              : (
+                <div class="agent-table">
                   <div class="agent-head-row" aria-hidden="true">
                     <span>Agent</span><span>Asked</span><span>Approved · rejected · missed</span><span>Your median reply</span><span>Waiting now</span><span>Last asked</span>
                   </div>
@@ -481,13 +586,12 @@ export default function ApprovalsList() {
                     return <ByAgentRow key={s.key} stats={s} href={runPath ? agentDetailHref(s.project, runPath) : null} />;
                   })}
                 </div>
-              </Section>
-            )}
-
-            <footer>{streamFallback ? 'auto-refreshes every 10s' : 'live updates'}</footer>
-          </>
+              )}
+          </Card>
         )}
-      </main>
+
+        {data && <footer class="appr-footer">{streamFallback ? 'auto-refreshes every 10s' : 'live updates'}</footer>}
+      </PageWell>
     </div>
   );
 }

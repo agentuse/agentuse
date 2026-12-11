@@ -20,3 +20,26 @@ export function SettingsRow(props: { label: string; hint?: string; children?: Co
     </div>
   );
 }
+
+export interface SegmentOption<Value extends string> {
+  value: Value;
+  label: string;
+}
+
+/** A small set of choices shown side by side, the picked one raised. */
+export function SegmentedControl<Value extends string>(props: {
+  label: string;
+  value: Value;
+  options: Array<SegmentOption<Value>>;
+  onChange: (value: Value) => void;
+}) {
+  return (
+    <span class="seg-switch" role="group" aria-label={props.label}>
+      {props.options.map((option) => (
+        <button key={option.value} type="button" aria-pressed={props.value === option.value} onClick={() => props.onChange(option.value)}>
+          {option.label}
+        </button>
+      ))}
+    </span>
+  );
+}

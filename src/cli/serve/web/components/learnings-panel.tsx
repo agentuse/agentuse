@@ -275,6 +275,8 @@ function LearningsSection(props: {
    *  the page. Passed by hosts that keep this panel behind a tab, where a banner
    *  inside it would only be seen by someone who already went looking. */
   hoistStranded?: (strandedAt: string | null) => void;
+  /** Told how many learnings the list holds, whenever it loads or changes. */
+  onCount?: (count: number) => void;
 }) {
   const [learnings, setLearnings] = useState<SessionLearning[] | null>(null);
   const [summary, setSummary] = useState<LearningSummary | null>(null);
@@ -300,6 +302,7 @@ function LearningsSection(props: {
     setRunningTidy(payload.runningTidy ?? null);
     setStrandedAt(payload.strandedAt ?? null);
     props.hoistStranded?.(payload.strandedAt ?? null);
+    props.onCount?.(payload.learnings.length);
   };
 
   useEffect(() => {
@@ -561,6 +564,7 @@ export function AgentLearningsPanel(props: {
   project: string;
   runPath: string;
   hoistStranded?: (strandedAt: string | null) => void;
+  onCount?: (count: number) => void;
 }) {
   return (
     <LearningsSection
@@ -570,6 +574,7 @@ export function AgentLearningsPanel(props: {
       addRule={(instruction) => addAgentLearning(props.project, props.runPath, instruction)}
       discardRule={(id) => discardAgentLearning(props.project, props.runPath, id)}
       {...(props.hoistStranded ? { hoistStranded: props.hoistStranded } : {})}
+      {...(props.onCount ? { onCount: props.onCount } : {})}
     />
   );
 }

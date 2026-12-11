@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { termTitle } from '../lib/terms';
 
-/** Every toggleable Home section, in page order. The hero is not listed: it is
- *  the page's identity and always renders. The projects label honors
+/** Every toggleable Home card, in page order: the left column, then the
+ *  right. The head and tab row are not listed: they are the page's identity
+ *  and always render, and a tab shows its card whatever is hidden here.
+ *  'latest' keeps its old id so saved choices carry over; it is now Today,
+ *  with the selected project's detail beside it. The projects label honors
  *  serve.terms; the map is injected before any module runs, so this is safe
  *  at module scope. */
 export const HOME_SECTIONS = [
-  { id: 'attention', label: 'Waiting on you' },
-  { id: 'running', label: 'Working now' },
+  { id: 'latest', label: 'Today' },
+  { id: 'running', label: 'Working now and coding agents' },
+  { id: 'attention', label: 'Needs attention' },
   { id: 'results', label: 'Results' },
-  { id: 'latest', label: 'Runs by agent' },
   { id: 'coming-up', label: 'Coming up' },
   { id: 'feed', label: 'Recent activity' },
-  { id: 'projects', label: `${termTitle('project', 2)} footer` },
+  { id: 'projects', label: termTitle('project', 2) },
 ] as const;
 
 export type HomeSectionId = (typeof HOME_SECTIONS)[number]['id'];

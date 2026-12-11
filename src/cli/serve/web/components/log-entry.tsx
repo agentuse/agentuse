@@ -1521,7 +1521,7 @@ function CorrectionsSummary(props: { counts: CorrectionsCounts }) {
 
 export interface PriorReview { comment: string; reviewer?: string; status?: string; fromChat?: boolean }
 
-function isApprovalDetails(entry: ApprovalLogEntry): boolean {
+export function isApprovalDetails(entry: ApprovalLogEntry): boolean {
   if (entry.tool === 'await_human' || entry.type === 'approval') return true;
   const details = entry.details;
   return Boolean(details && (
