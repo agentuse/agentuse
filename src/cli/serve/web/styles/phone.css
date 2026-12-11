@@ -4,11 +4,15 @@
    fold into a sheet (FilterSheet). Pages keep their own markup. */
 @media (max-width: 720px) {
   /* ---------- shell ---------- */
+  .app-shell:not([data-desktop="true"]) { --tabbar-space: 60px; }
+  /* A run page has its own back arrow, so it gives the tab bar's room to the
+     run and its decision bar. */
+  .app-shell[data-tabbar="off"] { --tabbar-space: 0px; }
   .app-shell:not([data-desktop="true"]) .topbar.app-toolbar { display: none; }
   .app-shell:not([data-desktop="true"]) .app-route {
     min-height: 100dvh;
     margin: 0;
-    padding-bottom: calc(60px + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--tabbar-space) + env(safe-area-inset-bottom));
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -20,7 +24,7 @@
      flush on the tab bar. */
   .app-shell:not([data-desktop="true"]) .log-actions,
   .app-shell:not([data-desktop="true"]) .page-approval-detail .log-item.is-actionable .log-actions {
-    bottom: calc(60px + env(safe-area-inset-bottom));
+    bottom: calc(var(--tabbar-space) + env(safe-area-inset-bottom));
     flex-direction: row;
     flex-wrap: wrap;
     align-items: stretch;
@@ -54,7 +58,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .app-shell:not([data-desktop="true"]) .page-changeset .draft-composer { bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .app-shell:not([data-desktop="true"]) .page-changeset .draft-composer { bottom: calc(var(--tabbar-space) + env(safe-area-inset-bottom)); }
   /* An open sheet lives inside the page, so the page rises over the tab bar. */
   .app-shell:not([data-desktop="true"]) .app-route:has(.filter-sheet.is-open) { z-index: 140; }
   .app-shell:not([data-desktop="true"]) .mobile-tabbar {

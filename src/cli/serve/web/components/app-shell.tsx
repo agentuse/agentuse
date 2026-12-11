@@ -138,6 +138,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
   // The Mac app keeps its toolbar and sidebar when the window or the browser
   // pane beside it makes the dashboard narrow; only browsers get the drawer.
   const isMobile = isNarrow && !isDesktop;
+  const onRunPage = /^\/sessions\/[^/]+/.test(pathname);
   const isNarrowDesktop = isNarrow && isDesktop;
   const approvals = useGlobalApprovals();
   const pending = approvals.data?.buckets.pending.length ?? 0;
@@ -440,6 +441,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
     <div
       class="app-shell"
       data-desktop={isDesktop ? 'true' : 'false'}
+      data-tabbar={isMobile && !onRunPage ? 'on' : 'off'}
       data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'}
       data-drawer-open={drawerOpen ? 'true' : 'false'}
       data-pane-open={sidePanelHref ? 'true' : 'false'}
@@ -565,7 +567,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
 
       <div class="app-route">{children}</div>
 
-      {isMobile && (
+      {isMobile && !onRunPage && (
         <nav class="mobile-tabbar" aria-label="AgentUse">
           {tabbarItem('home', 'Home')}
           {tabbarItem('sessions', 'Sessions')}
