@@ -33,6 +33,7 @@ import { useSmartBack } from '../hooks/use-smart-back';
 import { useNow } from '../hooks/use-now';
 import { activeDuration, type ActiveTiming } from '../../../../session/timing';
 import { isExecutingSessionStatus } from '../../../../session/status';
+import { approvedStepRan } from '../../../../session/approved-step';
 import {
   formatTokens,
   formatElapsedClock,
@@ -2022,7 +2023,7 @@ export default function SessionDetail() {
   ) : null;
   // An approved step already ran, so a follow-up could repeat it. A change
   // asked for now is saved for the next run instead.
-  const alreadyActed = orderedLogs.some((e) => e.status === 'completed' && /^approve/.test(e.details?.decisionStatus ?? ''));
+  const alreadyActed = approvedStepRan(orderedLogs);
   const failurePanel = actionFailure && (
     <ApprovalFailurePanel
       key={`${actionFailure.action}:${actionFailure.code}:${actionFailure.message}`}
@@ -2726,7 +2727,7 @@ export default function SessionDetail() {
                 onSave={saveRule}
                 onDismiss={() => setNextRunChange(null)}
               />
-            ) : (
+            ) : alreadyActed && !canRememberLearning ? null : (
               <ChangeBox
                 id="continue-prompt"
                 inputRef={followUpRef}
@@ -2737,7 +2738,7 @@ export default function SessionDetail() {
                 codingAgents={approval?.codingAgents}
                 placeholder={alreadyActed && canRememberLearning ? 'What should change next time?' : 'What should change?'}
                 onSend={(text) => {
-                  if (alreadyActed && canRememberLearning) {
+                  if (alreadyActed) {
                     setNextRunChange(text);
                     return;
                   }
@@ -2746,14 +2747,18 @@ export default function SessionDetail() {
                 }}
               />
             )}
-            {alreadyActed && canRememberLearning && !nextRunChange && (
-              <p class="run-change-note">This run already acted on an approval, so a change here never repeats it. It goes to the next run.</p>
+            {alreadyActed && status !== 'error' && !nextRunChange && (
+              <p class="run-change-note">{canRememberLearning
+                ? 'This run already acted on an approval, so a change here never repeats it. It goes to the next run.'
+                : 'This run already acted on an approval, so it can\'t be redone from here.'}</p>
             )}
-            {status === 'error' && !alreadyActed && !nextRunChange && (
+            {status === 'error' && !nextRunChange && (
               <div class="run-change-failed">
-                <span>Nothing that needed your OK was sent.</span>
+                <span>{alreadyActed
+                  ? 'A step you approved ran before this failed, so it may have gone out. Check it before redoing anything.'
+                  : 'Nothing that needed your OK was sent.'}</span>
                 <span class="run-change-failed-actions">
-                  <button type="button" disabled={submittingContinue} onClick={() => void submitContinue('Try again from where you stopped.')}>Try again</button>
+                  {!alreadyActed && <button type="button" disabled={submittingContinue} onClick={() => void submitContinue('Try again from where you stopped.')}>Try again</button>}
                   {approval.agent.filePath && !isRevisionSession && (
                     <button type="button" class="primary" onClick={() => setReviseRequest((n) => n + 1)}>Fix the agent</button>
                   )}

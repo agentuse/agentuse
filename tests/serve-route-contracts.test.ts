@@ -448,6 +448,21 @@ describe('session route contracts', () => {
     expect(continued[0].prompt).toEndWith('Use the other list');
   });
 
+  it('refuses a coding agent follow-up on a run that already did an approved step', async () => {
+    const continued: any[] = [];
+    const approvedGate = { id: 'gate-1', type: 'tool', tool: 'await_human', status: 'completed', title: 'await_human approved', details: { decisionStatus: 'approved' } };
+    const result = await invokeRoute(sessionRoutes, contextStub({
+      findSessionInfo: async () => ({ success: true, project: { id: 'project-a', root: '/project' } as any, info: approvalInfo('error', { logs: [approvedGate] }) }),
+      startSessionContinue: (res, params) => {
+        continued.push(params);
+        sendJSON(res, 202, { success: true });
+      },
+    }), { method: 'POST', path: '/sessions/session-1/message', body: { message: 'Send it again with the fix', from: 'Claude Code' } });
+    expect(result.response.status).toBe(409);
+    expect(result.json.error.code).toBe('ALREADY_ACTED');
+    expect(continued).toHaveLength(0);
+  });
+
   it('refuses a coding agent message while the run works or when it is empty', async () => {
     const running = await invokeRoute(sessionRoutes, contextStub({
       findSessionInfo: async () => ({ success: true, project: { id: 'project-a', root: '/project' } as any, info: approvalInfo('running') }),

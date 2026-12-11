@@ -575,6 +575,27 @@ export function buildSessionFixtures(): SessionFixture[] {
       ],
     },
     {
+      id: 'failed-after-sent',
+      label: 'Failed after an approved post went out',
+      hint: 'Error card. Under the box: "A step you approved ran before this failed, so it may have gone out." with Fix the agent only; no Try again. The box asks what should change next time.',
+      status: 'error',
+      approval: header('failed-after-sent', 'error', 40 * MINUTE, {
+        agent: { ...agent('weekly-digest', 'Weekly Digest', 'Collects the week\'s notable changes and drafts one digest post.'), filePath: '/fixtures/agents/weekly-digest.agentuse' },
+        errorCode: 'TOOL_ERROR',
+        errorMessage: 'Slack returned 500 while pinning the digest.',
+      }),
+      logs: [
+        ...warmup(40 * MINUTE),
+        {
+          ...gate(30 * MINUTE),
+          status: 'completed',
+          title: 'await_human approved',
+          details: { prompt: 'Publish this digest to the team channel?', draft: DRAFT, decisionStatus: 'approved', decisionReviewer: 'web' },
+        },
+        text('a3', 5 * MINUTE, 'Posted the digest to #team-updates.'),
+      ],
+    },
+    {
       id: 'expired',
       label: 'Expired gate',
       hint: 'Idle card labelled Paused with the expiry note; the old gate stays in the transcript without buttons.',

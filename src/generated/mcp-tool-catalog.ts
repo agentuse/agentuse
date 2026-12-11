@@ -347,7 +347,7 @@ export const MCP_TOOL_CATALOG = [
   {
     "name": "message_run",
     "title": "Message run",
-    "description": "Send a message to one run, then wait up to two minutes for what it does next. On a run waiting for review it works like Comment: the run redoes the work and asks the person again on the same page. On a finished or failed run it is a follow-up. A run that is still working refuses it: wait, then send again. It cannot approve, reject or pick an option; only the person can, on the run page. The run sees it as your message, not the person's.",
+    "description": "Send a message to one run, then wait up to two minutes for what it does next. On a run waiting for review it works like Comment: the run redoes the work and asks the person again on the same page. On a finished or failed run it is a follow-up, unless the run already did a step the person approved: then it refuses, because a redo could send that step twice, so suggest a change to the agent for the next run instead. A run that is still working refuses it: wait, then send again. It cannot approve, reject or pick an option; only the person can, on the run page. The run sees it as your message, not the person's.",
     "inputSchema": {
       "type": "object",
       "properties": {
