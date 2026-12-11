@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { DoomLoopDetector } from '../src/tools';
 import type { ParsedAgent } from '../src/parser';
 import type { PreparedAgentExecution } from '../src/runner/types';
@@ -9,6 +9,13 @@ mock.restore();
 const channelEvents: Array<Record<string, unknown>> = [];
 const finishAnnouncements: Array<Record<string, unknown>> = [];
 let deliverFailure: () => Promise<void> = async () => {};
+
+// Bun's mock.module is process-wide and mock.restore() does not undo it, so a
+// whole-suite `bun test` would hand these doubles to every later file. Keep the
+// real exports and put them back after this file; the last test leaves channel
+// delivery hung forever, which otherwise stalls any later run that fails.
+const realChannels = { ...(await import('../src/channels/run')) };
+const realAnnounce = { ...(await import('../src/runner/announce')) };
 
 mock.module('../src/channels/run', () => ({
   startRunChannels: async () => [{ channel: 'C_RUN', ts: '1.0', events: ['completion', 'failure'] }],
@@ -30,6 +37,12 @@ let runAgent: typeof import('../src/runner/run').runAgent;
 
 beforeAll(async () => {
   ({ runAgent } = await import('../src/runner/run'));
+});
+
+afterAll(() => {
+  deliverFailure = async () => {};
+  mock.module('../src/channels/run', () => realChannels);
+  mock.module('../src/runner/announce', () => realAnnounce);
 });
 
 beforeEach(() => {
