@@ -16,7 +16,44 @@
   .app-shell:not([data-desktop="true"]) .app-sidebar { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
   .app-shell:not([data-desktop="true"]) .side-panel { z-index: 140; }
   /* Anything pinned to the bottom edge sits above the tab bar instead. */
-  .app-shell:not([data-desktop="true"]) .log-actions { bottom: calc(68px + env(safe-area-inset-bottom)); }
+  /* The decision bar: one change box, then Reject and Approve side by side,
+     flush on the tab bar. */
+  .app-shell:not([data-desktop="true"]) .log-actions,
+  .app-shell:not([data-desktop="true"]) .page-approval-detail .log-item.is-actionable .log-actions {
+    bottom: calc(60px + env(safe-area-inset-bottom));
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .app-shell:not([data-desktop="true"]) .log-actions > .change-box { flex: 1 1 100%; }
+  .app-shell:not([data-desktop="true"]) .log-actions > .change-box textarea { min-height: 40px; padding: 9px 12px; }
+  .app-shell:not([data-desktop="true"]) .log-actions > .change-box .change-box-send { margin: 0 5px 5px 0; }
+  .app-shell:not([data-desktop="true"]) .log-actions-hint:not(.log-actions-awaiting-pick) { display: none; }
+  .app-shell:not([data-desktop="true"]) .log-actions-buttons,
+  .app-shell:not([data-desktop="true"]) .page-approval-detail .log-actions .log-actions-buttons {
+    flex: 1 1 100%;
+    width: 100%;
+    margin-left: 0;
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 8px;
+  }
+  .app-shell:not([data-desktop="true"]) .log-actions-buttons button { min-width: 0; min-height: 44px; padding: 0 10px; }
+  .app-shell:not([data-desktop="true"]) .log-actions-buttons button.primary { grid-column: auto; }
+  .app-shell:not([data-desktop="true"]) .log-actions-buttons > button:first-child:nth-last-child(2) { grid-column: auto; }
+  .app-shell:not([data-desktop="true"]) .log-actions-buttons > button:only-child { grid-column: 1 / -1; }
+  .app-shell:not([data-desktop="true"]) .log-actions-buttons > button:first-child:nth-last-child(3) { grid-column: 1 / -1; }
+  .app-shell:not([data-desktop="true"]) .log-actions-buttons .approve-choice-label {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: var(--font-size-micro);
+    font-weight: var(--weight-normal);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .app-shell:not([data-desktop="true"]) .page-changeset .draft-composer { bottom: calc(60px + env(safe-area-inset-bottom)); }
   /* An open sheet lives inside the page, so the page rises over the tab bar. */
   .app-shell:not([data-desktop="true"]) .app-route:has(.filter-sheet.is-open) { z-index: 140; }
