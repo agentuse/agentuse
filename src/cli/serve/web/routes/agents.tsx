@@ -1,5 +1,6 @@
 import type { ComponentChildren, RefObject } from 'preact';
 import { useLocation } from 'preact-iso';
+import { useIsPhone } from '../hooks/use-is-phone';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CalendarClock, Columns3, Folder, LayoutGrid, List, Network, Play, Search, Star, X } from 'lucide-preact';
 import type { AboutInfo, AgentRow, SessionRow, SessionsPayload } from '../lib/api';
@@ -28,7 +29,7 @@ import { NewAgentButton } from '../components/agent-create-dialog';
 import { fetchSiteWorkflow } from '../lib/site-workflows';
 import { InlineError } from '../components/error-banner';
 import { MenuPopover } from '../components/menu-popover';
-import { AgentAvatar, Card, PageHead, PageTabs, PageWell, StatusPill, type PageTab } from '../components/page-chrome';
+import { LinkRow, ListLabel, RowList, AgentAvatar, Card, PageHead, PageTabs, PageWell, StatusPill, type PageTab } from '../components/page-chrome';
 
 /** Shared empty fallback, so a miss never hands a memoizing child a fresh array. */
 const NO_AGENTS: AgentRow[] = [];
@@ -836,6 +837,35 @@ export default function Agents({ project }: { project?: string } = {}) {
   const pinnedAgents = keys.map((k) => byKey.get(k)).filter((a): a is AgentRow => a !== undefined);
 
   const filterActive = query.length > 0 || show !== 'all';
+  // A phone opens on the agents you follow plus ways in (a status, a
+  // department, everything); each one is its own screen.
+  const isPhone = useIsPhone();
+  const browse = typeof location.query.browse === 'string' ? location.query.browse : '';
+  const phoneBrowse = isPhone && !scoped && !filterActive && browse === '' && view !== 'graph';
+  const phoneBack = isPhone && !scoped && (show !== 'all' || browse !== '')
+    ? () => { updateShow('all'); location.route('/agents'); }
+    : undefined;
+  const projectCounts = new Map<string, number>();
+  for (const agent of loadedAgents) projectCounts.set(agent.projectId, (projectCounts.get(agent.projectId) ?? 0) + 1);
+  const phoneBrowseList = (
+    <>
+      <ListLabel>Browse</ListLabel>
+      <RowList>
+        {statusTabs.filter((tab) => tab.id !== 'all').map((tab) => (
+          <LinkRow key={tab.id} tone={tab.tone} title={tab.label} end={tab.count} onClick={() => updateShow(readStatusFilter(tab.id))} />
+        ))}
+        <LinkRow title={`By ${term('project')}`} sub={plural(projectCounts.size, term('project'))} href="/agents?browse=departments" />
+        <LinkRow title="All agents" end={loadedAgents.length} href="/agents?browse=all" />
+      </RowList>
+    </>
+  );
+  const phoneDepartments = (
+    <RowList>
+      {[...projectCounts.entries()].sort(([a], [b]) => projectLabel(a).localeCompare(projectLabel(b))).map(([projectId, count]) => (
+        <LinkRow key={projectId} title={projectLabel(projectId)} end={count} href={agentsProjectHref(projectId)} />
+      ))}
+    </RowList>
+  );
   const subtitle = !data
     ? (loading ? 'Loading…' : undefined)
     : scoped
@@ -929,11 +959,12 @@ export default function Agents({ project }: { project?: string } = {}) {
   );
 
   return (
-    <div class={`agents-page is-${view === 'tree' ? 'list' : view}`} data-size={size} ref={pageRef}>
+    <div class={`agents-page is-${view === 'tree' ? 'list' : view}${phoneBrowse || (isPhone && browse === 'departments' && !scoped) ? ' is-phone-browse' : ''}`} data-size={size} ref={pageRef}>
       <PageHead
-        title="Agents"
+        title={isPhone && browse === 'departments' && !scoped ? `By ${term('project')}` : 'Agents'}
         subtitle={subtitle}
         {...(scoped ? { backHref: '/agents', onBack: goBack, backLabel: 'All agents' } : {})}
+        {...(phoneBack ? { onBack: phoneBack, backLabel: 'All agents' } : {})}
       />
       <PageTabs
         class="agents-tabs"
@@ -985,8 +1016,12 @@ export default function Agents({ project }: { project?: string } = {}) {
           {view === 'graph' && hasAgents && (
             <GraphLegend hasEdges={loadedAgents.some((a) => (a.subagents?.length ?? 0) > 0 || (a.dependsOn?.length ?? 0) > 0)} />
           )}
-          {following}
-          {noProjects && !scoped
+          {browse !== 'departments' && following}
+          {phoneBrowse
+            ? phoneBrowseList
+            : isPhone && browse === 'departments' && !scoped
+              ? phoneDepartments
+              : noProjects && !scoped
             ? <Card><div class="agents-empty">No {term('project', 2)} loaded. <a class="ui-link" href="/settings">Add one in Settings</a>, or ask your coding agent to make one.</div></Card>
             : byProject.size === 0
               ? (

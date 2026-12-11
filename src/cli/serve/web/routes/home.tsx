@@ -12,14 +12,16 @@ import { useLiveHome, sessionRowKey, ORPHANED_LABEL, type ActivityEvent } from '
 import { isAttentionSessionDismissed, useGlobalApprovals } from '../hooks/use-global-approvals';
 import { useSessionTail } from '../hooks/use-session-tail';
 import { useTitle } from '../hooks/use-title';
+import { useIsPhone } from '../hooks/use-is-phone';
+import { useLocation } from 'preact-iso';
 import { UpdateBanner } from '../components/update-banner';
 import { NoAgentsYet } from '../components/no-agents-yet';
 import { Loading } from '../components/loading';
 import { aggregateMetricRange, AgentResultsRows, headline, latestMetricNotes, metricChipLabel, type MetricAgg, type MetricNote } from '../components/metric-results';
-import { approvalHref, groupPendingByAgent, PendingChangesetRow } from '../components/pending-approval-card';
+import { approvalHref, groupPendingByAgent, PendingChangesetRow, pendingNewestFirst, waitingSince } from '../components/pending-approval-card';
 import { ApprovalAgentGroup, BrokenAgentRow, brokenAgentsNow, QuietAgentRow, quietAgentsNow, waitingRunsByAgent, type BrokenAgent } from '../components/attention-groups';
 import { openAgentPalette } from '../components/agent-palette';
-import { AgentAvatar, Card, CtaButton, PageHead, PageTabs, PageWell, StatusPill, type PageTab, type Tone } from '../components/page-chrome';
+import { AgentAvatar, Card, CtaButton, LinkRow, ListLabel, PageHead, PageTabs, PageWell, RowList, StatusPill, type PageTab, type Tone } from '../components/page-chrome';
 import { displayAgentName, errorText, formatApprovalTime, formatRelativeTime, displayStatusLabel, humanizeMetric, plural, runTone, type RunTone } from '../lib/format';
 import { pageTitle } from '../lib/brand';
 import { term, termTitle } from '../lib/terms';
@@ -357,6 +359,75 @@ const PENDING_ROWS = 8;
 const FEED_LIMIT = 6;
 
 /** Home's tab row: the whole picture, or one kind of trouble. */
+const PHONE_WAITING_ROWS = 3;
+
+/** Home on a phone: only what needs you, each kind of work one tap from its
+ *  own screen. The full Home (Today, results, coming up, departments) is the
+ *  Today sub view, ?section=today. */
+function PhoneHomeSummary(props: {
+  pending: ApprovalRow[];
+  changesets: number;
+  broken: BrokenAgent[];
+  quietCount: number;
+  running: SessionRow[];
+  recent: SessionRow[];
+}) {
+  const waiting = pendingNewestFirst(props.pending).slice(0, PHONE_WAITING_ROWS);
+  const total = props.pending.length + props.changesets;
+  const agentsRecent = new Set(props.recent.map((row) => `${row.project}:${row.agent.filePath ?? row.agent.id}`)).size;
+  const newestBroken = props.broken[0];
+  const firstRunning = props.running[0];
+  return (
+    <div class="phone-home">
+      <ListLabel count={total}>Waiting on you</ListLabel>
+      {waiting.length === 0
+        ? <RowList><LinkRow href="/approvals" tone="done" title="Nothing waiting on you" sub="Past decisions are in Approvals" /></RowList>
+        : (
+          <RowList>
+            {waiting.map((row) => {
+              const since = waitingSince(row);
+              return (
+                <LinkRow
+                  key={`${row.project}:${row.sessionId}`}
+                  href={approvalHref(row)}
+                  tone="waiting"
+                  title={displayAgentName(row.agentName, row.agentFilePath, row.agentId)}
+                  sub={row.summary || row.prompt || row.project}
+                  end={since !== undefined ? formatRelativeTime(since).replace(' ago', '') : undefined}
+                />
+              );
+            })}
+          </RowList>
+        )}
+      {total > waiting.length && <a class="phone-home-more ui-link" href="/approvals">See all {plural(total, 'approval')}</a>}
+      <ListLabel>Also today</ListLabel>
+      <RowList>
+        {props.broken.length > 0 && (
+          <LinkRow
+            href="/?section=today&view=broken"
+            tone="failed"
+            title={`${plural(props.broken.length, 'broken agent')}`}
+            sub={newestBroken ? `Newest: ${newestBroken.name}` : undefined}
+          />
+        )}
+        {props.quietCount > 0 && <LinkRow href="/?section=today&view=quiet" tone="quiet" title={`${plural(props.quietCount, 'agent')} gone quiet`} />}
+        <LinkRow
+          href="/sessions?status=running"
+          tone="running"
+          title={props.running.length > 0 ? `${props.running.length} running` : 'Nothing running'}
+          sub={firstRunning ? displayAgentName(firstRunning.agent.name, firstRunning.agent.filePath, firstRunning.agent.id) : undefined}
+        />
+        <LinkRow
+          href="/?section=today"
+          tone="done"
+          title={`${plural(props.recent.length, 'run')} by ${plural(agentsRecent, 'agent')}`}
+          sub="Last 24 hours: results, departments, coming up"
+        />
+      </RowList>
+    </div>
+  );
+}
+
 export type HomeView = 'attention' | 'waiting' | 'broken' | 'quiet' | 'running';
 
 const HOME_VIEWS: ReadonlySet<string> = new Set<HomeView>(['attention', 'waiting', 'broken', 'quiet', 'running']);
@@ -1210,7 +1281,13 @@ export default function Home() {
     }
   };
 
-  const [view, setView] = useState<HomeView>('attention');
+  const location = useLocation();
+  const isPhone = useIsPhone();
+  const phoneSummary = isPhone && location.query.section !== 'today';
+  const [view, setView] = useState<HomeView>(() => {
+    const asked = location.query.view;
+    return asked && HOME_VIEWS.has(asked) ? asked as HomeView : 'attention';
+  });
 
   const runs24h = operationalSessions.length;
   // Crashes only, matching the /sessions?status=error filter this stat links to.
@@ -1259,9 +1336,35 @@ export default function Home() {
   const showAttention = view !== 'running' && (!overview || sections.isVisible('attention'));
   const showToday = sections.isVisible('latest');
 
+  if (phoneSummary) {
+    return (
+      <div class="page-home is-phone-summary">
+        <PageHead
+          title="Home"
+          subtitle={subtitle}
+          actions={<CtaButton icon={<Plus aria-hidden="true" strokeWidth={2} />} aria-label="New run" title="Pick an agent to run" onClick={() => openAgentPalette()}>New run</CtaButton>}
+        />
+        <PageWell class="home-well">
+          <PhoneHomeSummary
+            pending={pendingRows}
+            changesets={pendingChangesets.length}
+            broken={broken}
+            quietCount={quiet.length}
+            running={running}
+            recent={operationalSessions}
+          />
+        </PageWell>
+      </div>
+    );
+  }
+
   return (
     <div class="page-home">
-      <PageHead title="Home" subtitle={subtitle} />
+      <PageHead
+        title={isPhone ? 'Today' : 'Home'}
+        subtitle={subtitle}
+        {...(isPhone ? { backHref: '/', backLabel: 'Back to Home' } : {})}
+      />
       <PageTabs
         label="Filter Home"
         cta={(

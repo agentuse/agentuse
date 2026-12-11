@@ -137,7 +137,8 @@
   .app-shell:not([data-desktop="true"]) .page-head .push-bell svg { width: 20px; height: 20px; }
   /* The page's one main action sits in the top bar's corner as a + button. */
   .app-shell:not([data-desktop="true"]) .page-head:has(+ .page-tabs .btn-cta) { padding-right: 56px; }
-  .app-shell:not([data-desktop="true"]) .page-tabs .btn-cta {
+  .app-shell:not([data-desktop="true"]) .page-tabs .btn-cta,
+  .app-shell:not([data-desktop="true"]) .page-tabs .page-tabs-cta > .ui-btn {
     position: absolute;
     top: 8px;
     right: 8px;
@@ -150,7 +151,18 @@
     border-radius: var(--radius-md);
     font-size: 0;
   }
-  .app-shell:not([data-desktop="true"]) .page-tabs .btn-cta svg { width: 20px; height: 20px; }
+  .app-shell:not([data-desktop="true"]) .page-tabs .btn-cta svg,
+  .app-shell:not([data-desktop="true"]) .page-head .btn-cta svg { width: 20px; height: 20px; }
+  .app-shell:not([data-desktop="true"]) .page-head .btn-cta {
+    width: 40px;
+    height: 40px;
+    margin-left: 4px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+    border-radius: var(--radius-md);
+    font-size: 0;
+  }
 
   /* ---------- tabs: one row that scrolls ---------- */
   .app-shell:not([data-desktop="true"]) .page-tabs { min-height: 0; padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
@@ -258,6 +270,94 @@
   .app-shell:not([data-desktop="true"]) .settings-page .settings-nav-item { min-height: 36px; padding: 0 12px; }
   .app-shell:not([data-desktop="true"]) .settings-page .settings-panel { padding: 0; gap: 12px; border: 0; background: transparent; box-shadow: none; }
   .app-shell:not([data-desktop="true"]) .settings-page .settings-group { padding: 16px; }
+
+  /* ---------- home: the summary is its own column ---------- */
+  .app-shell:not([data-desktop="true"]) .page-home.is-phone-summary .home-well { display: block; }
+
+  /* ---------- sessions: one line per run ---------- */
+  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 10px;
+    min-height: 56px;
+    padding: 8px 14px 8px 10px;
+  }
+  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row > .agent-avatar,
+  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row .it-line,
+  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row .result-chips { display: none; }
+  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row > .status-pill {
+    order: -1;
+    flex: none;
+    width: 16px;
+    margin: 0;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    justify-content: center;
+    background: none;
+    border: 0;
+    font-size: 0;
+  }
+  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row > .status-pill .status-pill-glyph { margin: 0; font-size: 12px; }
+  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row-body { flex: 1 1 auto; min-width: 0; gap: 1px; }
+  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row .it-agent-name { font-size: 15px; }
+  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row-meta { font-family: inherit; font-size: var(--font-size-caption); }
+  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row .it-time { flex: none; font-size: var(--font-size-caption); }
+
+  /* ---------- a run: the report alone; the rest folds or moves ---------- */
+  .app-shell:not([data-desktop="true"]) .session-page .session-aside { display: none; }
+  .app-shell:not([data-desktop="true"]) .session-page.is-phone-report .page-tabs.session-tabs { display: none; }
+  .app-shell:not([data-desktop="true"]) .phone-run-details {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+  .app-shell:not([data-desktop="true"]) .phone-run-details > summary {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    font-weight: var(--weight-medium);
+    cursor: pointer;
+  }
+  .app-shell:not([data-desktop="true"]) .phone-run-details[open] > summary { border-bottom: 1px solid var(--line); }
+
+  /* ---------- approvals: just the list ---------- */
+  .app-shell:not([data-desktop="true"]) .appr-aside { display: none; }
+  .app-shell:not([data-desktop="true"]) .appr-cards { gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+  .app-shell:not([data-desktop="true"]) .appr-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 14px 10px 30px;
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .app-shell:not([data-desktop="true"]) .appr-card:first-child { border-top: 0; }
+  .app-shell:not([data-desktop="true"]) .appr-card::before { content: "◆"; position: absolute; top: 12px; left: 11px; color: var(--status-waiting); font-size: 12px; }
+  .app-shell:not([data-desktop="true"]) .appr-card-title { order: -1; margin: 0; font-size: 15px; line-height: 20px; font-weight: var(--weight-medium); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .app-shell:not([data-desktop="true"]) .appr-card-title a { color: var(--ink); border: 0; }
+  .app-shell:not([data-desktop="true"]) .appr-card-title a::after { content: ""; position: absolute; inset: 0; }
+  .app-shell:not([data-desktop="true"]) .appr-card-head { gap: 6px; }
+  .app-shell:not([data-desktop="true"]) .appr-card-head .agent-avatar,
+  .app-shell:not([data-desktop="true"]) .appr-card-where,
+  .app-shell:not([data-desktop="true"]) .appr-card-risk,
+  .app-shell:not([data-desktop="true"]) .appr-card-actions { display: none; }
+  .app-shell:not([data-desktop="true"]) .appr-card-agent { color: var(--dim); font-size: var(--font-size-caption); font-weight: var(--weight-normal); }
+  .app-shell:not([data-desktop="true"]) .appr-card-age { height: auto; padding: 0; background: none; border: 0; font-size: var(--font-size-caption); }
+  .app-shell:not([data-desktop="true"]) .appr-card-age .status-pill-glyph { display: none; }
+  .app-shell:not([data-desktop="true"]) .appr-card-facts { font-size: var(--font-size-micro); }
+
+  /* ---------- agents: following, then ways in ---------- */
+  .app-shell:not([data-desktop="true"]) .agents-page .agents-run,
+  .app-shell:not([data-desktop="true"]) .agents-page .agents-views { display: none; }
+  .app-shell:not([data-desktop="true"]) .agents-page.is-phone-browse .agents-tabs .page-tabs-list,
+  .app-shell:not([data-desktop="true"]) .agents-page.is-phone-browse .agents-tabs .page-tabs-end { display: none; }
+  .app-shell:not([data-desktop="true"]) .agents-page.is-phone-browse .agents-tabs { min-height: 0; padding: 0; border: 0; }
 
   /* ---------- sessions ---------- */
   .app-shell:not([data-desktop="true"]) .sessions-tabs .page-tabs-end { display: none; }

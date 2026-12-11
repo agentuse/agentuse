@@ -10,7 +10,7 @@ import { useScrollspy } from '../hooks/use-scrollspy';
 import { Loading } from '../components/loading';
 import { PushBell } from '../components/push-bell';
 import { PendingApprovalCard, groupPendingByAgent, pendingGroupId } from '../components/pending-approval-card';
-import { AgentAvatar, Card, PageHead, PageTabs, PageWell, StatusPill, type Tone } from '../components/page-chrome';
+import { AgentAvatar, Card, FilterSheet, PageHead, PageTabs, PageWell, StatusPill, type Tone } from '../components/page-chrome';
 import { syncAppBadge } from '../lib/badge';
 import { displayAgentName, formatApprovalTime, formatRelativeTime } from '../lib/format';
 import { pageTitle } from '../lib/brand';
@@ -461,9 +461,14 @@ export default function ApprovalsList() {
     </select>
   );
 
+  // The oldest wait rides in the subtitle too: a phone has no room for the
+  // Right now card beside the list.
   const subtitle = data
-    ? (totalPending > 0 ? `${totalPending} waiting on you` : 'nothing waiting on you')
+    ? (totalPending > 0
+      ? `${totalPending} waiting on you${head.oldestMs !== undefined ? ` · oldest ${formatCompactAge(head.oldestMs)}` : ''}`
+      : 'nothing waiting on you')
     : undefined;
+  const filterCount = (window_ !== '30' ? 1 : 0) + (project ? 1 : 0);
 
   return (
     <div class="page-approvals">
@@ -477,7 +482,7 @@ export default function ApprovalsList() {
           { id: 'after', label: 'After your call', count: data ? settled.length : undefined, tone: 'done' },
           { id: 'agents', label: 'By agent', count: data ? stats.length : undefined, tone: 'neutral' },
         ]}
-        end={<>{periodSwitch}{projectFilter}</>}
+        end={<FilterSheet count={filterCount}>{periodSwitch}{projectFilter}</FilterSheet>}
       />
 
       <PageWell layout={view === 'waiting' && data && totalPending > 0 ? 'aside' : 'single'} class="appr-well">

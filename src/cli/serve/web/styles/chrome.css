@@ -309,6 +309,56 @@ main[tabindex="-1"]:focus,
 .toolbar-drag-region { align-self: stretch; flex: 1; }
 .mobile-tabbar { display: none; }
 
+/* ---------------- phone lists (ListLabel, RowList, LinkRow) ---------------- */
+.section-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 14px 4px 6px;
+  color: var(--dim);
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-semibold, 600);
+}
+.section-label:first-child { margin-top: 2px; }
+.section-label-count { font-family: var(--mono); font-weight: var(--weight-normal); }
+.row-list {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.link-row {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.link-row:first-child { border-top: 0; }
+.link-row:hover { background: var(--chrome); }
+.link-row-mark { flex: none; width: 16px; text-align: center; font-size: 12px; }
+.link-row-mark.tone-running { color: var(--status-running); }
+.link-row-mark.tone-waiting { color: var(--status-waiting); }
+.link-row-mark.tone-failed { color: var(--status-failed); }
+.link-row-mark.tone-done, .link-row-mark.tone-quiet, .link-row-mark.tone-neutral, .link-row-mark.tone-ok { color: var(--dim); }
+.link-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.link-row-title { overflow: hidden; font-size: 15px; line-height: 20px; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.link-row-title.is-wrap { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
+.link-row-sub { overflow: hidden; color: var(--dim); font-size: var(--font-size-caption); line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.link-row-end { flex: none; color: var(--dim); font-family: var(--mono); font-size: var(--font-size-caption); }
+.link-row-chev { flex: none; width: 18px; height: 18px; color: var(--line-strong); }
+.phone-home-more { display: inline-block; margin: 8px 4px 0; font-size: var(--font-size-caption); font-weight: var(--weight-medium); }
+
 /* Filters a phone folds into a sheet (FilterSheet); wide screens lay its
    children out inline, as if the wrapper were not there. */
 .filter-sheet, .filter-sheet-body, .filter-sheet-fields { display: contents; }

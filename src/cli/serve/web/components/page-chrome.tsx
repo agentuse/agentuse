@@ -1,6 +1,6 @@
 import type { ComponentChildren, ComponentProps } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { ArrowLeft, PanelRight, Search, SlidersHorizontal } from 'lucide-preact';
+import { ArrowLeft, ChevronRight, PanelRight, Search, SlidersHorizontal } from 'lucide-preact';
 import { openAgentPalette } from './agent-palette';
 import { usePaneState, togglePane } from '../lib/pane';
 import { useDeveloperDebug } from '../hooks/use-developer-debug';
@@ -198,6 +198,48 @@ export function FilterSheet({ count = 0, children, class: extra }: { count?: num
       </div>
     </div>
   );
+}
+
+/** A small heading over a list on a phone screen (Waiting on you, Browse). */
+export function ListLabel({ children, count }: { children: ComponentChildren; count?: number | undefined }) {
+  return (
+    <h2 class="section-label">
+      <span>{children}</span>
+      {count !== undefined && <span class="section-label-count">{count.toLocaleString()}</span>}
+    </h2>
+  );
+}
+
+/** One line of a phone list: a status mark, a title, a quiet second line, a
+ *  number or time on the right, and a chevron when it opens something. */
+export function LinkRow(props: {
+  href?: string | undefined;
+  onClick?: (() => void) | undefined;
+  tone?: Tone | undefined;
+  title: ComponentChildren;
+  sub?: ComponentChildren;
+  end?: ComponentChildren;
+  /** Let the title run to two lines (an approval's question). */
+  wrap?: boolean | undefined;
+}) {
+  const body = (
+    <>
+      {props.tone && <span class={`link-row-mark tone-${props.tone}`} aria-hidden="true">{TONE_GLYPH[props.tone]}</span>}
+      <span class="link-row-body">
+        <span class={`link-row-title${props.wrap ? ' is-wrap' : ''}`}>{props.title}</span>
+        {props.sub && <span class="link-row-sub">{props.sub}</span>}
+      </span>
+      {props.end !== undefined && props.end !== null && <span class="link-row-end">{props.end}</span>}
+      <ChevronRight class="link-row-chev" aria-hidden="true" strokeWidth={1.7} />
+    </>
+  );
+  return props.href
+    ? <a class="link-row" href={props.href} onClick={props.onClick}>{body}</a>
+    : <button type="button" class="link-row" onClick={props.onClick}>{body}</button>;
+}
+
+export function RowList({ children, class: extra }: { children: ComponentChildren; class?: string | undefined }) {
+  return <div class={`row-list${extra ? ` ${extra}` : ''}`}>{children}</div>;
 }
 
 /** The ink pill for a page's one main action (New run, New agent). */

@@ -15,6 +15,7 @@ import { useSessionsStream } from '../hooks/use-sessions-stream';
 import { useTitle } from '../hooks/use-title';
 import { Loading } from '../components/loading';
 import { PushBell } from '../components/push-bell';
+import { useIsPhone } from '../hooks/use-is-phone';
 import { AgentAvatar, Card, FilterSheet, PageHead, PageTabs, PageWell, StatusPill, type PageTab, type Tone } from '../components/page-chrome';
 import { DashboardSelect, type DashboardSelectOption } from '../components/dashboard-select';
 import { AgentFilterSelect } from '../components/agent-filter-select';
@@ -60,6 +61,8 @@ const MOCK_OPTIONS: DashboardSelectOption[] = [
    pane can take 40% of the window, so the viewport says nothing about the room
    this page actually has. */
 const TWO_PANE_MIN_WIDTH = 900;
+
+const PHONE_STATUS_TABS: ReadonlySet<string> = new Set(['all', 'running', 'suspended']);
 
 export function rowKey(row: Pick<SessionRow, 'project' | 'sessionId'>): string {
   return `${row.project}:${row.sessionId}`;
@@ -623,6 +626,7 @@ export default function SessionsList() {
   // the estimate only has to pick the right side of the threshold on frame one.
   const [pageRef, pageWidth] = useElementWidth((typeof window === 'undefined' ? 1440 : window.innerWidth) - 88);
   const narrow = pageWidth < TWO_PANE_MIN_WIDTH;
+  const isPhone = useIsPhone();
 
   // The input is local so typing stays instant; the URL (and therefore the
   // query the server runs) catches up on a short debounce.
@@ -928,6 +932,10 @@ export default function SessionsList() {
     statusTab('completed', 'Done', counts?.done, 'done'),
     statusTab('idle', 'Idle', counts?.idle, 'neutral'),
   ];
+  // A phone keeps the three views people open most; the other statuses are a
+  // choice in the Filters sheet.
+  const tabsShown = isPhone ? statusTabs.filter((tab) => PHONE_STATUS_TABS.has(tab.id)) : statusTabs;
+  const statusOptions = statusTabs.map((tab) => ({ value: tab.id === 'all' ? '' : tab.id, label: String(tab.label) }));
   const windowOptions = [...WINDOWS, ...(EXTRA_WINDOWS.includes(win) ? [win] : [])]
     .map((value) => ({ value, label: WINDOW_LABELS[value] ?? value }));
 
@@ -958,7 +966,7 @@ export default function SessionsList() {
           <Plus aria-hidden="true" strokeWidth={1.8} />New run
         </a>
       )}
-      tabs={statusTabs}
+      tabs={tabsShown}
       active={statusFilter || 'all'}
       end={windowSelect}
     />
@@ -967,6 +975,7 @@ export default function SessionsList() {
   // Which runs (search, agent, who, order) sit above both panes; what state
   // they ended in is the tab row. They all narrow the same list.
   const sheetFilterCount = [
+    isPhone && !PHONE_STATUS_TABS.has(statusFilter || 'all'),
     followedCount > 0 && !agentFilter && !followingOn,
     win !== defaultWin,
     Boolean(agentFilter),
@@ -1001,6 +1010,14 @@ export default function SessionsList() {
             <a class={`sessions-seg-i${followingOn ? '' : ' is-on'}`} href={withParam({ who: 'all' })} aria-current={followingOn ? undefined : 'true'}>All agents</a>
           </div>
         )}
+        <div class="filter-sheet-only sessions-select">
+          <DashboardSelect
+            ariaLabel="Status"
+            value={statusFilter}
+            options={statusOptions}
+            onChange={(value) => location.route(withParam({ status: value, ...(hasDismissals(value) ? {} : { triage: '' }) }))}
+          />
+        </div>
         <div class="filter-sheet-only">{windowSelect}</div>
         <AgentFilterSelect options={agentOptions} value={agentFilter ?? ''} onChange={commitAgent} />
         <div class="sessions-select sessions-sort">

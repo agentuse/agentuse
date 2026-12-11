@@ -19,6 +19,7 @@ import {
 import { openAgentPalette } from './agent-palette';
 import { useGlobalApprovals } from '../hooks/use-global-approvals';
 import { useMediaQuery } from '../hooks/use-media-query';
+import { PHONE_QUERY } from '../hooks/use-is-phone';
 import { useShellSessions } from '../hooks/use-shell-sessions';
 import { displayAgentName, formatRelativeTime, isRunningStatus, runTone } from '../lib/format';
 import { WORDMARK_SVG } from '../../brand';
@@ -133,7 +134,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
   const pathname = new URL(location.url, 'https://agentuse.local').pathname;
   const currentPage = navigationPageForPath(pathname);
   const isDesktop = typeof window !== 'undefined' && Boolean(window.agentuseDesktop);
-  const isNarrow = useMediaQuery('(max-width: 720px)');
+  const isNarrow = useMediaQuery(PHONE_QUERY);
   // The Mac app keeps its toolbar and sidebar when the window or the browser
   // pane beside it makes the dashboard narrow; only browsers get the drawer.
   const isMobile = isNarrow && !isDesktop;

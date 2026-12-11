@@ -16,7 +16,7 @@ import { DebugPromptButton } from '../components/debug-prompt-button';
 import { AgentRevisionLauncher, AgentRevisionSessionPanel, type AgentRevisionSessionIdentity } from '../components/agent-revision';
 import { ChangesetSessionPanel } from '../components/changeset-session-panel';
 import { SessionMenu } from '../components/session-menu';
-import { Card, FactList, PageHead, PageTabs, PageWell, StatusPill, toneGlyph, type PageTab, type Tone } from '../components/page-chrome';
+import { Card, FactList, LinkRow, PageHead, PageTabs, PageWell, RowList, StatusPill, toneGlyph, type PageTab, type Tone } from '../components/page-chrome';
 import { useDeveloperDebug } from '../hooks/use-developer-debug';
 import { agentDetailHref } from '../lib/links';
 import { McpServersPanel } from '../components/mcp-servers-panel';
@@ -32,6 +32,7 @@ import { writeClipboardText } from '../lib/clipboard';
 import { useApprovalStream } from '../hooks/use-approval-stream';
 import { useGlobalApprovals } from '../hooks/use-global-approvals';
 import { useTitle } from '../hooks/use-title';
+import { useIsPhone } from '../hooks/use-is-phone';
 import { useSmartBack } from '../hooks/use-smart-back';
 import { useNow } from '../hooks/use-now';
 import { activeDuration, type ActiveTiming } from '../../../../session/timing';
@@ -1084,6 +1085,7 @@ export default function SessionDetail() {
   const tab = sessionTabOf(location.query.tab);
   const tabRef = useRef(tab);
   tabRef.current = tab;
+  const isPhone = useIsPhone();
   const showTab = (next: SessionTab) => {
     if (next === tabRef.current) return;
     location.route(sessionTabHref(sessionId, next, { token, project: projectId }), true);
@@ -3272,7 +3274,7 @@ export default function SessionDetail() {
   );
 
   return (
-    <div class={`page-approval-detail session-page is-${mode}${isRevisionSession ? ' is-internal-revision' : ''}`}>
+    <div class={`page-approval-detail session-page is-${mode}${isRevisionSession ? ' is-internal-revision' : ''}${isPhone && tab === 'report' ? ' is-phone-report' : ''}`}>
       <PageHead
         class="is-detail session-header"
         title={<span title={pageAgentLabel}>{pageAgentLabel}</span>}
@@ -3296,6 +3298,23 @@ export default function SessionDetail() {
       <PageWell layout="aside" class="session-well">
         <div class="well-stack session-main">
           {tab === 'report' ? reportView : tab === 'log' ? logCard : filesView}
+          {/* A phone shows the report alone; what supports it folds or moves
+              to its own screen. */}
+          {isPhone && tab === 'report' && (
+            <>
+              <details class="phone-run-details">
+                <summary>Run details</summary>
+                <div class="ui-card-body"><FactList items={runFactItems} /></div>
+              </details>
+              <RowList>
+                <LinkRow
+                  onClick={() => showTab('log')}
+                  title="Log, files and context"
+                  sub={fileCount > 0 ? `${fileCount} ${fileCount === 1 ? 'file' : 'files'} saved` : 'Every step the agent took'}
+                />
+              </RowList>
+            </>
+          )}
         </div>
         <aside class="well-stack session-aside" aria-label="About this run">
           <Card title="This run" class="session-facts-card">
