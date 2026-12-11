@@ -933,7 +933,7 @@ export default function Agents({ project }: { project?: string } = {}) {
       <PageHead
         title="Agents"
         subtitle={subtitle}
-        {...(scoped ? { onBack: () => goBack(new MouseEvent('click')), backLabel: 'All agents' } : {})}
+        {...(scoped ? { backHref: '/agents', onBack: goBack, backLabel: 'All agents' } : {})}
       />
       <PageTabs
         class="agents-tabs"

@@ -287,6 +287,7 @@ main[tabindex="-1"]:focus,
 }
 .app-shell[data-desktop="true"] .app-sidebar { top: 40px; height: calc(100vh - 40px); padding-top: 4px; }
 .app-shell[data-desktop="true"] .app-route { min-height: calc(100vh - 40px - var(--shell-gap)); margin-top: 0; }
+.app-shell[data-native-pane-open="true"] .app-route { margin-right: 6px; }
 .toolbar-button {
   width: 30px;
   height: 30px;
@@ -788,7 +789,10 @@ a.ui-row:hover, button.ui-row:hover, .ui-row.is-clickable:hover { background: va
   .page-search { width: 42px; padding: 0; justify-content: center; }
   .page-tabs { min-height: 0; padding: 12px 16px; flex-wrap: wrap; }
   .page-tabs-sep { display: none; }
-  .page-tabs-list { flex: 1 1 100%; order: 2; }
+  .page-tabs-list { flex: 1 1 100%; order: 2; flex-wrap: wrap; overflow: visible; }
+  .page-tabs-end { flex: 1 1 100%; order: 3; min-width: 0; flex-wrap: wrap; margin-left: 0; }
+  .ui-card-head { flex-wrap: wrap; row-gap: 8px; }
+  .ui-card-title { white-space: nowrap; }
   .page-tab { height: 40px; padding: 0 12px; }
   .btn-cta { height: 42px; padding: 0 16px; }
   .page-well { padding: 16px; }

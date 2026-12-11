@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { DeveloperOnly } from '../components/page-chrome';
 import { useLocation, useRoute } from 'preact-iso';
 import type { ChangesetRecord } from '../../../../agents/changeset-types';
 import {
@@ -401,7 +402,9 @@ export default function ChangesetReview() {
             {proposal?.schedule && (
               <span><span class="draft-meta-key">Runs</span> {proposal.schedule.human}</span>
             )}
-            <span><span class="draft-meta-key">{fromChat ? 'From' : 'Model'}</span> {changeset.authoringModel}</span>
+            {fromChat
+              ? <span><span class="draft-meta-key">From</span> {changeset.authoringModel}</span>
+              : <DeveloperOnly><span><span class="draft-meta-key">Model</span> {changeset.authoringModel}</span></DeveloperOnly>}
             {!fromChat && (
               <span class="changeset-session-id">
                 <span class="draft-meta-key">Session</span>{' '}

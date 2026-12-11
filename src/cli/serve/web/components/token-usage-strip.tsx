@@ -1,4 +1,5 @@
 import type { ApprovalPageInfo } from '../../types';
+import { useDeveloperDebug } from '../hooks/use-developer-debug';
 import { formatTokens } from '../lib/format';
 import { useCountUp } from '../hooks/use-count-up';
 
@@ -101,8 +102,9 @@ export function DraftUsageLine(props: {
    *  reads as a glance and $0.2503 is not a glanceable number. */
   formatUsd?: ((value: number) => string) | undefined;
 }) {
+  const { showDeveloperDebug } = useDeveloperDebug();
   const usage = props.tokenUsage;
-  if (!usage) return null;
+  if (!usage || !showDeveloperDebug) return null;
 
   const context = usage.context;
   const hasLimit = typeof context?.contextLimit === 'number' && context.contextLimit > 0;

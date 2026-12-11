@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { DeveloperOnly } from '../components/page-chrome';
 import { useLocation } from 'preact-iso';
 import {
   discardAgentDraft,
@@ -166,7 +167,7 @@ export default function AgentDraft() {
     <>
       <span><span class="draft-meta-key">Project</span> {draft.projectId}</span>
       {draft.idea?.evidence && <span><span class="draft-meta-key">Evidence</span> {draft.idea.evidence}</span>}
-      <span><span class="draft-meta-key">Creator</span> {draft.authoringModel}</span>
+      <DeveloperOnly><span><span class="draft-meta-key">Creator</span> {draft.authoringModel}</span></DeveloperOnly>
       <span class="draft-meta-skills">
         <span class="draft-meta-key">Skills</span>
         {skillsUsed.map((skill) => <code key={skill}>{skill}</code>)}

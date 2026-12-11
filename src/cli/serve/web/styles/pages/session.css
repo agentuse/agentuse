@@ -289,3 +289,8 @@
   .page-approval-detail.session-page .session-log .transcript-tools { padding-left: 14px; padding-right: 14px; }
   .session-page .session-band-queue { margin-left: 0; }
 }
+
+/* Diagnostic (context) page: one card in a narrow well. */
+.page-session-context .ctx-card { padding: 28px 32px; max-width: none; margin: 0; }
+.page-session-context .ctx-card > header { margin-top: 0; padding-top: 0; }
+@media (max-width: 720px) { .page-session-context .ctx-card { padding: 18px 16px; } }

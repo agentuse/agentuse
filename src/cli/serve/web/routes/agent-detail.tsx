@@ -635,7 +635,7 @@ export default function AgentDetail() {
   if (!data) {
     return (
       <div class="page-agent">
-        <PageHead class="is-detail" title="Agent" search={false} onBack={() => goBack(new MouseEvent('click'))} />
+        <PageHead class="is-detail" title="Agent" search={false} backHref="/agents" onBack={goBack} />
         <PageWell>
           {loading && <Card><Loading label="Loading agent…" /></Card>}
           {error && <Card><div class="empty err">Failed to load agent: {error.message}</div></Card>}
@@ -715,7 +715,7 @@ export default function AgentDetail() {
       {tutorialStep && <div class="first-agent-spotlight-backdrop" aria-hidden="true" />}
       <PageHead
         class="is-detail agent-head"
-        onBack={() => goBack(new MouseEvent('click'))}
+        backHref="/agents" onBack={goBack}
         avatar={data.name}
         title={data.name}
         search={false}

@@ -13,6 +13,7 @@ import { TidyResultView } from '../components/learnings-panel';
 import { agentDetailHref, learningsTidyHref } from '../lib/links';
 import { pageTitle } from '../lib/brand';
 import { InlineError } from '../components/error-banner';
+import { PageHead, PageWell } from '../components/page-chrome';
 import { formatElapsedWithSeconds } from '../lib/format';
 import { useNow } from '../hooks/use-now';
 
@@ -164,12 +165,11 @@ export default function LearningsTidy() {
   const waiting = (shouldStart && !jobId) || (data === null && !error);
 
   return (
-    <div class="page-agents">
-      <main>
-        <a class="back-link" href={backHref}>Back to agent</a>
+    <div class="page-tidy">
+      <PageHead class="is-detail" title="Tidy up learnings" subtitle={agentName(runPath)} backHref={backHref} backLabel="Back to agent" search={false} />
+      <PageWell layout="narrow">
+      <main class="ui-card tidy-card">
         <header>
-          <div class="eyebrow">learnings</div>
-          <h1>Tidy up {agentName(runPath)}</h1>
           <p class="lede">
             Merge what repeats, sharpen what keeps being re-said, retire what is superseded, and make
             the proven rules a permanent part of the agent file.
@@ -217,6 +217,7 @@ export default function LearningsTidy() {
           </p>
         )}
       </main>
+      </PageWell>
     </div>
   );
 }

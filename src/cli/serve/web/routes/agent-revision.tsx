@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { DeveloperOnly } from '../components/page-chrome';
 import { useLocation } from 'preact-iso';
 import type { AgentRevisionRecord } from '../../../../agents/revision';
 import { revisionAcceptsFollowUp } from '../../../../agents/revision-status';
@@ -189,7 +190,7 @@ export default function AgentRevision() {
         </span>
       )}
       <span><span class="draft-meta-key">Agent</span> {revision.targetAgentName}</span>
-      <span><span class="draft-meta-key">Reviser</span> {revision.authoringModel}</span>
+      <DeveloperOnly><span><span class="draft-meta-key">Reviser</span> {revision.authoringModel}</span></DeveloperOnly>
     </>
   );
 

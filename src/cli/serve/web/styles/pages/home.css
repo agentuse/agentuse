@@ -45,9 +45,8 @@
   .page-home .home-cta-label { display: none; }
 }
 @media (max-width: 860px) {
-  .page-home .page-tabs .btn-cta { width: 42px; }
-  .page-home .page-tabs { flex-wrap: nowrap; }
-  .page-home .page-tabs-list { flex: 1 1 auto; order: 0; }
+  .page-home .page-tabs .btn-cta { width: auto; padding: 0 18px; }
+  .page-home .home-cta-label { display: inline; }
 }
 
 /* ---------------- Today ---------------- */

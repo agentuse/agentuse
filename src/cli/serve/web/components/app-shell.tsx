@@ -423,6 +423,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
       data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'}
       data-drawer-open={drawerOpen ? 'true' : 'false'}
       data-pane-open={sidePanelHref ? 'true' : 'false'}
+      data-native-pane-open={isDesktop && browserPane.visible ? 'true' : 'false'}
       style={{ '--app-sidebar-width': `${sidebarWidth}px` }}
     >
       <a class="skip-link" href="#" onClick={skipToContent}>Skip to content</a>

@@ -348,3 +348,9 @@
   .page-agent .agent-schedule-control { flex-wrap: wrap; }
   .page-agent .agent-about-card .fact-list-row { grid-template-columns: 84px minmax(0, 1fr); }
 }
+
+/* Learnings tidy-up: one card in a narrow well. */
+.page-tidy .tidy-card { display: flex; flex-direction: column; gap: 16px; padding: 28px 32px; }
+.page-tidy .tidy-card > header .lede { margin: 0; color: var(--dim); font-size: var(--font-size-supporting); line-height: var(--lh-snug); }
+.page-tidy .tidy-card .empty { margin: 0; padding: 0; font-style: normal; color: var(--dim); }
+@media (max-width: 720px) { .page-tidy .tidy-card { padding: 18px 16px; } }

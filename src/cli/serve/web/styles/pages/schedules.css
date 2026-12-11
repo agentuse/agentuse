@@ -240,7 +240,10 @@
   .sched-note { margin-right: 18px; margin-left: calc(18px + 84px + 18px); }
 }
 @media (max-width: 640px) {
-  .sched-table { --sched-columns: 64px minmax(0, 1fr) auto; }
+  .sched-table { --sched-columns: 64px minmax(0, 1fr); }
+  .sched-actions { grid-column: 2; justify-content: flex-start; }
+  .sched-timeline-body { overflow-x: auto; }
+  .sched-timeline-track { min-width: 760px; }
   .sched-head { display: none; }
   .sched-main { gap: 12px; }
   .sched-last { display: none; }

@@ -3280,7 +3280,7 @@ export default function SessionDetail() {
         avatar={agentLabel}
         {...(isSubagentView && parentLink
           ? { backHref: parentLink, backLabel: `Back to ${parentLabel}` }
-          : { onBack: () => goBack(new MouseEvent('click')), backLabel: 'Back to sessions' })}
+          : { backHref: '/sessions', onBack: goBack, backLabel: 'Back to sessions' })}
         status={<StatusPill tone={pillTone}>{statusText}</StatusPill>}
         actions={headControls()}
         search={false}

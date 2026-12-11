@@ -2,6 +2,7 @@ import type { ComponentChildren, ComponentProps } from 'preact';
 import { ArrowLeft, PanelRight, Search } from 'lucide-preact';
 import { openAgentPalette } from './agent-palette';
 import { usePaneState, togglePane } from '../lib/pane';
+import { useDeveloperDebug } from '../hooks/use-developer-debug';
 
 /**
  * The card shell every page shares (issue: inbox-style redesign). A page is
@@ -34,7 +35,7 @@ export interface PageHeadProps {
   subtitle?: ComponentChildren | undefined;
   /** A back arrow before the title: a link, or a handler. */
   backHref?: string | undefined;
-  onBack?: (() => void) | undefined;
+  onBack?: ((event: MouseEvent) => void) | undefined;
   backLabel?: string | undefined;
   /** An agent's initials tile before the title. */
   avatar?: string | undefined;
@@ -51,7 +52,7 @@ export function PageHead({ title, subtitle, backHref, onBack, backLabel = 'Back'
   return (
     <header class={`page-head${extra ? ` ${extra}` : ''}`}>
       {backHref ? (
-        <a class="page-head-back" href={backHref} aria-label={backLabel} title={backLabel}><ArrowLeft aria-hidden="true" strokeWidth={1.8} /></a>
+        <a class="page-head-back" href={backHref} aria-label={backLabel} title={backLabel} {...(onBack ? { onClick: onBack } : {})}><ArrowLeft aria-hidden="true" strokeWidth={1.8} /></a>
       ) : onBack ? (
         <button type="button" class="page-head-back" aria-label={backLabel} title={backLabel} onClick={onBack}><ArrowLeft aria-hidden="true" strokeWidth={1.8} /></button>
       ) : null}
@@ -253,4 +254,10 @@ export function FactList({ items }: { items: Array<{ label: ComponentChildren; v
       ))}
     </dl>
   );
+}
+
+/** Shown only with Settings > Developer on: model names, tokens and cost. */
+export function DeveloperOnly({ children }: { children: ComponentChildren }) {
+  const { showDeveloperDebug } = useDeveloperDebug();
+  return showDeveloperDebug ? <>{children}</> : null;
 }

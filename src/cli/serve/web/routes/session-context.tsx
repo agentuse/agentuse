@@ -13,6 +13,7 @@ import { formatTokens } from '../lib/format';
 import { pageTitle } from '../lib/brand';
 import { TokenPromptButton } from '../components/token-prompt-button';
 import { InlineError } from '../components/error-banner';
+import { DeveloperOnly, PageHead, PageWell } from '../components/page-chrome';
 import type {
   ContextCorrectionCounts,
   ContextFileRead,
@@ -513,18 +514,15 @@ export default function SessionContext() {
   const usage = measured?.context;
 
   return (
-    // Reuses the session page's shell class so the header, meta grid and
-    // section titles match the page this one is reached from.
-    <div class="page-approval-detail page-session-context">
-      <main>
-        <a class="back-link" href={backHref} onClick={goBack}>Back to session</a>
+    <div class="page-session-context">
+      <PageHead class="is-detail" title="Diagnostic" subtitle={context?.agent.name} backHref={backHref} onBack={goBack} backLabel="Back to session" search={false} />
+      <PageWell layout="narrow">
+      <main class="ui-card ctx-card page-approval-detail">
         {error && <InlineError>Failed to load diagnostics: {error.message}</InlineError>}
         {loading && !context && <Loading label="Loading diagnostics…" />}
         {context && (
           <>
             <header>
-              <div class="eyebrow">{context.agent.name}</div>
-              <h1>Diagnostic</h1>
               <p class="lede">
                 What this run put in the model's context window, and what it did with it.
                 Reconstructed from what the run recorded, so it reflects the prompt as the model
@@ -534,7 +532,7 @@ export default function SessionContext() {
                 <div class="cell"><span class="label">session</span><code>{context.sessionId}</code></div>
                 <div class="cell"><span class="label">agent</span><span class="value">{context.agent.name}</span></div>
                 {context.model && (
-                  <div class="cell"><span class="label">model</span><span class="value">{context.model}</span></div>
+                  <DeveloperOnly><div class="cell"><span class="label">model</span><span class="value">{context.model}</span></div></DeveloperOnly>
                 )}
                 {/* No "opening size" cell: the bar below states it, and the two
                     sat a hundred pixels apart saying the same number. */}
@@ -725,6 +723,7 @@ export default function SessionContext() {
           </>
         )}
       </main>
+      </PageWell>
     </div>
   );
 }
