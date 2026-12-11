@@ -228,8 +228,8 @@ export function renderShellHtml(manifest: WebManifest, options: ShellOptions = {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <title>${escapeHtml(brand ? `${brand} · AgentUse` : "AgentUse")}</title>
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf9">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f5">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141412">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">

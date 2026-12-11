@@ -148,8 +148,8 @@ describe('WebAssets static serving', () => {
     expect(shell).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
     expect(shell).toContain('<meta name="apple-mobile-web-app-capable" content="yes">');
     expect(shell).toContain('<meta name="apple-mobile-web-app-title" content="AgentUse">');
-    expect(shell).toContain('name="theme-color" media="(prefers-color-scheme: dark)" content="#000000"');
-    expect(shell).toContain('name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf9"');
+    expect(shell).toContain('name="theme-color" media="(prefers-color-scheme: dark)" content="#141412"');
+    expect(shell).toContain('name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f5"');
   });
 
   it('brands the shell when a deployment name is configured', () => {
