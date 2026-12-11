@@ -82,6 +82,14 @@ describe('tools snapshot', () => {
     });
   });
 
+  it('keeps passthrough objects open so await_human blocks carry their fields after resume', () => {
+    const snapshot = createToolsSnapshot({ await_human: createAwaitHumanTool() } as any);
+    const schema = snapshot.tools[0].inputSchema as any;
+
+    expect(schema.properties.blocks.items.additionalProperties).toBe(true);
+    expect(schema.additionalProperties).toBe(false);
+  });
+
   it('preserves optional-field guidance and constraints across resume', () => {
     const current = { await_human: createAwaitHumanTool() } as any;
     const snapshot = createToolsSnapshot(current);

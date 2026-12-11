@@ -104,7 +104,7 @@ function zodToJsonSchema(schema: any): JsonSchema | undefined {
         type: 'object',
         properties,
         ...(required.length > 0 && { required }),
-        additionalProperties: false
+        additionalProperties: schema._def.unknownKeys === 'passthrough'
       });
     }
     case 'ZodUnion': {
