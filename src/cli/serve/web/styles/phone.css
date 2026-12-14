@@ -124,9 +124,10 @@
 
   /* ---------- page head: the top bar ---------- */
   .app-shell:not([data-desktop="true"]) .page-head {
-    min-height: 56px;
-    padding: 6px 6px 6px 16px;
+    min-height: 60px;
+    padding: 8px 6px 6px 16px;
     gap: 2px;
+    border-bottom: 0;
   }
   .app-shell:not([data-desktop="true"]) .page-head-back {
     width: 44px;
@@ -142,21 +143,21 @@
     flex-wrap: nowrap;
     align-items: flex-start;
     gap: 0;
-    font-size: 19px;
-    line-height: 24px;
+    font-size: 22px;
+    line-height: 28px;
   }
   .app-shell:not([data-desktop="true"]) .page-head-name,
-  .app-shell:not([data-desktop="true"]) .page-head:not(.is-detail) .page-head-name { max-width: 100%; color: var(--ink); font-weight: var(--weight-semibold, 600); }
+  .app-shell:not([data-desktop="true"]) .page-head:not(.is-detail) .page-head-name { max-width: 100%; color: var(--ink); font-weight: var(--weight-bold); }
   .app-shell:not([data-desktop="true"]) .page-head-dot { display: none; }
   .app-shell:not([data-desktop="true"]) .page-head-meta { max-width: 100%; }
   .app-shell:not([data-desktop="true"]) .page-head-sub,
   .app-shell:not([data-desktop="true"]) .page-head.is-detail .page-head-sub {
     max-width: 100%;
     overflow: hidden;
-    color: var(--dim);
+    color: var(--muted);
     font-size: var(--font-size-caption);
     font-weight: var(--weight-normal);
-    line-height: 16px;
+    line-height: 18px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -177,31 +178,35 @@
   .app-shell:not([data-desktop="true"]) .page-head .push-bell { width: 44px; height: 44px; border: 0; background: transparent; color: var(--ink); }
   .app-shell:not([data-desktop="true"]) .page-head .push-bell svg { width: 20px; height: 20px; }
   /* The page's one main action sits in the top bar's corner as a + button. */
-  .app-shell:not([data-desktop="true"]) .page-head:has(+ .page-tabs .btn-cta) { padding-right: 56px; }
+  .app-shell:not([data-desktop="true"]) .page-head:has(+ .page-tabs .btn-cta) { padding-right: 50px; }
   .app-shell:not([data-desktop="true"]) .page-tabs .btn-cta,
   .app-shell:not([data-desktop="true"]) .page-tabs .page-tabs-cta > .ui-btn {
     position: absolute;
     top: 8px;
-    right: 8px;
+    right: 6px;
     z-index: 2;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     justify-content: center;
     gap: 0;
+    border: 0;
     border-radius: var(--radius-md);
+    background: transparent;
     font-size: 0;
   }
   .app-shell:not([data-desktop="true"]) .page-tabs .btn-cta svg,
   .app-shell:not([data-desktop="true"]) .page-head .btn-cta svg { width: 20px; height: 20px; }
   .app-shell:not([data-desktop="true"]) .page-head .btn-cta {
-    width: 40px;
-    height: 40px;
-    margin-left: 4px;
+    width: 44px;
+    height: 44px;
+    margin-left: 0;
     padding: 0;
     justify-content: center;
     gap: 0;
+    border: 0;
     border-radius: var(--radius-md);
+    background: transparent;
     font-size: 0;
   }
 
@@ -217,12 +222,12 @@
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .app-shell:not([data-desktop="true"]) .page-tab { height: 36px; padding: 0 12px; }
+  .app-shell:not([data-desktop="true"]) .page-tab { height: 32px; padding: 0 12px; }
   .app-shell:not([data-desktop="true"]) .page-tabs-end { flex: 1 1 100%; order: 1; }
 
   /* ---------- the well and its cards ---------- */
-  .app-shell:not([data-desktop="true"]) .page-well { padding: 12px; gap: 12px; }
-  .app-shell:not([data-desktop="true"]) .ui-row, .app-shell:not([data-desktop="true"]) .ui-card-head, .app-shell:not([data-desktop="true"]) .ui-section-label { padding-left: 14px; padding-right: 14px; }
+  .app-shell:not([data-desktop="true"]) .page-well { padding: 4px 8px 12px; gap: 10px; }
+  .app-shell:not([data-desktop="true"]) .ui-row, .app-shell:not([data-desktop="true"]) .ui-card-head, .app-shell:not([data-desktop="true"]) .ui-section-label { padding-left: 12px; padding-right: 12px; }
 
   /* ---------- filters sheet ---------- */
   .app-shell:not([data-desktop="true"]) .filter-sheet { display: block; flex: none; }
@@ -230,15 +235,14 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 40px;
+    height: 36px;
     padding: 0 12px;
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--ink);
+    background: transparent;
+    color: var(--dim);
     font: inherit;
     font-size: var(--font-size-caption);
-    font-weight: var(--weight-medium);
     cursor: pointer;
   }
   .app-shell:not([data-desktop="true"]) .filter-sheet-toggle svg { width: 16px; height: 16px; }
@@ -315,54 +319,29 @@
   /* ---------- home: the summary is its own column ---------- */
   .app-shell:not([data-desktop="true"]) .page-home.is-phone-summary .home-well { display: block; }
 
-  /* ---------- sessions: one line per run ---------- */
-  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 10px;
-    min-height: 56px;
-    padding: 8px 14px 8px 10px;
-  }
-  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row > .agent-avatar,
+  /* ---------- sessions: the agent over its run, one row each ---------- */
+  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row { min-height: 52px; padding: 8px 12px; }
   .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row .it-line,
   .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row .result-chips { display: none; }
-  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row > .status-pill {
-    order: -1;
-    flex: none;
-    width: 16px;
-    margin: 0;
-    min-width: 0;
-    height: auto;
-    padding: 0;
-    justify-content: center;
-    background: none;
-    border: 0;
-    font-size: 0;
-  }
-  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row > .status-pill .status-pill-glyph { margin: 0; font-size: 12px; }
-  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row-body { flex: 1 1 auto; min-width: 0; gap: 1px; }
   .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row .it-agent-name { font-size: 15px; }
-  .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row-meta { font-family: inherit; font-size: var(--font-size-caption); }
   .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row .it-time { flex: none; font-size: var(--font-size-caption); }
 
   /* ---------- a run: the report alone; the rest folds or moves ---------- */
   .app-shell:not([data-desktop="true"]) .session-page .session-aside { display: none; }
   .app-shell:not([data-desktop="true"]) .session-page.is-phone-report .page-tabs.session-tabs { display: none; }
   .app-shell:not([data-desktop="true"]) .phone-run-details {
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    background: var(--surface);
+    border-radius: var(--radius);
+    background: var(--panel);
   }
   .app-shell:not([data-desktop="true"]) .phone-run-details > summary {
-    min-height: 48px;
+    min-height: 44px;
     display: flex;
     align-items: center;
-    padding: 0 14px;
+    padding: 0 12px;
+    font-size: var(--font-size-caption);
     font-weight: var(--weight-medium);
     cursor: pointer;
   }
-  .app-shell:not([data-desktop="true"]) .phone-run-details[open] > summary { border-bottom: 1px solid var(--line); }
 
   /* ---------- agents: following, then ways in ---------- */
   .app-shell:not([data-desktop="true"]) .agents-page .agents-run,

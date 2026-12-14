@@ -306,21 +306,20 @@ main[tabindex="-1"]:focus,
 /* ---------------- phone lists (ListLabel, RowList, LinkRow) ---------------- */
 .section-label {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  margin: 14px 4px 6px;
-  color: var(--dim);
+  min-height: 32px;
+  margin: 10px 0 2px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
   font-size: var(--font-size-caption);
-  font-weight: var(--weight-semibold, 600);
+  font-weight: var(--weight-medium);
 }
-.section-label:first-child { margin-top: 2px; }
-.section-label-count { font-family: var(--mono); font-weight: var(--weight-normal); }
-.row-list {
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
+.section-label:first-child { margin-top: 0; }
+.section-label-count { color: var(--muted); font-weight: var(--weight-normal); font-variant-numeric: tabular-nums; }
+.row-list { display: flex; flex-direction: column; }
 .link-row {
   width: 100%;
   min-height: 52px;
@@ -330,7 +329,7 @@ main[tabindex="-1"]:focus,
   padding: 8px 12px;
   box-sizing: border-box;
   border: 0;
-  border-top: 1px solid var(--line);
+  border-radius: var(--radius);
   background: none;
   color: var(--ink);
   font: inherit;
@@ -338,20 +337,14 @@ main[tabindex="-1"]:focus,
   text-decoration: none;
   cursor: pointer;
 }
-.link-row:first-child { border-top: 0; }
-.link-row:hover { background: var(--chrome); }
-.link-row-mark { flex: none; width: 16px; text-align: center; font-size: 12px; }
-.link-row-mark.tone-running { color: var(--status-running); }
-.link-row-mark.tone-waiting { color: var(--status-waiting); }
-.link-row-mark.tone-failed { color: var(--status-failed); }
-.link-row-mark.tone-done, .link-row-mark.tone-quiet, .link-row-mark.tone-neutral, .link-row-mark.tone-ok { color: var(--dim); }
+.link-row:hover { background: var(--panel); }
 .link-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .link-row-title { overflow: hidden; font-size: 15px; line-height: 20px; font-weight: var(--weight-medium); text-overflow: ellipsis; white-space: nowrap; }
 .link-row-title.is-wrap { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
-.link-row-sub { overflow: hidden; color: var(--dim); font-size: var(--font-size-caption); line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
-.link-row-end { flex: none; color: var(--dim); font-family: var(--mono); font-size: var(--font-size-caption); }
+.link-row-sub { overflow: hidden; color: var(--muted); font-size: var(--font-size-caption); line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.link-row-end { flex: none; color: var(--muted); font-size: var(--font-size-caption); font-variant-numeric: tabular-nums; }
 .link-row-chev { flex: none; width: 18px; height: 18px; color: var(--line-strong); }
-.phone-home-more { display: inline-block; margin: 8px 4px 0; font-size: var(--font-size-caption); font-weight: var(--weight-medium); }
+.phone-home-more { display: inline-block; margin: 4px 12px 0; color: var(--muted); font-size: var(--font-size-caption); }
 
 /* Filters a phone folds into a sheet (FilterSheet); wide screens lay its
    children out inline, as if the wrapper were not there. */
