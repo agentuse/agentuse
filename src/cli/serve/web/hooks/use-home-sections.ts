@@ -22,9 +22,10 @@ export type HomeSectionId = (typeof HOME_SECTIONS)[number]['id'];
 
 const STORAGE_KEY = 'agentuse-home-hidden-sections';
 const CHANGE_EVENT = 'agentuse-home-hidden-sections-change';
-/** Every section ships visible: the calm-console home caps the feed at a few
- *  rows in its side column, so it no longer needs to hide by default. */
-const DEFAULT_HIDDEN: readonly HomeSectionId[] = [];
+/** Home opens on what needs you and today's runs. The rest repeats a page of
+ *  its own (Schedules, Sessions, the department list), so it starts hidden and
+ *  Settings turns it on. */
+const DEFAULT_HIDDEN: readonly HomeSectionId[] = ['results', 'coming-up', 'feed', 'projects'];
 
 const VALID_IDS = new Set<string>(HOME_SECTIONS.map((s) => s.id));
 

@@ -122,7 +122,7 @@
 .page-home .home-section-count { color: var(--muted); font-size: var(--font-size-caption); font-weight: var(--weight-normal); font-variant-numeric: tabular-nums; }
 .page-home .ui-section-label .ui-section-note { color: var(--muted); font-size: var(--font-size-micro); font-weight: var(--weight-normal); }
 .page-home .home-section-action { margin-left: auto; display: inline-flex; align-items: center; font-weight: var(--weight-normal); }
-.page-home .home-section-link { color: var(--muted); font-size: var(--font-size-micro); }
+.page-home .home-section-link { padding: 0; border: 0; background: none; color: var(--spot); font: inherit; font-size: var(--font-size-micro); cursor: pointer; }
 .page-home .home-section-link:hover { color: var(--ink); }
 .page-home .ui-section-label + .ui-section-label { display: none; }
 .page-home .pending-rows { display: block; }
@@ -410,6 +410,139 @@
 .page-home .project-row-running { color: var(--status-running); }
 .page-home .project-row-failed { color: var(--status-failed); }
 .page-home .proj-default { margin-left: 8px; }
+
+/* ---------------- wide screens: one column, one line per row ---------------- */
+@media (min-width: 721px) {
+  .page-home .home-well {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .page-home .home-well > * { min-width: 0; }
+  /* The bands name and count each group; the rest is one click away. */
+  .page-home .home-attention .ui-section-note,
+  .page-home .home-attention .pending-rows > .pending-more,
+  .page-home .home-attention > .home-card-foot,
+  .page-home .home-attention .pending-row-tag:not(.alert) { display: none; }
+  .page-home .home-section-action { gap: 14px; }
+  .page-home .ui-section-label .attn-bulk:not(.is-armed):not(.is-busy) { display: none; }
+  .page-home .ui-section-label:hover .attn-bulk,
+  .page-home .ui-section-label:focus-within .attn-bulk { display: inline-flex; }
+  .page-home .home-today .ui-section-note { color: var(--muted); }
+  .page-home .today-row { gap: 10px; min-height: 40px; padding: 4px 12px; }
+  .page-home .today-row > .tone-icon { flex: none; }
+
+  /* An ask: icon, the question, its agent, anything folded, how long. */
+  .page-home .home-attention .pending-agent-group {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 10px;
+    min-height: 40px;
+    padding: 4px 64px 4px 12px;
+  }
+  .page-home .home-attention .pending-agent-group > .tone-icon { flex: none; margin: 0; }
+  .page-home .home-attention .pending-agent-group > a.pending-row {
+    display: flex;
+    flex: 1 1 0;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+  }
+  .page-home .home-attention .pending-agent-group > a.pending-row .pending-row-text {
+    order: 1;
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .page-home .home-attention .pending-agent-group > a.pending-row .pending-row-agent { order: 2; flex: 0 0 auto; max-width: 30%; }
+  .page-home .home-attention .pending-agent-group > a.pending-row .pending-row-age {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    line-height: 20px;
+  }
+  .page-home .home-attention .pending-agent-meta { flex: none; margin: 0; flex-wrap: nowrap; }
+  .page-home .home-attention .pending-agent-toggle { color: var(--muted); font-size: var(--font-size-micro); white-space: nowrap; }
+  .page-home .home-attention .pending-agent-meta .attn-bulk:not(.is-armed):not(.is-busy) { display: none; }
+  .page-home .home-attention .pending-agent-group:hover .attn-bulk,
+  .page-home .home-attention .pending-agent-group:focus-within .attn-bulk { display: inline-flex; }
+  .page-home .home-attention .pending-agent-meta:has(.is-armed, .is-busy) { flex-basis: 100%; padding: 4px 0 4px 26px; }
+  .page-home .home-attention .pending-older { flex-basis: 100%; padding: 0 0 4px 26px; }
+
+  /* A broken, stranded or quiet agent: icon, name, what happened, when. What
+     you can do about it shows when the row is pointed at or focused. */
+  .page-home .attn-row { align-items: center; min-height: 40px; padding: 4px 12px; }
+  .page-home .attn-row:hover,
+  .page-home .attn-row:focus-within { background: var(--panel); }
+  .page-home .attn-row-body {
+    display: grid;
+    grid-template-columns: 16px fit-content(40%) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 10px;
+  }
+  .page-home .attn-row-head { display: contents; }
+  .page-home .attn-row-head .status-pill { grid-column: 1; grid-row: 1; }
+  .page-home .attn-row-name { grid-column: 2; grid-row: 1; }
+  .page-home .attn-row-time { grid-column: 4; grid-row: 1; margin: 0; }
+  .page-home .attn-row-meta { display: none; }
+  .page-home .attn-row-text {
+    grid-column: 3;
+    grid-row: 1;
+    display: block;
+    padding: 0;
+    overflow: hidden;
+    color: var(--muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .page-home .attn-row-actions {
+    position: absolute;
+    top: 50%;
+    right: 8px;
+    z-index: 1;
+    flex-wrap: nowrap;
+    margin: 0;
+    padding: 4px 4px 4px 28px;
+    background: linear-gradient(to right, transparent, var(--panel) 24px);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-50%);
+  }
+  .page-home .attn-row:hover .attn-row-actions,
+  .page-home .attn-row:focus-within .attn-row-actions,
+  .page-home .attn-row:has(.attn-bulk.is-armed, .attn-bulk.is-busy) .attn-row-actions { opacity: 1; pointer-events: auto; }
+  .page-home .attn-row-actions .pace-strip { margin-right: 0; }
+}
+/* No pointer to hover with: the actions take a line of their own. */
+@media (min-width: 721px) and (hover: none) {
+  .page-home .attn-row-actions {
+    position: static;
+    grid-column: 2 / -1;
+    flex-wrap: wrap;
+    padding: 4px 0;
+    background: none;
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+  .page-home .home-attention .pending-agent-meta .attn-bulk:not(.is-armed):not(.is-busy),
+  .page-home .ui-section-label .attn-bulk:not(.is-armed):not(.is-busy) { display: inline-flex; }
+}
+/* Phone: a band with actions wraps them under its name. */
+@media (max-width: 720px) {
+  .page-home h3.ui-section-label { flex-wrap: wrap; height: auto; min-height: 36px; padding-block: 6px; row-gap: 6px; }
+  .page-home .home-attention .ui-section-note { display: none; }
+  .page-home .home-section-action { flex-wrap: wrap; justify-content: flex-end; gap: 6px 14px; }
+  .page-home .home-section-link { white-space: nowrap; }
+  .page-home .home-today .ui-section-note { order: 3; flex-basis: 100%; }
+}
 
 /* ---------------- narrow ---------------- */
 @media (max-width: 860px) {

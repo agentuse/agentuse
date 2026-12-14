@@ -353,7 +353,7 @@ function ResumeButton(props: { onResume: () => Promise<void> }) {
 
 /** Reviews shown before the tail folds. Twenty-plus open reviews is a real
  * state; the reviewer needs the latest few on screen, not all of them. */
-const PENDING_ROWS = 8;
+const PENDING_ROWS = 4;
 
 /** Recent-activity rows shown on Home; the full stream lives on /sessions. */
 const FEED_LIMIT = 6;
@@ -421,7 +421,7 @@ function PhoneHomeSummary(props: {
           href="/?section=today"
           tone="done"
           title={`${plural(props.recent.length, 'run')} by ${plural(agentsRecent, 'agent')}`}
-          sub="Last 24 hours: results, departments, coming up"
+          sub="Last 24 hours, by department"
         />
       </RowList>
     </div>
@@ -432,12 +432,12 @@ export type HomeView = 'attention' | 'waiting' | 'broken' | 'quiet' | 'running';
 
 const HOME_VIEWS: ReadonlySet<string> = new Set<HomeView>(['attention', 'waiting', 'broken', 'quiet', 'running']);
 
-function SectionLabel(props: { tone: Tone; label: string; count: number; note?: ComponentChildren; action?: ComponentChildren; id?: string }) {
+function SectionLabel(props: { tone: Tone; label: string; count?: number; note?: ComponentChildren; action?: ComponentChildren; id?: string }) {
   return (
     <h3 id={props.id} class="ui-section-label">
       <ToneIcon tone={props.tone} />
       {props.label}
-      <span class="home-section-count">{props.count}</span>
+      {props.count !== undefined && <span class="home-section-count">{props.count}</span>}
       {props.note && <span class="ui-section-note">{props.note}</span>}
       {props.action && <span class="home-section-action">{props.action}</span>}
     </h3>
@@ -568,7 +568,14 @@ function AttentionCard(props: {
             label="Broken"
             count={broken.length}
             note={pausedCount > 0 ? `${plural(pausedCount, 'schedule')} paused` : undefined}
-            action={dismissAll}
+            action={<>
+              {dismissAll}
+              {broken.length > ATTENTION_ROWS && (
+                <button type="button" class="home-section-link" aria-expanded={brokenOpen} onClick={() => setBrokenOpen((on) => !on)}>
+                  {brokenOpen ? 'Show fewer' : `See all ${broken.length}`}
+                </button>
+              )}
+            </>}
           />
           {shownBroken.map((agent) => (
             <BrokenAgentRow
@@ -587,11 +594,6 @@ function AttentionCard(props: {
               </>}
             />
           ))}
-          {broken.length > ATTENTION_ROWS && (
-            <button type="button" class="attn-more pending-more" onClick={() => setBrokenOpen((on) => !on)}>
-              {brokenOpen ? 'show fewer' : `show all ${broken.length} broken agents →`}
-            </button>
-          )}
         </>
       )}
       {show.broken && shownStranded.length > 0 && (
@@ -735,13 +737,6 @@ function needsCount(needs: ProjectNeeds | undefined): number {
   return needs.gates.length + needs.changesets.length + needs.broken.length + needs.quiet.length + needs.stranded.length;
 }
 
-function NeedsPill(props: { needs: ProjectNeeds | undefined }) {
-  const count = needsCount(props.needs);
-  if (count === 0) return null;
-  const asks = props.needs!.gates.length + props.needs!.changesets.length > 0;
-  return <StatusPill tone={asks ? 'waiting' : 'failed'}>{count} {count === 1 ? 'needs' : 'need'} you</StatusPill>;
-}
-
 function TodayCard(props: {
   groups: TodayGroup[];
   headlines: Map<string, string>;
@@ -752,19 +747,19 @@ function TodayCard(props: {
   /** The 24-hour run tally under the list. */
   pulse: ComponentChildren;
 }) {
-  const agentCount = props.groups.reduce((sum, group) => sum + group.agents.length, 0);
-  const runs = props.groups.reduce((sum, group) => sum + group.runs, 0);
   return (
-    <Card
-      class="home-today"
-      title="Today"
-      count={agentCount > 0 ? plural(agentCount, 'agent') : undefined}
-      meta={runs > 0 ? plural(runs, 'run') : undefined}
-    >
+    <Card class="home-today">
+      <SectionLabel
+        tone="done"
+        label="Today"
+        note={props.pulse}
+        action={<a class="home-section-link" href="/sessions">All sessions</a>}
+      />
       {props.groups.length === 0
         ? (props.loading ? <Loading label="Loading today…" /> : <div class="home-empty">Nothing has run today yet.</div>)
         : props.groups.map((group) => {
           const on = group.project === props.selected;
+          const needs = needsCount(props.needs.get(group.project));
           return (
             <button
               key={group.project}
@@ -774,24 +769,15 @@ function TodayCard(props: {
               aria-controls="home-detail"
               onClick={() => props.onSelect(group.project)}
             >
-              <AgentAvatar name={group.name} />
-              <span class="today-row-body">
-                <span class="today-row-top">
-                  <span class="today-row-project">{group.name}</span>
-                  <NeedsPill needs={props.needs.get(group.project)} />
-                </span>
-                <span class="today-row-headline">{props.headlines.get(group.project)}</span>
-                <span class="today-row-agents">
-                  {group.agents.map((agent) => `${agent.name} ${agent.runs}`).join(' · ')}
-                </span>
+              <ToneIcon tone="done" />
+              <span class="today-row-project">{group.name}</span>
+              <span class="today-row-headline">
+                {props.headlines.get(group.project)}
+                {needs > 0 && ` · ${needs} ${needs === 1 ? 'needs' : 'need'} you`}
               </span>
             </button>
           );
         })}
-      <footer class="home-card-foot">
-        <span class="home-pulse">{props.pulse}</span>
-        <a class="ui-link" href="/sessions">All sessions →</a>
-      </footer>
     </Card>
   );
 }
@@ -1263,8 +1249,11 @@ export default function Home() {
     () => new Map(todayGroups.map((group) => [group.project, todayHeadline(group, metricsToday.get(group.project) ?? [])])),
     [todayGroups, metricsToday],
   );
+  const isPhone = useIsPhone();
   const [picked, setPicked] = useState<string | undefined>(undefined);
-  const selected = todayGroups.find((group) => group.project === picked) ?? todayGroups[0];
+  // A wide screen opens a department's day only when asked, so Home stays one
+  // short list; the phone's Today view is that day, so it opens on the first.
+  const selected = todayGroups.find((group) => group.project === picked) ?? (isPhone ? todayGroups[0] : undefined);
   const detailYesterday = useMemo(
     () => selected ? aggregateMetricRange(metricRows.data, { from: startOfDay(dayStart - 1), to: dayStart, projectId: selected.project }) : [],
     [selected?.project, metricRows.data, dayStart],
@@ -1279,15 +1268,14 @@ export default function Home() {
   );
   const detailRef = useRef<HTMLDivElement>(null);
   const pick = (project: string) => {
+    // A second click on the open department closes it again.
+    if (!isPhone && project === selected?.project) { setPicked(undefined); return; }
     setPicked(project);
-    // Stacked (one column), the detail sits below the lists: bring it into view.
-    if (window.matchMedia('(max-width: 1100px)').matches) {
-      requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    }
+    // The detail sits below the list: bring it into view.
+    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
   };
 
   const location = useLocation();
-  const isPhone = useIsPhone();
   const phoneSummary = isPhone && location.query.section !== 'today';
   const [view, setView] = useState<HomeView>(() => {
     const asked = location.query.view;
@@ -1310,7 +1298,7 @@ export default function Home() {
     : 'No runs in the last 24 hours';
 
   const subtitle = attentionTotal > 0
-    ? `${attentionTotal} need${attentionTotal === 1 ? 's' : ''} attention`
+    ? `${attentionTotal} need${attentionTotal === 1 ? 's' : ''} you`
     : waiting.length > 0
       ? `${plural(waiting.length, 'session')} ${allWaitingResuming ? 'resuming' : 'suspended'}`
       : 'Nothing needs you';
@@ -1341,13 +1329,15 @@ export default function Home() {
   const showAttention = view !== 'running' && (!overview || sections.isVisible('attention'));
   const showToday = sections.isVisible('latest');
 
+  const newRun = <CtaButton icon={<Plus aria-hidden="true" strokeWidth={2} />} aria-label="New run" title="Pick an agent to run" onClick={() => openAgentPalette()}>New run</CtaButton>;
+
   if (phoneSummary) {
     return (
       <div class="page-home is-phone-summary">
         <PageHead
           title="Home"
           subtitle={subtitle}
-          actions={<CtaButton icon={<Plus aria-hidden="true" strokeWidth={2} />} aria-label="New run" title="Pick an agent to run" onClick={() => openAgentPalette()}>New run</CtaButton>}
+          actions={newRun}
         />
         <PageWell class="home-well">
           <PhoneHomeSummary
@@ -1369,19 +1359,19 @@ export default function Home() {
         title={isPhone ? 'Today' : 'Home'}
         subtitle={subtitle}
         {...(isPhone ? { backHref: '/', backLabel: 'Back to Home' } : {})}
+        actions={newRun}
       />
-      <PageTabs
-        label="Filter Home"
-        cta={(
-          <CtaButton icon={<Plus aria-hidden="true" strokeWidth={2} />} aria-label="New run" title="Pick an agent to run" onClick={() => openAgentPalette()}>
-            <span class="home-cta-label">New run</span>
-          </CtaButton>
-        )}
-        tabs={tabs}
-        active={view}
-        onSelect={(id) => { if (HOME_VIEWS.has(id)) setView(id as HomeView); }}
-      />
-      <PageWell layout="split" class="home-well">
+      {/* The bands below already name and count each group, so a wide screen
+          has no filter row; the phone's Today view keeps it to switch lists. */}
+      {(isPhone || !overview) && (
+        <PageTabs
+          label="Filter Home"
+          tabs={tabs}
+          active={view}
+          onSelect={(id) => { if (HOME_VIEWS.has(id)) setView(id as HomeView); }}
+        />
+      )}
+      <PageWell class="home-well">
         {((previewRequested && data) || data?.update || error || liveHome.error || (changesetReviews.data?.errors.length ?? 0) > 0) && (
           <div class="home-notices">
             {(previewRequested && data)
