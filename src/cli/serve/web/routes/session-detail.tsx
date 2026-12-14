@@ -16,7 +16,8 @@ import { DebugPromptButton } from '../components/debug-prompt-button';
 import { AgentRevisionLauncher, AgentRevisionSessionPanel, type AgentRevisionSessionIdentity } from '../components/agent-revision';
 import { ChangesetSessionPanel } from '../components/changeset-session-panel';
 import { SessionMenu } from '../components/session-menu';
-import { Card, FactList, LinkRow, PageHead, PageTabs, PageWell, RowList, StatusPill, toneGlyph, type PageTab, type Tone } from '../components/page-chrome';
+import { Card, FactList, LinkRow, PageHead, PageTabs, PageWell, RowList, StatusPill, ToneIcon, type PageTab, type Tone } from '../components/page-chrome';
+import { isPanelView } from '../lib/side-panel';
 import { useDeveloperDebug } from '../hooks/use-developer-debug';
 import { agentDetailHref } from '../lib/links';
 import { McpServersPanel } from '../components/mcp-servers-panel';
@@ -2873,7 +2874,9 @@ export default function SessionDetail() {
   });
   const wrappingUp = mode === 'working' && approval.sessionStatus === 'running' && approval.executionBudget?.noticeDeliveredAt !== undefined;
   const statusText = wrappingUp ? 'Wrapping up' : statusWord;
-  const pillTone = sessionStatusTone(statusTone, expired);
+  // A run that stopped before reporting is unfinished, not broken: the dashed
+  // ring the lists use for it, instead of the failed mark.
+  const pillTone: Tone = statusWord === 'Incomplete' && !expired ? 'incomplete' : sessionStatusTone(statusTone, expired);
   const budgetNote = budgetLabel(approval.sessionStatus, approval.errorCode, approval.executionBudget);
   const cardLabel = nowCardLabel({
     mode,
@@ -3185,7 +3188,7 @@ export default function SessionDetail() {
         )}
         {shownSteps.map((step) => (
           <li key={step.id} class={`session-step tone-${step.tone}`}>
-            <span class="session-step-glyph" aria-hidden="true">{toneGlyph(step.tone)}</span>
+            <ToneIcon tone={step.tone} />
             <span class="session-step-label" title={step.label}>{step.label}</span>
             {step.time && <span class="session-step-time">{step.time}</span>}
           </li>
@@ -3274,7 +3277,7 @@ export default function SessionDetail() {
   );
 
   return (
-    <div class={`page-approval-detail session-page is-${mode}${isRevisionSession ? ' is-internal-revision' : ''}${isPhone && tab === 'report' ? ' is-phone-report' : ''}`}>
+    <div class={`page-approval-detail session-page is-${mode}${isRevisionSession ? ' is-internal-revision' : ''}${isPhone && tab === 'report' ? ' is-phone-report' : ''}${isPanelView() ? ' is-panel' : ''}`}>
       <PageHead
         class="is-detail session-header"
         title={<span title={pageAgentLabel}>{pageAgentLabel}</span>}

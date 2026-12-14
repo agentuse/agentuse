@@ -7,9 +7,9 @@
   container: session-page / inline-size;
   padding-bottom: 0;
 }
-.page-approval-detail.session-page main.page-well { width: auto; margin: 0; padding: 24px; }
+.page-approval-detail.session-page main.page-well { width: auto; margin: 0; padding: 8px 16px 24px; }
 .page-approval-detail.session-page header:not(.topbar) { margin: 0; }
-.page-approval-detail.session-page .page-head-title { margin: 0; font-size: 26px; }
+.page-approval-detail.session-page .page-head-title { margin: 0; font-size: var(--font-size-supporting); }
 .page-approval-detail.session-page .page-head a:not(.page-head-back),
 .page-approval-detail.session-page .page-tabs a,
 .page-approval-detail.session-page .ui-card-head a { border-bottom: 0; }
@@ -20,57 +20,61 @@
 .page-approval-detail.session-page .page-icon-button {
   min-height: 0;
   padding: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
   color: var(--dim);
 }
 .page-approval-detail.session-page .page-head-back:hover,
-.page-approval-detail.session-page .page-icon-button:hover { background: var(--well); border-color: var(--line-strong); color: var(--ink); }
-.page-approval-detail.session-page .page-icon-button.is-on { background: var(--well); border-color: var(--control-border); color: var(--ink); }
+.page-approval-detail.session-page .page-icon-button:hover { background: var(--panel-hover); color: var(--ink); }
+.page-approval-detail.session-page .page-icon-button.is-on { background: var(--panel-hover); color: var(--ink); }
 .page-approval-detail.session-page .page-tab {
   min-height: 0;
-  height: 46px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: var(--radius-md);
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
   background: transparent;
-  color: var(--dim);
-  font-size: var(--font-size-supporting);
-  font-weight: var(--weight-medium);
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-normal);
 }
-.page-approval-detail.session-page .page-tab:hover { background: var(--chrome); color: var(--ink); }
-.page-approval-detail.session-page .page-tab.is-active { background: var(--panel-hover); color: var(--ink); }
+.page-approval-detail.session-page .page-tab:hover { background: var(--panel); color: var(--ink); }
+.page-approval-detail.session-page .page-tab.is-active { background: var(--panel-hover); border-color: var(--panel-hover); color: var(--ink); font-weight: var(--weight-medium); }
 .page-approval-detail.session-page .page-tab:active { transform: none; }
 
 /* ---------------- head ---------------- */
-.session-page .page-head-end { gap: 10px; }
+.session-page .page-head-end { gap: 8px; }
 .session-page .page-head .session-bar-action,
-.session-page .session-tabs-pinned .session-bar-action { height: 42px; padding: 0 14px; border-radius: var(--radius-md); font-size: var(--font-size-caption); box-shadow: none; }
+.session-page .session-tabs-pinned .session-bar-action { height: 30px; min-height: 0; padding: 0 10px; border-radius: var(--radius); font-size: var(--font-size-caption); box-shadow: none; }
+/* Inside the approvals inbox the list beside it is the way back and the queue. */
+.session-page.is-panel .page-head-back,
+.session-page.is-panel .session-band-queue { display: none; }
 .page-approval-detail.session-page .session-revise {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 42px;
+  gap: 6px;
+  height: 30px;
   min-height: 0;
-  padding: 0 16px;
+  padding: 0 10px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  border-radius: var(--radius);
+  background: transparent;
   color: var(--ink);
   font-size: var(--font-size-caption);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-normal);
 }
-.page-approval-detail.session-page .session-revise:hover { background: var(--well); }
+.page-approval-detail.session-page .session-revise:hover { background: var(--panel-hover); }
 .session-page .session-revise svg { width: 16px; height: 16px; }
 .page-approval-detail.session-page .page-head .session-menu .menu-btn,
 .page-approval-detail.session-page .session-tabs .session-menu .menu-btn {
-  width: 42px;
-  height: 42px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
   color: var(--dim);
 }
 
@@ -79,20 +83,22 @@
   position: sticky;
   top: var(--topbar-h, 0px);
   z-index: 20;
-  min-height: 72px;
-  padding: 12px 24px;
+  min-height: 46px;
+  padding: 8px 20px;
+  background: var(--chrome);
 }
 .session-page .session-tabs.is-pinned { box-shadow: 0 6px 16px rgba(26, 26, 24, 0.06); }
 .session-page .session-tabs .page-tabs-end { min-width: 0; gap: 10px; }
 .session-page .session-tabs-pinned { display: flex; align-items: center; gap: 8px; }
 .session-page .session-tabs-pinned .session-revise-label { display: none; }
-.page-approval-detail.session-page .session-tabs-pinned .session-revise { padding: 0; width: 42px; justify-content: center; }
+.page-approval-detail.session-page .session-tabs-pinned .session-revise { padding: 0; width: 30px; justify-content: center; }
 .session-page .session-tabs .session-log-search { width: 240px; }
 
 /* ---------------- well ---------------- */
-.session-page .session-well { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); }
+.session-page .session-well { grid-template-columns: minmax(0, 1fr) minmax(260px, 300px); gap: 24px; }
+.session-page .session-main { max-width: 860px; width: 100%; margin: 0 auto; }
 .session-page .session-main > * { margin: 0; }
-.session-page .session-aside { position: sticky; top: calc(var(--topbar-h, 0px) + 96px); }
+.session-page .session-aside { position: sticky; top: calc(var(--topbar-h, 0px) + 58px); }
 
 /* ---------------- the report card ---------------- */
 .page-approval-detail.session-page .now-card.session-now {
@@ -105,20 +111,18 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 14px;
-  min-height: 52px;
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--line);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: color-mix(in srgb, var(--tone-bg) 55%, var(--surface));
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: var(--radius);
+  background: var(--panel);
 }
-.session-page .session-band .status-pill { background: var(--tone-bg); }
+.session-page .session-band .status-pill { color: var(--ink); font-weight: var(--weight-medium); }
 .session-page .session-band-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 0;
   min-width: 0;
-  color: color-mix(in srgb, var(--tone) 75%, var(--ink));
-  font-family: var(--mono);
+  color: var(--muted);
   font-size: var(--font-size-micro);
 }
 .session-page .session-band-facts > * + *::before { content: "·"; margin: 0 8px; opacity: 0.7; }
@@ -135,23 +139,33 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 24px 24px 22px;
+  padding: 20px 12px 22px;
 }
 .session-page .session-now.is-decision .session-now-body { padding-bottom: 0; }
-.session-page .session-now .now-headline { font-size: 22px; font-weight: 600; line-height: 1.3; }
+.session-page .session-now .now-headline { font-size: var(--font-size-title); font-weight: var(--weight-bold); line-height: 1.3; }
 .session-page .session-now .now-headline.is-error { font-size: var(--font-size-body); font-weight: var(--weight-normal); }
-.session-page .session-now .approval-question { font-size: 22px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
+.session-page .session-now .approval-question { font-size: var(--font-size-title); font-weight: var(--weight-bold); line-height: 1.3; letter-spacing: -0.01em; }
 .session-page .session-now .gate-panel { margin: 0; }
+/* The question sits on the page, not on its own white sheet. */
+.page-approval-detail.session-page .session-now .log-item.is-actionable { background: transparent; }
+/* A gate a sub-agent raised: the way into that run is a quiet line under the
+   ask, and its last shell command is not something a reviewer reads. */
+.page-approval-detail.session-page .session-now .log-item.is-actionable > .log-main { display: flex; flex-direction: column; }
+.page-approval-detail.session-page .session-now .log-item.is-actionable > .log-main > .subagent-tree-node { order: 2; margin: 12px 0 0; padding: 0; background: transparent; }
+.page-approval-detail.session-page .session-now .log-item.is-actionable > .log-main > .subagent-tree-node .subagent-command { display: none; }
+.page-approval-detail.session-page .session-now .log-item.is-actionable > .log-main > .subagent-tree-node a.subagent-event { display: inline-flex; gap: 8px; padding: 0; color: var(--muted); font-size: var(--font-size-micro); }
+.page-approval-detail.session-page .session-now .log-item.is-actionable > .log-main > .subagent-tree-node a.subagent-event::before { content: "Asked by a sub-agent"; }
+.page-approval-detail.session-page .session-now .log-item.is-actionable > .log-main > .subagent-tree-node a.subagent-event:hover { background: transparent; color: var(--ink); }
 .session-page .session-now .approval-card > .approval-question { padding: 0 0 6px; }
 .session-page .session-now .approval-card :is(.approval-section-title, .approval-section-body, .approval-context > summary, .approval-summary-collapsed > summary) { padding-left: 0; padding-right: 0; }
 .session-page .session-now .approval-card .approval-review-escalation :is(.approval-section-title, .approval-section-body) { padding-left: 16px; padding-right: 16px; }
 /* The gate's action row is the card's foot: full width, a hairline above,
    and it still sticks to the window's bottom while a long gate scrolls. */
 .page-approval-detail.session-page .session-now .log-item.is-actionable .log-actions {
-  margin: 20px -24px 0;
-  padding: 18px 24px 20px;
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-  background: var(--surface);
+  margin: 20px -12px 0;
+  padding: 12px 12px 14px;
+  border-radius: 0;
+  background: var(--chrome);
 }
 .session-page .session-now .log-actions > .run-chat-button { order: 2; align-self: center; }
 .session-page .session-now .log-actions > .log-actions-buttons { order: 3; flex: 0 0 auto; margin-left: auto; }
@@ -165,7 +179,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 20px 24px 22px;
+  padding: 16px 12px 18px;
   border-top: 1px solid var(--line);
 }
 .session-page .session-now-foot:not(:has(> :not(:empty))) { display: none; }
@@ -174,7 +188,7 @@
 .session-page .session-now-foot .run-chat-button { align-self: flex-start; }
 
 /* ---------------- side cards ---------------- */
-.session-page .session-facts-card .ui-card-body { padding: 18px 24px 20px; }
+.session-page .session-facts-card .ui-card-body { padding: 10px 12px 12px; }
 .session-page .session-facts-card .fact-list-row { grid-template-columns: 96px minmax(0, 1fr); }
 .session-page .session-facts-card .session-id-copy { font-size: var(--font-size-micro); }
 .page-approval-detail.session-page .session-card-link {
@@ -187,45 +201,32 @@
   font-weight: var(--weight-medium);
 }
 .page-approval-detail.session-page .session-card-link:hover { background: none; text-decoration: underline; }
-.session-page .session-step-list { list-style: none; margin: 0; padding: 10px 24px 16px; display: flex; flex-direction: column; }
+.session-page .session-step-list { list-style: none; margin: 0; padding: 6px 12px 12px; display: flex; flex-direction: column; }
 .session-page .session-step {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  min-height: 38px;
+  gap: 10px;
+  min-height: 32px;
   font-size: var(--font-size-caption);
 }
-.session-page .session-step.is-more { display: block; min-height: 0; padding: 4px 0 6px 34px; color: var(--muted); font-size: var(--font-size-micro); }
-.session-page .session-step-glyph {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--tone-bg);
-  color: var(--tone);
-  font-size: 11px;
-  line-height: 1;
-}
-.session-page .session-step.tone-running .session-step-glyph { animation: pulse 1.6s ease-in-out infinite; }
+.session-page .session-step.is-more { display: block; min-height: 0; padding: 4px 0 6px 26px; color: var(--muted); font-size: var(--font-size-micro); }
 .session-page .session-step-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
-.session-page .session-step.tone-waiting .session-step-label { color: var(--status-waiting); font-weight: var(--weight-medium); }
-.session-page .session-step.tone-failed .session-step-label { color: var(--status-failed); }
-.session-page .session-step-time { color: var(--muted); font-family: var(--mono); font-size: var(--font-size-micro); }
+.session-page .session-step.tone-waiting .session-step-label { font-weight: var(--weight-medium); }
+.session-page .session-step-time { color: var(--muted); font-size: var(--font-size-micro); font-variant-numeric: tabular-nums; }
 
 .session-page .session-file-list { display: flex; flex-direction: column; }
 .page-approval-detail.session-page a.session-file {
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  padding: 12px 24px;
-  border-bottom: 1px solid var(--line);
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 0;
+  border-radius: var(--radius);
   color: var(--ink);
 }
-.page-approval-detail.session-page a.session-file:last-child { border-bottom: 0; }
-.page-approval-detail.session-page a.session-file:hover { opacity: 1; background: var(--chrome); }
+.page-approval-detail.session-page a.session-file:hover { opacity: 1; background: var(--panel); }
 .session-page .session-file svg { width: 18px; height: 18px; color: var(--muted); }
 .session-page .session-file-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .session-page .session-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: var(--font-size-caption); }
@@ -247,7 +248,7 @@
   border: 0;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
-  background: color-mix(in srgb, var(--status-waiting-bg) 45%, var(--surface));
+  background: var(--panel);
   color: var(--dim);
   font-size: var(--font-size-caption);
   text-align: left;
@@ -260,7 +261,7 @@
 }
 @container session-page (max-width: 900px) {
   .session-page .session-revise-label { display: none; }
-  .page-approval-detail.session-page .page-head .session-revise { width: 42px; padding: 0; justify-content: center; }
+  .page-approval-detail.session-page .page-head .session-revise { width: 30px; padding: 0; justify-content: center; }
   .session-page .page-head .session-bar-action-label { display: none; }
   .session-page .page-head .page-head-dot,
   .session-page .page-head .page-head-sub { display: none; }
@@ -268,15 +269,13 @@
   .session-page .session-tabs-pinned .status-pill { display: none; }
 }
 @container session-page (max-width: 640px) {
-  .session-page .page-head { padding: 12px 16px; gap: 10px; min-height: 64px; }
-  .page-approval-detail.session-page .page-head-title { font-size: 20px; }
+  .session-page .page-head { padding: 8px 12px; gap: 8px; }
   .session-page .page-head .agent-avatar { display: none; }
   .session-page .page-head-end { gap: 6px; }
   .session-page .page-head .status-pill { display: none; }
   .session-page .page-tabs.session-tabs { min-height: 0; padding: 8px 12px; flex-wrap: nowrap; }
   .session-page .session-tabs .page-tabs-list { flex: 1 1 auto; order: 0; flex-wrap: nowrap; overflow-x: auto; }
   .session-page .session-tabs .page-tabs-end { flex: 0 1 auto; order: 0; }
-  .page-approval-detail.session-page .page-tab { height: 40px; padding: 0 12px; }
   .session-page .session-tabs .session-log-search { display: none; }
   .session-page .session-tabs-pinned { display: none; }
   .page-approval-detail.session-page main.page-well { padding: 12px; }

@@ -17,21 +17,6 @@ const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test
 
 export type Tone = 'running' | 'waiting' | 'failed' | 'incomplete' | 'done' | 'quiet' | 'ok' | 'neutral';
 
-const TONE_GLYPH: Record<Tone, string> = {
-  running: '●',
-  waiting: '◆',
-  failed: '×',
-  incomplete: '◌',
-  done: '✓',
-  quiet: '○',
-  ok: '✓',
-  neutral: '·',
-};
-
-export function toneGlyph(tone: Tone): string {
-  return TONE_GLYPH[tone];
-}
-
 /**
  * The one drawn mark for a state, the same on every page: a half-filled ring
  * waits on you, a turning arc runs, a crossed ring failed, a dashed ring
