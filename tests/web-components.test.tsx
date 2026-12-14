@@ -3208,6 +3208,17 @@ describe('CodingAgents on home', () => {
     expect(html.match(/class="attn-dismiss"/g)).toHaveLength(1);
     expect(html).toContain('aria-label="Close Codex on x-news-post"');
   });
+
+  it('shows a coding agent that swept many runs as one row, led by its newest run', () => {
+    const now = Date.now();
+    const sweep = ['a', 'b', 'c'].map((id, index) => ({ project: 'cs', sessionId: `run-${id}`, agentName: `agent-${id}`, client: 'Claude Code', action: 'Read the run', at: now - index * 1000 }));
+    const html = renderToString(<CodingAgents chats={[]} agents={[...sweep, { project: 'cs', sessionId: 'run-z', agentName: 'agent-z', client: 'Codex', action: 'Read the run', at: now - 5000 }]} />);
+    expect(html.match(/run-chat-row /g)).toHaveLength(2);
+    expect(html).toContain('On 3 runs, last agent-a');
+    expect(html).toContain('href="/sessions/run-a?project=cs"');
+    expect(html).toContain('aria-label="Close Claude Code on 3 runs"');
+    expect(html).toContain('Codex: Read the run');
+  });
 });
 
 describe('CodingAgentActivityLine', () => {

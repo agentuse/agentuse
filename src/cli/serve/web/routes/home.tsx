@@ -102,7 +102,21 @@ function RunningRow(props: { row: SessionRow; now: number; ticker: boolean }) {
 
 type CodingAgentRow =
   | { kind: 'chat'; key: string; at: number; item: RunChatSummary }
-  | { kind: 'activity'; key: string; at: number; item: CodingAgentActivitySummary };
+  | { kind: 'activity'; key: string; at: number; item: CodingAgentActivitySummary; others: CodingAgentActivitySummary[] };
+
+/** One row per coding agent, however many runs it touched: its newest run leads
+ *  and the rest ride along, so a sweep over many runs is one line, not many. */
+export function codingAgentActivityRows(agents: CodingAgentActivitySummary[]): Extract<CodingAgentRow, { kind: 'activity' }>[] {
+  const byClient = new Map<string, CodingAgentActivitySummary[]>();
+  for (const item of [...agents].sort((a, b) => b.at - a.at)) {
+    byClient.set(item.client, [...(byClient.get(item.client) ?? []), item]);
+  }
+  return [...byClient.entries()].map(([client, [item, ...others]]) => ({ kind: 'activity' as const, key: `activity:${client}:${item!.at}`, at: item!.at, item: item!, others }));
+}
+
+function runName(item: CodingAgentActivitySummary): string {
+  return item.agentName ?? item.sessionId;
+}
 
 /** Coding agents on runs: the Mac app's chats with their exact state, and any other
  *  coding agent seen through its AgentUse tool calls, so home shows them while the runs are out of sight. */
@@ -110,12 +124,12 @@ export function CodingAgents(props: { chats: RunChatSummary[]; agents: CodingAge
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const rows: CodingAgentRow[] = [
     ...props.chats.map((item) => ({ kind: 'chat' as const, key: `chat:${item.project}:${item.sessionId}`, at: item.at, item })),
-    ...props.agents.map((item) => ({ kind: 'activity' as const, key: `activity:${item.project}:${item.sessionId}:${item.client}:${item.at}`, at: item.at, item })),
+    ...codingAgentActivityRows(props.agents),
   ].filter((row) => !closed.has(row.key)).sort((a, b) => b.at - a.at);
   if (rows.length === 0) return null;
   const close = (row: Extract<CodingAgentRow, { kind: 'activity' }>) => {
     setClosed((current) => new Set(current).add(row.key));
-    dismissCodingAgentActivity(row.item.project, row.item.sessionId, row.item.client).then(props.onDismissed, () => {
+    Promise.all([row.item, ...row.others].map((item) => dismissCodingAgentActivity(item.project, item.sessionId, item.client))).then(props.onDismissed, () => {
       setClosed((current) => {
         const next = new Set(current);
         next.delete(row.key);
@@ -134,7 +148,7 @@ export function CodingAgents(props: { chats: RunChatSummary[]; agents: CodingAge
           <span class="now-dot" aria-hidden="true"></span>
           <div class="now-body">
             <div class="now-head">
-              <span class="now-agent">{row.item.agentName ?? row.item.sessionId}</span>
+              <span class="now-agent">{row.kind === 'activity' && row.others.length > 0 ? row.item.client : row.item.agentName ?? row.item.sessionId}</span>
               <span class="now-meta">{row.item.project}</span>
             </div>
             {row.kind === 'chat' ? (
@@ -143,7 +157,9 @@ export function CodingAgents(props: { chats: RunChatSummary[]; agents: CodingAge
                 {row.item.state === 'done' && row.item.message && <div class="run-chat-row-message">{row.item.message}</div>}
               </>
             ) : (
-              <div class="now-desc" title={`${row.item.client} last did: ${row.item.action}`}>{row.item.client}: {row.item.action}</div>
+              row.others.length > 0
+                ? <div class="now-desc" title={[row.item, ...row.others].map(runName).join(', ')}>On {row.others.length + 1} runs, last {runName(row.item)}</div>
+                : <div class="now-desc" title={`${row.item.client} last did: ${row.item.action}`}>{row.item.client}: {row.item.action}</div>
             )}
           </div>
           <span class="now-time" title={formatApprovalTime(row.at)}>{formatRelativeTime(row.at)}</span>
@@ -152,7 +168,7 @@ export function CodingAgents(props: { chats: RunChatSummary[]; agents: CodingAge
               type="button"
               class="attn-dismiss"
               title="Close this card. It comes back if the coding agent works on the run again."
-              aria-label={`Close ${row.item.client} on ${row.item.agentName ?? row.item.sessionId}`}
+              aria-label={row.others.length > 0 ? `Close ${row.item.client} on ${row.others.length + 1} runs` : `Close ${row.item.client} on ${row.item.agentName ?? row.item.sessionId}`}
               onClick={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
