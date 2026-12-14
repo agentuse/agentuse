@@ -31,7 +31,7 @@ import { onPaneToggle, setPaneState } from '../lib/pane';
 import { PaneToggle } from './page-chrome';
 
 const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
-/** Expanded (labels + recent runs) is the opt-in; the icon rail is the default. */
+/** Expanded (names + recent runs) is the default; the icon rail is the opt-in. */
 const SIDEBAR_PREF_KEY = 'agentuse-sidebar-expanded';
 const SIDEBAR_WIDTH_PREF_KEY = 'agentuse-sidebar-width';
 export const DEFAULT_SIDEBAR_WIDTH = 224;
@@ -78,9 +78,9 @@ export function isSidebarToggleShortcut(event: Pick<KeyboardEvent, 'key' | 'meta
 
 function readSidebarPreference(): boolean {
   try {
-    return localStorage.getItem(SIDEBAR_PREF_KEY) !== 'true';
+    return localStorage.getItem(SIDEBAR_PREF_KEY) === 'false';
   } catch {
-    return true;
+    return false;
   }
 }
 

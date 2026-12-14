@@ -15,12 +15,13 @@ import { useDeveloperDebug } from '../hooks/use-developer-debug';
 
 const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 
-export type Tone = 'running' | 'waiting' | 'failed' | 'done' | 'quiet' | 'ok' | 'neutral';
+export type Tone = 'running' | 'waiting' | 'failed' | 'incomplete' | 'done' | 'quiet' | 'ok' | 'neutral';
 
 const TONE_GLYPH: Record<Tone, string> = {
   running: '●',
   waiting: '◆',
   failed: '×',
+  incomplete: '◌',
   done: '✓',
   quiet: '○',
   ok: '✓',
@@ -29,6 +30,35 @@ const TONE_GLYPH: Record<Tone, string> = {
 
 export function toneGlyph(tone: Tone): string {
   return TONE_GLYPH[tone];
+}
+
+/**
+ * The one drawn mark for a state, the same on every page: a half-filled ring
+ * waits on you, a turning arc runs, a crossed ring failed, a dashed ring
+ * stopped short, a ticked ring is done, a barred ring went quiet. Colour comes
+ * from the tone; the word beside it (or `label`) names it.
+ */
+export function ToneIcon({ tone, label }: { tone: Tone; label?: string | undefined }) {
+  return (
+    <svg class={`tone-icon tone-${tone}`} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}>
+      {tone === 'running' ? (
+        <>
+          <circle cx="8" cy="8" r="6" opacity="0.3" />
+          <path class="tone-icon-spin" d="M8 2a6 6 0 0 1 6 6" />
+        </>
+      ) : tone === 'incomplete' ? (
+        <circle cx="8" cy="8" r="6" stroke-dasharray="2.6 2.6" />
+      ) : (
+        <>
+          <circle cx="8" cy="8" r="6" />
+          {tone === 'waiting' && <path d="M8 2a6 6 0 0 1 0 12Z" fill="currentColor" stroke="none" />}
+          {tone === 'failed' && <path d="m5.8 5.8 4.4 4.4M10.2 5.8l-4.4 4.4" />}
+          {(tone === 'done' || tone === 'ok') && <path d="m5.5 8.2 1.8 1.8 3.3-3.6" />}
+          {tone === 'quiet' && <path d="M5.5 8h5" />}
+        </>
+      )}
+    </svg>
+  );
 }
 
 export interface PageHeadProps {
@@ -142,7 +172,7 @@ export function PageTabs({ cta, tabs = [], active, onSelect, end, label = 'Views
             const on = tab.id === active;
             const body = (
               <>
-                {tab.tone && <span class={`page-tab-glyph tone-${tab.tone}`} aria-hidden="true">{TONE_GLYPH[tab.tone]}</span>}
+                {tab.tone && tab.tone !== 'neutral' && <ToneIcon tone={tab.tone} />}
                 <span class="page-tab-label">{tab.label}</span>
                 {tab.count !== undefined && <span class="page-tab-count">{tab.count}</span>}
               </>
@@ -224,7 +254,7 @@ export function LinkRow(props: {
 }) {
   const body = (
     <>
-      {props.tone && <span class={`link-row-mark tone-${props.tone}`} aria-hidden="true">{TONE_GLYPH[props.tone]}</span>}
+      {props.tone && <ToneIcon tone={props.tone} />}
       <span class="link-row-body">
         <span class={`link-row-title${props.wrap ? ' is-wrap' : ''}`}>{props.title}</span>
         {props.sub && <span class="link-row-sub">{props.sub}</span>}
@@ -286,7 +316,7 @@ export function Card({ title, count, meta, children, class: extra, as = 'section
 export function StatusPill({ tone, children, title }: { tone: Tone; children: ComponentChildren; title?: string | undefined }) {
   return (
     <span class={`status-pill tone-${tone}`} title={title}>
-      <span class="status-pill-glyph" aria-hidden="true">{TONE_GLYPH[tone]}</span>
+      <ToneIcon tone={tone} />
       {children}
     </span>
   );
