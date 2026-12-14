@@ -272,9 +272,9 @@ export function Highlight(props: { text: string; query: string }): ComponentChil
   return <>{parts}</>;
 }
 
-/** The status pill a run carries in the list and the reader: one word and its
- *  glyph. An incomplete run stopped short on a person, so it reads amber like a
- *  run waiting on you; an idle one had nothing to do, so it reads quiet. */
+/** The status a run carries in the list and the reader: one word and its icon.
+ *  Only a run waiting on you is amber; an incomplete run stopped short and has
+ *  its own dashed ring, and an idle one had nothing to do, so it reads quiet. */
 export function runStatusPill(
   row: Pick<SessionRow, 'status' | 'outcome' | 'subagentActive' | 'errorCode' | 'errorCause'>
 ): { tone: Tone; label: string } {
@@ -282,7 +282,7 @@ export function runStatusPill(
   switch (dot) {
     case 'running': return { tone: 'running', label: row.subagentActive ? 'Running · subagent' : 'Running' };
     case 'waiting': return { tone: 'waiting', label: 'Waiting on you' };
-    case 'incomplete': return { tone: 'waiting', label: 'Incomplete' };
+    case 'incomplete': return { tone: 'incomplete', label: 'Incomplete' };
     case 'idle': return { tone: 'neutral', label: 'Idle' };
     case 'done': return { tone: 'done', label: 'Done' };
     case 'failed': {
@@ -299,8 +299,8 @@ export function shortRunId(sessionId: string): string {
 }
 
 /**
- * One run in a day card: the agent's tile, its name over the run's handle and
- * project, one line of what the run produced, then its status and time.
+ * One run, one line: its status icon, the agent's name, what the run produced,
+ * and when. A phone swaps the output line for the run's handle and project.
  */
 export function SessionListItem(props: {
   row: SessionRow;
@@ -355,7 +355,7 @@ export function SessionListItem(props: {
       data-session-item={rowKey(row)}
       onClick={props.onSelect}
     >
-      <AgentAvatar name={name} />
+      <StatusPill tone={pill.tone} title={pill.label}>{pill.label}</StatusPill>
       <span class="sessions-row-body">
         <span class="it-agent">
           <span class="it-agent-name"><Highlight text={name} query={query} /></span>
@@ -373,7 +373,6 @@ export function SessionListItem(props: {
           <ResultChips results={row.results} unseen={isUnseenResultsRow(row)} />
         )}
       </span>
-      <StatusPill tone={pill.tone}>{pill.label}</StatusPill>
       <span class="it-time" title={`${props.sort === 'created' ? 'Started' : 'Updated'} ${formatApprovalTime(time)}`}>
         {running ? 'now' : clockTime(time)}
       </span>
@@ -529,7 +528,7 @@ export function SessionReader(props: {
           {live ? 'Latest output' : 'Final output'}
           {live && <span class="out-live"><span class="out-live-dot" aria-hidden="true" />live</span>}
         </div>
-        {row.errorMessage && <p class="out-error">{errorText(row.errorMessage)}</p>}
+        {row.errorMessage && <p class={`out-error${pill.tone === 'incomplete' ? ' is-note' : ''}`}>{errorText(row.errorMessage)}</p>}
         {row.finalResponse
           ? <LogContent value={row.finalResponse} forceMarkdown />
           : (
@@ -928,7 +927,7 @@ export default function SessionsList() {
     statusTab('running', 'Running', counts?.running, 'running'),
     statusTab('suspended', 'Waiting', waitingCount, 'waiting'),
     statusTab('error', 'Failed', counts?.failed, 'failed'),
-    statusTab('incomplete', 'Incomplete', counts?.incomplete, 'waiting'),
+    statusTab('incomplete', 'Incomplete', counts?.incomplete, 'incomplete'),
     statusTab('completed', 'Done', counts?.done, 'done'),
     statusTab('idle', 'Idle', counts?.idle, 'neutral'),
   ];
@@ -968,7 +967,6 @@ export default function SessionsList() {
       )}
       tabs={tabsShown}
       active={statusFilter || 'all'}
-      end={windowSelect}
     />
   );
 
@@ -983,9 +981,9 @@ export default function SessionsList() {
     triageFilter !== '',
   ].filter(Boolean).length + advancedFilterCount;
 
-  // Which runs (search, agent, who, order) sit above both panes; what state
-  // they ended in is the tab row. They all narrow the same list. On a phone
-  // everything but search folds into the Filters sheet, the time window too.
+  // Search sits above both panes and what state the runs ended in is the tab
+  // row. Everything else that narrows the list (who, agent, period, order)
+  // folds behind one Filters button: a panel on a wide screen, a sheet on a phone.
   const tools = (
     <div class="sessions-tools" role="search" aria-label="Filter sessions">
       <label class="sessions-search">
@@ -1000,7 +998,7 @@ export default function SessionsList() {
         />
         {!narrow && <kbd>/</kbd>}
       </label>
-      <FilterSheet count={sheetFilterCount} class="sessions-filter-sheet">
+      <FilterSheet count={sheetFilterCount} class="sessions-filter-sheet" popover>
         {followedCount > 0 && !agentFilter && (
           <div class="sessions-seg" role="group" aria-label="Which agents">
             <a class={`sessions-seg-i${followingOn ? ' is-on' : ''}`} href={withParam({ who: '' })} aria-current={followingOn ? 'true' : undefined}>
@@ -1010,7 +1008,7 @@ export default function SessionsList() {
             <a class={`sessions-seg-i${followingOn ? '' : ' is-on'}`} href={withParam({ who: 'all' })} aria-current={followingOn ? undefined : 'true'}>All agents</a>
           </div>
         )}
-        <div class="filter-sheet-only sessions-select">
+        <div class="filter-sheet-only is-phone-only sessions-select">
           <DashboardSelect
             ariaLabel="Status"
             value={statusFilter}

@@ -357,6 +357,57 @@ main[tabindex="-1"]:focus,
    children out inline, as if the wrapper were not there. */
 .filter-sheet, .filter-sheet-body, .filter-sheet-fields { display: contents; }
 .filter-sheet-toggle, .filter-sheet-scrim, .filter-sheet-head, .filter-sheet-only { display: none; }
+/* Folded on a wide screen too: one quiet button, the filters in a panel under it. */
+@media (min-width: 721px) {
+  .filter-sheet.is-popover { position: relative; display: block; flex: none; }
+  .filter-sheet.is-popover .filter-sheet-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--dim);
+    font: inherit;
+    font-size: var(--font-size-caption);
+    cursor: pointer;
+  }
+  .filter-sheet.is-popover .filter-sheet-toggle:hover,
+  .filter-sheet.is-popover.is-open .filter-sheet-toggle { background: var(--panel-hover); color: var(--ink); }
+  .filter-sheet.is-popover .filter-sheet-toggle svg { width: 16px; height: 16px; }
+  .filter-sheet.is-popover .filter-sheet-count {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--panel-hover);
+    color: var(--ink);
+    font-size: var(--font-size-micro);
+    line-height: 18px;
+    text-align: center;
+  }
+  .filter-sheet.is-popover.is-open .filter-sheet-toggle .filter-sheet-count { background: var(--surface); }
+  .filter-sheet.is-popover .filter-sheet-body {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 41;
+    display: none;
+    width: 300px;
+    padding: 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: 0 16px 40px rgba(26, 26, 24, 0.16);
+  }
+  .filter-sheet.is-popover.is-open .filter-sheet-body { display: block; }
+  .filter-sheet.is-popover.is-open .filter-sheet-scrim { position: fixed; inset: 0; z-index: 40; display: block; border: 0; background: transparent; }
+  .filter-sheet.is-popover .filter-sheet-fields { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .filter-sheet.is-popover .filter-sheet-fields > * { width: 100%; max-width: none; flex: none; }
+  .filter-sheet.is-popover .filter-sheet-only:not(.is-phone-only) { display: block; }
+}
 .toolbar-button.is-on { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--fg); }
 .mobile-brand { display: none; color: var(--fg); text-decoration: none; }
 

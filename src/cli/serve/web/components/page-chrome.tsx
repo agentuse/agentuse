@@ -199,11 +199,18 @@ export function PageTabs({ cta, tabs = [], active, onSelect, end, label = 'Views
 }
 
 /**
- * A page's secondary filters. Wide screens show them inline, as if this
- * wrapper were not there; a phone folds them behind one Filters button that
- * opens them as a sheet from the bottom. Search stays outside, always visible.
+ * A page's secondary filters. A phone folds them behind one Filters button
+ * that opens them as a sheet from the bottom. Wide screens show them inline, as
+ * if this wrapper were not there, unless `popover` folds them behind the same
+ * button there too. Search stays outside, always visible.
  */
-export function FilterSheet({ count = 0, children, class: extra }: { count?: number | undefined; children: ComponentChildren; class?: string | undefined }) {
+export function FilterSheet({ count = 0, children, class: extra, popover = false }: {
+  count?: number | undefined;
+  children: ComponentChildren;
+  class?: string | undefined;
+  /** Wide screens fold the filters behind the same button too, as a small panel under it. */
+  popover?: boolean | undefined;
+}) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -212,8 +219,8 @@ export function FilterSheet({ count = 0, children, class: extra }: { count?: num
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
   return (
-    <div class={`filter-sheet${open ? ' is-open' : ''}${extra ? ` ${extra}` : ''}`}>
-      <button type="button" class="filter-sheet-toggle" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+    <div class={`filter-sheet${popover ? ' is-popover' : ''}${open ? ' is-open' : ''}${extra ? ` ${extra}` : ''}`}>
+      <button type="button" class="filter-sheet-toggle" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((was) => !was)}>
         <SlidersHorizontal aria-hidden="true" strokeWidth={1.8} />
         Filters
         {count > 0 && <span class="filter-sheet-count" aria-label={`${count} on`}>{count}</span>}
@@ -317,7 +324,7 @@ export function StatusPill({ tone, children, title }: { tone: Tone; children: Co
   return (
     <span class={`status-pill tone-${tone}`} title={title}>
       <ToneIcon tone={tone} />
-      {children}
+      <span class="status-pill-label">{children}</span>
     </span>
   );
 }
