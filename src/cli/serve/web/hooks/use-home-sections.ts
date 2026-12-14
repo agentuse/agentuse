@@ -12,7 +12,6 @@ export const HOME_SECTIONS = [
   { id: 'latest', label: 'Today' },
   { id: 'running', label: 'Working now and coding agents' },
   { id: 'attention', label: 'Needs attention' },
-  { id: 'results', label: 'Results' },
   { id: 'coming-up', label: 'Coming up' },
   { id: 'feed', label: 'Recent activity' },
   { id: 'projects', label: termTitle('project', 2) },
@@ -24,8 +23,8 @@ const STORAGE_KEY = 'agentuse-home-hidden-sections';
 const CHANGE_EVENT = 'agentuse-home-hidden-sections-change';
 /** Home opens on what needs you and today's runs. The rest repeats a page of
  *  its own (Schedules, Sessions, the department list), so it starts hidden and
- *  Settings turns it on. */
-const DEFAULT_HIDDEN: readonly HomeSectionId[] = ['results', 'coming-up', 'feed', 'projects'];
+ *  Settings turns it on. Results has its own page. */
+const DEFAULT_HIDDEN: readonly HomeSectionId[] = ['coming-up', 'feed', 'projects'];
 
 const VALID_IDS = new Set<string>(HOME_SECTIONS.map((s) => s.id));
 

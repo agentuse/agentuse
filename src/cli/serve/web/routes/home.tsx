@@ -17,12 +17,12 @@ import { useLocation } from 'preact-iso';
 import { UpdateBanner } from '../components/update-banner';
 import { NoAgentsYet } from '../components/no-agents-yet';
 import { Loading } from '../components/loading';
-import { aggregateMetricRange, AgentResultsRows, headline, latestMetricNotes, metricChipLabel, type MetricAgg, type MetricNote } from '../components/metric-results';
+import { aggregateMetricRange, headline, metricChipLabel, type MetricAgg } from '../components/metric-results';
 import { approvalHref, groupPendingByAgent, PendingChangesetRow, pendingNewestFirst, waitingSince } from '../components/pending-approval-card';
 import { ApprovalAgentGroup, BrokenAgentRow, brokenAgentsNow, QuietAgentRow, quietAgentsNow, waitingRunsByAgent, type BrokenAgent } from '../components/attention-groups';
 import { openAgentPalette } from '../components/agent-palette';
 import { AgentAvatar, Card, CtaButton, LinkRow, ListLabel, PageHead, PageTabs, PageWell, RowList, StatusPill, ToneIcon, type PageTab, type Tone } from '../components/page-chrome';
-import { displayAgentName, errorText, formatApprovalTime, formatRelativeTime, displayStatusLabel, humanizeMetric, plural, runTone, type RunTone } from '../lib/format';
+import { displayAgentName, errorText, formatApprovalTime, formatRelativeTime, displayStatusLabel, plural, runTone, type RunTone } from '../lib/format';
 import { pageTitle } from '../lib/brand';
 import { term, termTitle } from '../lib/terms';
 import { isIncompleteOutcome } from '../../../../session/status';
@@ -742,8 +742,6 @@ function TodayCard(props: {
   groups: TodayGroup[];
   headlines: Map<string, string>;
   needs: Map<string, ProjectNeeds>;
-  selected: string | undefined;
-  onSelect: (project: string) => void;
   loading: boolean;
   /** The 24-hour run tally under the list. */
   pulse: ComponentChildren;
@@ -754,175 +752,26 @@ function TodayCard(props: {
         tone="done"
         label="Today"
         note={props.pulse}
-        action={<a class="home-section-link" href="/sessions">All sessions</a>}
+        action={<>
+          <a class="home-section-link" href="/results">Results</a>
+          <a class="home-section-link" href="/sessions">All sessions</a>
+        </>}
       />
       {props.groups.length === 0
         ? (props.loading ? <Loading label="Loading today…" /> : <div class="home-empty">Nothing has run today yet.</div>)
         : props.groups.map((group) => {
-          const on = group.project === props.selected;
           const needs = needsCount(props.needs.get(group.project));
           return (
-            <button
-              key={group.project}
-              type="button"
-              class={`ui-row today-row${on ? ' is-selected' : ''}`}
-              aria-pressed={on}
-              aria-controls="home-detail"
-              onClick={() => props.onSelect(group.project)}
-            >
+            <a key={group.project} class="ui-row today-row" href={`/agents/${encodeURIComponent(group.project)}`}>
               <ToneIcon tone="done" />
               <span class="today-row-project">{group.name}</span>
               <span class="today-row-headline">
                 {props.headlines.get(group.project)}
                 {needs > 0 && ` · ${needs} ${needs === 1 ? 'needs' : 'need'} you`}
               </span>
-            </button>
+            </a>
           );
         })}
-    </Card>
-  );
-}
-
-/** Notes shown under "Latest results". */
-const NOTE_LIMIT = 3;
-/** Metrics compared with yesterday. */
-const SINCE_LIMIT = 4;
-
-function metricValue(agg: MetricAgg | undefined): string {
-  return agg ? metricChipLabel(agg).big : '0';
-}
-
-/** The right column: what one project got done today, by agent, with what
- *  waits on a person there and the runs behind it. */
-function TodayDetail(props: {
-  group: TodayGroup;
-  headline: string;
-  needs: ProjectNeeds | undefined;
-  metrics: MetricAgg[];
-  yesterday: MetricAgg[];
-  agentMetrics: (agentId: string) => MetricAgg[];
-  notes: MetricNote[];
-}) {
-  const { group, needs } = props;
-  const projectHref = `/agents/${encodeURIComponent(group.project)}`;
-  const asks = (needs?.gates.length ?? 0) + (needs?.changesets.length ?? 0);
-  const trouble = needs ? needs.broken.length + needs.quiet.length + needs.stranded.length : 0;
-  const yesterday = new Map(props.yesterday.map((agg) => [agg.metric, agg]));
-  const since = props.metrics.slice(0, SINCE_LIMIT);
-  const agentName = (agentId: string | undefined) => group.agents.find((agent) => agent.agentId === agentId)?.name
-    ?? (agentId ? displayAgentName(undefined, agentId, agentId) : undefined);
-  const runsHref = group.agents.length === 1
-    ? `/sessions?agent=${encodeURIComponent(group.agents[0]!.agentId)}&window=24h`
-    : '/sessions?window=24h';
-  return (
-    <Card as="article" class="home-detail" id="home-detail">
-      <header class="ui-card-head home-detail-head">
-        <AgentAvatar name={group.name} size="lg" />
-        <div class="home-detail-id">
-          <h2 class="home-detail-name">{group.name}</h2>
-          <span class="home-detail-sub">{plural(group.agents.length, 'agent')} · today</span>
-        </div>
-        <a class="ui-btn is-small is-ghost" href={projectHref}>Open {term('project')}</a>
-      </header>
-      <div class="home-detail-body">
-        <h3 class="home-detail-title">{props.headline} today</h3>
-        {needs && asks + trouble > 0 && (
-          <div class="home-detail-needs">
-            <div class="home-detail-needs-head">
-              <StatusPill tone={asks > 0 ? 'waiting' : 'failed'}>Needs you</StatusPill>
-              <span>{[asks > 0 ? plural(asks, 'ask') + ' waiting' : '', trouble > 0 ? plural(trouble, 'agent') + ' in trouble' : ''].filter(Boolean).join(' · ')}</span>
-            </div>
-            <ul class="home-detail-needs-list">
-              {needs.gates.slice(0, NOTE_LIMIT).map((row) => (
-                <li key={`gate:${row.sessionId}`}>
-                  <a href={approvalHref(row)}>
-                    <strong>{displayAgentName(row.agentName, row.agentFilePath, row.agentId)}</strong>
-                    <span>{row.summary || row.prompt || 'waiting for your answer'}</span>
-                  </a>
-                </li>
-              ))}
-              {needs.changesets.slice(0, NOTE_LIMIT).map((row) => (
-                <li key={`changeset:${row.sessionId}`}>
-                  <a href={row.href}><strong>{row.targetAgentName ?? 'New agent'}</strong><span>{row.detail}</span></a>
-                </li>
-              ))}
-              {needs.broken.map((agent) => (
-                <li key={`broken:${agent.key}`}>
-                  <a href={`/sessions?${new URLSearchParams({ agent: agent.name, status: 'error', who: 'all' }).toString()}`}>
-                    <strong>{agent.name}</strong><span>{agent.autoPause ? 'schedule paused itself' : (agent.label ?? 'failing')}</span>
-                  </a>
-                </li>
-              ))}
-              {needs.quiet.map((agent) => (
-                <li key={`quiet:${agent.path}`}>
-                  <a href={`/sessions?${new URLSearchParams({ agent: agent.name, who: 'all' }).toString()}`}>
-                    <strong>{agent.name}</strong><span>gone quiet</span>
-                  </a>
-                </li>
-              ))}
-              {needs.stranded.length > 0 && (
-                <li><a href="#attn"><strong>{plural(needs.stranded.length, 'run')}</strong><span>stranded on a subagent that ended</span></a></li>
-              )}
-            </ul>
-          </div>
-        )}
-        {since.length > 0 && (
-          <section class="home-detail-section">
-            <h4 class="home-detail-label">Since yesterday</h4>
-            <dl class="home-since">
-              {since.map((agg) => (
-                <div class="home-since-row" key={agg.metric}>
-                  <dt>{humanizeMetric(agg.metric)}</dt>
-                  <dd><span class="home-since-was">{metricValue(yesterday.get(agg.metric))}</span> → <strong>{metricValue(agg)}</strong></dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
-        <section class="home-detail-section">
-          <h4 class="home-detail-label">By agent</h4>
-          <div class="home-detail-list">
-            {group.agents.map((agent) => {
-              const metrics = props.agentMetrics(agent.agentId).filter((agg) => headline(agg) > 0);
-              return (
-                <a class="home-agent-row" key={agent.agentId} href={`/sessions?agent=${encodeURIComponent(agent.agentId)}&window=24h`}>
-                  <span class="home-agent-row-name">{agent.name} · {plural(agent.runs, 'run')}</span>
-                  <span class="home-agent-row-text">
-                    {[...metrics.slice(0, 2).map(metricHeadline), outcomeLine(agent.outcomes)].filter(Boolean).join(' · ')}
-                  </span>
-                </a>
-              );
-            })}
-          </div>
-        </section>
-        {props.notes.length > 0 && (
-          <section class="home-detail-section">
-            <h4 class="home-detail-label">Latest results</h4>
-            <div class="home-notes">
-              {props.notes.map((note) => {
-                const body = (
-                  <>
-                    <span class="home-note-head">
-                      <strong>{agentName(note.agentId) ?? humanizeMetric(note.metric)}</strong>
-                      <span class="home-note-time" title={formatApprovalTime(note.at)}>{formatRelativeTime(note.at)}</span>
-                    </span>
-                    <span class="home-note-text">{note.note}</span>
-                    <span class="home-note-metric">{humanizeMetric(note.metric)}</span>
-                  </>
-                );
-                return note.sessionId
-                  ? <a class="home-note" key={`${note.at}:${note.metric}`} href={`/sessions/${encodeURIComponent(note.sessionId)}?project=${encodeURIComponent(group.project)}`}>{body}</a>
-                  : <div class="home-note" key={`${note.at}:${note.metric}`}>{body}</div>;
-              })}
-            </div>
-          </section>
-        )}
-      </div>
-      <footer class="home-detail-foot">
-        {asks > 0 && <a class="ui-btn is-spot" href={`/approvals?project=${encodeURIComponent(group.project)}`}>Review {plural(asks, 'ask')}</a>}
-        <a class="ui-btn" href={runsHref}>See runs</a>
-        <a class="ui-link home-detail-all" href={projectHref}>All agents in {group.name} →</a>
-      </footer>
     </Card>
   );
 }
@@ -1251,30 +1100,6 @@ export default function Home() {
     [todayGroups, metricsToday],
   );
   const isPhone = useIsPhone();
-  const [picked, setPicked] = useState<string | undefined>(undefined);
-  // A wide screen opens a department's day only when asked, so Home stays one
-  // short list; the phone's Today view is that day, so it opens on the first.
-  const selected = todayGroups.find((group) => group.project === picked) ?? (isPhone ? todayGroups[0] : undefined);
-  const detailYesterday = useMemo(
-    () => selected ? aggregateMetricRange(metricRows.data, { from: startOfDay(dayStart - 1), to: dayStart, projectId: selected.project }) : [],
-    [selected?.project, metricRows.data, dayStart],
-  );
-  const detailNotes = useMemo(
-    () => selected ? latestMetricNotes(metricRows.data, { from: dayStart, projectId: selected.project }, NOTE_LIMIT) : [],
-    [selected?.project, metricRows.data, dayStart],
-  );
-  const agentMetrics = useCallback(
-    (agentId: string) => selected ? aggregateMetricRange(metricRows.data, { from: dayStart, projectId: selected.project, agentId }) : [],
-    [selected?.project, metricRows.data, dayStart],
-  );
-  const detailRef = useRef<HTMLDivElement>(null);
-  const pick = (project: string) => {
-    // A second click on the open department closes it again.
-    if (!isPhone && project === selected?.project) { setPicked(undefined); return; }
-    setPicked(project);
-    // The detail sits below the list: bring it into view.
-    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
-  };
 
   const location = useLocation();
   const phoneSummary = isPhone && location.query.section !== 'today';
@@ -1405,30 +1230,16 @@ export default function Home() {
             />
           )}
         </div>
-        <div class="well-stack home-side" ref={detailRef}>
+        <div class="well-stack home-side">
           {overview && showToday && (
             <TodayCard
               groups={todayGroups}
               headlines={headlines}
               needs={needsByProject}
-              selected={selected?.project}
-              onSelect={pick}
               loading={liveHome.loading}
               pulse={pulse}
             />
           )}
-          {showToday && selected && (
-            <TodayDetail
-              group={selected}
-              headline={headlines.get(selected.project) ?? ''}
-              needs={needsByProject.get(selected.project)}
-              metrics={metricsToday.get(selected.project) ?? []}
-              yesterday={detailYesterday}
-              agentMetrics={agentMetrics}
-              notes={detailNotes}
-            />
-          )}
-          {sections.isVisible('results') && <AgentResultsRows payload={metricRows.data} agents={agents.data?.agents} />}
           {sections.isVisible('coming-up') && (
             <ComingUp
               schedules={schedules.data?.schedules ?? []}

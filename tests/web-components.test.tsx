@@ -794,6 +794,7 @@ describe('Application sidebar navigation', () => {
 
   it('maps secondary route families and leaves preferences unselected', () => {
     expect(navigationPageForPath('/schedules')).toBe('schedules');
+    expect(navigationPageForPath('/results')).toBe('results');
     expect(navigationPageForPath('/stores/shared/item-1')).toBe('stores');
     expect(navigationPageForPath('/approvals')).toBe('approvals');
     expect(navigationPageForPath('/settings')).toBeUndefined();

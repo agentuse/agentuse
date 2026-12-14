@@ -331,6 +331,7 @@ describe('header-gate exemption (capability routes)', () => {
     // linked to and reloaded directly; without this it 404s on a hard load.
     expect(__testing.isSpaPageRoute('/learnings/tidy')).toBe(true);
     expect(__testing.isSpaPageRoute('/onboarding')).toBe(true);
+    expect(__testing.isSpaPageRoute('/results')).toBe(true);
     expect(__testing.isSpaPageRoute('/learnings')).toBe(false);
     // The side panel loads the reviser's first screen as its own page.
     expect(__testing.isSpaPageRoute('/revise')).toBe(true);

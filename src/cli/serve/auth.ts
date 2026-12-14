@@ -57,6 +57,7 @@ export function isSpaPageRoute(routePath: string): boolean {
     case '/onboarding':
     case '/agents':
     case '/schedules':
+    case '/results':
     case '/stores':
     case '/sessions':
     case '/approvals':

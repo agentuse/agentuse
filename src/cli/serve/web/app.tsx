@@ -26,6 +26,7 @@ const Home = lazy(reloadOnChunkError(() => import('./routes/home')));
 const Agents = lazy(reloadOnChunkError(() => import('./routes/agents')));
 const AgentDetail = lazy(reloadOnChunkError(() => import('./routes/agent-detail')));
 const Schedules = lazy(reloadOnChunkError(() => import('./routes/schedules')));
+const Results = lazy(reloadOnChunkError(() => import('./routes/results')));
 const SessionsList = lazy(reloadOnChunkError(() => import('./routes/sessions-list')));
 const SessionDetail = lazy(reloadOnChunkError(() => import('./routes/session-detail')));
 const SessionContext = lazy(reloadOnChunkError(() => import('./routes/session-context')));
@@ -114,6 +115,7 @@ function AppRoutes() {
       <Route path="/projects/:projectId/changesets/:sessionId" component={ChangesetReviewRoute} />
       {/* The reviser's first screen, opened in the side panel (?panel=1). */}
       <Route path="/revise" component={ReviseStart} />
+      <Route path="/results" component={Results} />
       <Route path="/schedules" component={Schedules} />
       <Route path="/sessions" component={SessionsList} />
       <Route path="/sessions/:sessionId" component={SessionDetailRoute} />

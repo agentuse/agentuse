@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Bot,
   CalendarDays,
+  ChartNoAxesColumn,
   CircleCheck,
   Database,
   Ellipsis,
@@ -38,7 +39,7 @@ export const DEFAULT_SIDEBAR_WIDTH = 224;
 export const MIN_SIDEBAR_WIDTH = 180;
 export const MAX_SIDEBAR_WIDTH = 360;
 
-export type NavigationPage = 'home' | 'agents' | 'sessions' | 'schedules' | 'stores' | 'approvals';
+export type NavigationPage = 'home' | 'agents' | 'sessions' | 'results' | 'schedules' | 'stores' | 'approvals';
 
 /** Nav order, and the ⌘1-⌘6 order. The Mac app binds the same list in its Go
  *  menu (apps/desktop/src/menus.ts); web registers the shortcuts itself only
@@ -62,6 +63,7 @@ export function navigationPageForPath(pathname: string): NavigationPage | undefi
   if (pathname === '/') return 'home';
   if (pathname === '/agents' || pathname.startsWith('/agents/') || pathname.startsWith('/learnings/')) return 'agents';
   if (pathname === '/sessions' || pathname.startsWith('/sessions/')) return 'sessions';
+  if (pathname === '/results') return 'results';
   if (pathname === '/schedules' || pathname.startsWith('/schedules/')) return 'schedules';
   if (pathname === '/stores' || pathname.startsWith('/stores/')) return 'stores';
   if (pathname === '/approvals' || pathname.startsWith('/approvals/')) return 'approvals';
@@ -113,13 +115,14 @@ function NavIcon({ page }: { page: NavigationPage }) {
   if (page === 'home') return <House aria-hidden="true" strokeWidth={1.7} />;
   if (page === 'agents') return <Bot aria-hidden="true" strokeWidth={1.7} />;
   if (page === 'sessions') return <MessageSquare aria-hidden="true" strokeWidth={1.7} />;
+  if (page === 'results') return <ChartNoAxesColumn aria-hidden="true" strokeWidth={1.7} />;
   if (page === 'schedules') return <CalendarDays aria-hidden="true" strokeWidth={1.7} />;
   if (page === 'stores') return <Database aria-hidden="true" strokeWidth={1.7} />;
   return <CircleCheck aria-hidden="true" strokeWidth={1.7} />;
 }
 
 /** Pages a phone reaches through More rather than its own tab. */
-const MORE_PAGES = new Set<NavigationPage | undefined>(['schedules', 'stores']);
+const MORE_PAGES = new Set<NavigationPage | undefined>(['results', 'schedules', 'stores']);
 
 function sessionHref(session: { sessionId: string; project: string }): string {
   return `/sessions/${encodeURIComponent(session.sessionId)}?project=${encodeURIComponent(session.project)}`;
@@ -517,6 +520,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
           {navItem('home', 'Home')}
           {navItem('agents', 'Agents')}
           {navItem('sessions', 'Sessions')}
+          {navItem('results', 'Results')}
           <span class="sidebar-divider" aria-hidden="true" />
           {navItem('schedules', 'Schedules')}
           {navItem('stores', 'Stores')}

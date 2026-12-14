@@ -3,9 +3,8 @@ import { useCountUp } from '../hooks/use-count-up';
 import { useMetricPrefs, type MetricDisplay } from '../hooks/use-metric-prefs';
 import type { StoreRowsPayload } from '../lib/api';
 import { agentDetailHref } from '../lib/links';
-import { displayAgentName, humanizeMetric, plural } from '../lib/format';
+import { humanizeMetric, plural } from '../lib/format';
 import { normalizeMetricValues } from '../../../../shared/metric-values';
-import { Card } from './page-chrome';
 
 /**
  * Agent-recorded business metrics (reserved "metrics" store) rolled up into
@@ -45,15 +44,24 @@ export interface MetricAgg {
 }
 
 /** Selectable Results rollup windows; 30 is also the section-visibility probe. */
-const METRIC_WINDOW_DAYS = [1, 7, 14, 30] as const;
+export const METRIC_WINDOW_DAYS = [1, 7, 14, 30] as const;
 const METRICS_WINDOW_KEY = 'agentuse-home-results-window';
 
-function readMetricsWindow(): number {
+export function readMetricsWindow(): number {
   try {
     const stored = Number(localStorage.getItem(METRICS_WINDOW_KEY));
     return (METRIC_WINDOW_DAYS as readonly number[]).includes(stored) ? stored : 7;
   } catch {
     return 7;
+  }
+}
+
+export function writeMetricsWindow(days: number): void {
+  try {
+    if (days === 7) localStorage.removeItem(METRICS_WINDOW_KEY);
+    else localStorage.setItem(METRICS_WINDOW_KEY, String(days));
+  } catch {
+    // Private/restricted contexts may deny localStorage; the page still switches.
   }
 }
 
@@ -186,7 +194,7 @@ function orderMetrics(aggs: MetricAgg[], order: string[]): MetricAgg[] {
 
 /** Metric events folded into per-day buckets (per-hour on the 1-day window),
  *  oldest first. Same plain-code-only rule as the sums above. */
-function bucketMetricSeries(events: MetricEvent[], windowDays: number, useValue: boolean, now: number): number[] {
+export function bucketMetricSeries(events: MetricEvent[], windowDays: number, useValue: boolean, now: number): number[] {
   const bucketCount = windowDays === 1 ? 24 : windowDays;
   const bucketMs = windowDays === 1 ? 3_600_000 : 86_400_000;
   const buckets = new Array<number>(bucketCount).fill(0);
@@ -203,7 +211,7 @@ const SPARK_H = 30;
 
 /** Inline tile chart: bars = per-bucket totals, line = cumulative running
  *  total across the window. Decorative next to the number, so aria-hidden. */
-function MetricSpark(props: { series: number[]; kind: 'bars' | 'line' }) {
+export function MetricSpark(props: { series: number[]; kind: 'bars' | 'line' }) {
   const { series, kind } = props;
   if (kind === 'bars') {
     const max = Math.max(1, ...series);
@@ -499,110 +507,4 @@ export function metricChipLabel(agg: MetricAgg): { big: string; name: string } {
     ? (agg.unit === 'usd' ? `$${n.toLocaleString()}` : `${n.toLocaleString()}${agg.unit ? ` ${agg.unit}` : ''}`)
     : n.toLocaleString();
   return { big, name: humanizeMetric(agg.metric) };
-}
-
-/**
- * Home's Results section: one row per agent, so the eye scans agent names
- * instead of a grid of same-looking tiles. Chips carry that agent's metrics
- * (lead metric first, with its bars for the window); the row leads to the
- * agent's Recent jobs tab. All metrics remain visible in this overview.
- */
-export function AgentResultsRows(props: {
-  payload: StoreRowsPayload | null | undefined;
-  agents: ReadonlyArray<{ projectId: string; path: string; runPath: string; name: string }> | undefined;
-}) {
-  const { payload } = props;
-  const [metricsWindow, setMetricsWindowState] = useState(() => readMetricsWindow());
-  const setMetricsWindow = (days: number) => {
-    try {
-      if (days === 7) localStorage.removeItem(METRICS_WINDOW_KEY);
-      else localStorage.setItem(METRICS_WINDOW_KEY, String(days));
-    } catch {
-      // Private/restricted contexts may deny localStorage; the tab still switches.
-    }
-    setMetricsWindowState(days);
-  };
-  const groups = useMemo(() => aggregateMetricsByAgent(payload, metricsWindow), [payload, metricsWindow]);
-  // Visibility probes the widest window so a quiet 1-day view keeps the
-  // section (and its window toggle) on screen instead of stranding you.
-  const hasAny = useMemo(
-    () => (metricsWindow === 30 ? groups : aggregateMetricsByAgent(payload, 30)).length > 0,
-    [payload, metricsWindow, groups]
-  );
-  const now = Date.now();
-
-  if (!hasAny) return null;
-
-  const findAgent = (source: MetricSource) => props.agents?.find((candidate) =>
-    candidate.projectId === source.projectId && candidate.path.replace(/\.agentuse$/, '') === source.agentId);
-
-  return (
-    <Card
-      class="metric-results-card"
-      title="Results"
-      meta={(
-        <div class="metric-window" role="group" aria-label="Results window">
-          {METRIC_WINDOW_DAYS.map((days) => (
-            <button
-              key={days}
-              type="button"
-              class={days === metricsWindow ? 'on' : ''}
-              aria-pressed={days === metricsWindow}
-              onClick={() => setMetricsWindow(days)}
-            >
-              {days}d
-            </button>
-          ))}
-        </div>
-      )}
-    >
-      {groups.length === 0
-        ? (
-          <div class="metric-empty">
-            No results in the last {metricsWindow === 1 ? 'day' : `${metricsWindow} days`}.
-          </div>
-        )
-        : (
-          <div class="metric-rows">
-            {groups.map((group) => {
-              const agent = findAgent(group.source);
-              const name = agent
-                ? displayAgentName(agent.name, agent.path, group.source.agentId)
-                : displayAgentName(undefined, group.source.agentId, group.source.agentId);
-              const href = agent
-                ? agentDetailHref(agent.projectId, agent.runPath, { tab: 'jobs' })
-                : `/sessions?agent=${encodeURIComponent(group.source.agentId)}`;
-              const lead = group.metrics[0]!;
-              const leadShowValue = lead.hasValue && !lead.mixedUnits;
-              const chips = (
-                <div class="metric-row-chips">
-                  {group.metrics.map((agg, i) => {
-                    const { big, name: metricName } = metricChipLabel(agg);
-                    const cls = `metric-chip-pill${i === 0 ? ' lead' : ''}${big === '0' ? ' zero' : ''}`;
-                    return (
-                      <span class={cls} key={agg.metric} title={agg.note ? `${agg.metric} · ${agg.note}` : agg.metric}>
-                        <strong>{big}</strong><span>{metricName}</span>
-                      </span>
-                    );
-                  })}
-                </div>
-              );
-              const body = (
-                <>
-                  <div class="metric-row-agent">
-                    <span class="metric-row-name">{name}</span>
-                    <span class="metric-row-project">{group.source.projectId}</span>
-                  </div>
-                  {chips}
-                  <MetricSpark series={bucketMetricSeries(lead.events, metricsWindow, leadShowValue, now)} kind="bars" />
-                  <span class="metric-row-open" aria-hidden="true">→</span>
-                </>
-              );
-              const key = `${group.source.projectId}/${group.source.agentId}`;
-              return <a class="metric-row" key={key} href={href} title={`${name} · open its recent jobs`}>{body}</a>;
-            })}
-          </div>
-        )}
-    </Card>
-  );
 }
