@@ -103,7 +103,7 @@ export function LastRunStatus({ session }: { session: SessionRow | undefined }) 
   const age = tone === 'running' ? 'now' : formatRelativeTime(at);
   return (
     <a class="last-run-status" href={sessionHref(session)} title={`${word} · ${formatApprovalTime(at)}`} aria-label={`Last run: ${word}, ${age}`}>
-      <StatusPill tone={tone}>{word}</StatusPill>
+      <StatusPill tone={word === 'Incomplete' ? 'incomplete' : tone}>{word}</StatusPill>
       <span class="last-run-age">{age}</span>
     </a>
   );

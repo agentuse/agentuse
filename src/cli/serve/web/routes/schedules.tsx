@@ -250,7 +250,7 @@ function LastResult(props: { schedule: SerializedSchedule; last: SessionRow | un
         ? { tone: 'waiting', word: 'Waiting on you' }
         : tone === 'ok'
           ? { tone: 'done', word: 'Done' }
-          : { tone: 'failed', word: label.charAt(0).toUpperCase() + label.slice(1) };
+          : { tone: label === 'incomplete' ? 'incomplete' : 'failed', word: label.charAt(0).toUpperCase() + label.slice(1) };
     return (
       <a class="sched-result" href={sessionHref(last.sessionId, last.project)} title={`${label} · ${formatApprovalTime(at)}`}>
         <StatusPill tone={pill.tone}>{pill.word}</StatusPill>

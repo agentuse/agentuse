@@ -683,9 +683,7 @@ main[tabindex="-1"]:focus,
 }
 .page-tab:hover { background: var(--panel); color: var(--ink); }
 .page-tab.is-active { background: var(--panel-hover); border-color: var(--panel-hover); color: var(--ink); font-weight: var(--weight-medium); }
-.page-tab-count { color: var(--muted); font-size: var(--font-size-caption); font-weight: var(--weight-normal); font-variant-numeric: tabular-nums; }
-.page-tab-glyph { font-size: 12px; line-height: 1; }
-.page-tabs-end { order: 2; display: flex; align-items: center; gap: 8px; }
+.page-tab-count { color: var(--muted); font-size: var(--font-size-caption); font-weight: var(--weight-normal); font-variant-numeric: tabular-nums; }.page-tabs-end { order: 2; display: flex; align-items: center; gap: 8px; }
 
 /* A page's one main action (New run, New agent): a quiet button at the end of
    the tab row. Deciding is the daily job here, starting a run the rare one. */
@@ -870,23 +868,14 @@ a.ui-row:hover, button.ui-row:hover, .ui-row.is-clickable:hover { background: va
 @media (max-width: 1100px) {
   .page-well.well-split,
   .page-well.well-aside { grid-template-columns: minmax(0, 1fr); }
-  .page-search { width: 220px; }
 }
 @media (max-width: 860px) {
-  .page-head { min-height: 72px; padding: 14px 20px; gap: 10px; }
-  .page-head-title { font-size: 21px; gap: 8px; }
-  .page-search-label, .page-search kbd { display: none; }
-  .page-search { width: 42px; padding: 0; justify-content: center; }
-  .page-tabs { min-height: 0; padding: 12px 16px; flex-wrap: wrap; }
+  .page-tabs { min-height: 0; padding: 8px 12px; flex-wrap: wrap; }
   .page-tabs-sep { display: none; }
   .page-tabs-list { flex: 1 1 100%; order: 2; flex-wrap: wrap; overflow: visible; }
   .page-tabs-end { flex: 1 1 100%; order: 3; min-width: 0; flex-wrap: wrap; margin-left: 0; }
   .ui-card-head { flex-wrap: wrap; row-gap: 8px; }
   .ui-card-title { white-space: nowrap; }
-  .page-tab { height: 40px; padding: 0 12px; }
-  .btn-cta { height: 42px; padding: 0 16px; }
-  .page-well { padding: 16px; }
-  .ui-row, .ui-card-head, .ui-section-label { padding-left: 18px; padding-right: 18px; }
 }
 @media (max-width: 720px) {
   /* Phones: the toolbar's own search button replaces the head's. */
