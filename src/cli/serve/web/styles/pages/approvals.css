@@ -1,7 +1,8 @@
-/* approvals page (redesign). Loaded after app.css and chrome.css.
-   Waiting on you: one card per gate beside a "Right now" card. After your
-   call and By agent: the same tables as before, inside one card each. Every
-   card routes to the session page; nothing here decides a gate. */
+/* approvals page. Loaded after app.css and chrome.css.
+   Waiting on you: an inbox, one line per gate under its agent's band, with the
+   open gate's run page beside it on a wide screen. After your call and By
+   agent: tables. Every row routes to the session page; nothing here decides a
+   gate. */
 
 .page-approvals a { color: inherit; text-decoration: none; }
 .page-approvals .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
@@ -12,18 +13,18 @@
 /* The notify bell sits with the head's icon buttons, at their size. */
 .page-approvals .page-head-end .push-bell {
   flex: 0 0 auto;
-  width: 42px;
-  height: 42px;
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
   color: var(--dim);
 }
-.page-approvals .page-head-end .push-bell:hover { background: var(--well); color: var(--ink); }
-.page-approvals .page-head-end .push-bell[aria-pressed="true"] { border-color: var(--line-strong); background: var(--spot-tint); color: var(--spot); }
+.page-approvals .page-head-end .push-bell:hover { background: var(--panel-hover); color: var(--ink); }
+.page-approvals .page-head-end .push-bell[aria-pressed="true"] { color: var(--spot); }
 .page-approvals .page-head-end .push-bell svg { width: 18px; height: 18px; }
 .page-approvals .page-tabs-end { gap: 10px; }
 .appr-period {
@@ -68,124 +69,80 @@
 }
 
 /* ---------------- well ---------------- */
-@media (min-width: 1101px) {
-  .appr-well.well-aside { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
-}
-.appr-notices, .appr-footer { grid-column: 1 / -1; }
 .appr-notices { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
 .appr-footer { margin-top: 18px; color: var(--hint); font-size: var(--font-size-micro); text-align: center; }
 .appr-empty { margin: 0; padding: 28px 24px; color: var(--faint); font-size: var(--font-size-supporting); }
 
-/* ---------------- waiting: one card per gate ---------------- */
-.appr-cards { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.appr-card {
+/* ---------------- waiting: the inbox ---------------- */
+.appr-inbox { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.appr-group { display: flex; flex-direction: column; min-width: 0; scroll-margin-top: 12px; }
+.appr-band {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-  padding: 20px 24px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: 0 1px 2px rgba(26, 26, 24, 0.04);
-  scroll-margin-top: 24px;
-}
-.app-shell[data-desktop="true"] .appr-card { scroll-margin-top: 64px; }
-.appr-card-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.appr-card-head .agent-avatar.size-md { width: 36px; height: 36px; font-size: 13px; border-radius: var(--radius-sm); }
-.appr-card-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.appr-card-agent { color: var(--dim); font-size: var(--font-size-caption); font-weight: var(--weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.appr-card-where { display: flex; align-items: baseline; gap: 8px; min-width: 0; color: var(--hint); font-size: var(--font-size-micro); white-space: nowrap; }
-.appr-card-project { flex: 0 0 auto; font-family: var(--mono); color: var(--faint); }
-.appr-card-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.appr-card-note::before { content: "·"; margin-right: 8px; color: var(--line-strong); }
-.appr-card-age { flex: 0 0 auto; }
-.appr-card-age.age-stale { --tone: var(--status-failed); --tone-bg: var(--status-failed-bg); }
-.appr-card-title {
-  margin: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin: 0 0 2px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  background: var(--panel);
   color: var(--ink);
   font-family: var(--sans);
-  font-size: var(--font-size-subtitle);
-  font-weight: var(--weight-medium);
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.appr-card-title a:hover { color: var(--spot); }
-.appr-card-facts { display: flex; flex-wrap: wrap; gap: 6px; }
-.appr-card-fact {
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--well);
-  color: var(--dim);
-  font-family: var(--mono);
-  font-size: var(--font-size-micro);
-  white-space: nowrap;
-}
-.appr-card-fact.is-revised,
-.appr-card-fact.is-expiry { border-color: transparent; background: var(--status-waiting-bg); color: var(--status-waiting); }
-.appr-card-fact.is-urgent { background: var(--status-failed-bg); color: var(--status-failed); }
-.appr-card-risk {
-  margin: 0;
-  color: var(--dim);
   font-size: var(--font-size-caption);
-  line-height: 1.45;
+  font-weight: var(--weight-medium);
+}
+.appr-band-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appr-band-count { color: var(--muted); font-weight: var(--weight-normal); font-variant-numeric: tabular-nums; }
+.page-approvals .appr-band-link { margin-left: auto; flex: none; color: var(--muted); font-size: var(--font-size-micro); font-weight: var(--weight-normal); }
+.page-approvals .appr-band-link:hover { color: var(--ink); }
+.appr-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  color: var(--ink);
+}
+.appr-item:hover { background: var(--panel); }
+.appr-item.is-selected { background: var(--panel-hover); }
+.appr-item:focus-visible { outline: 2px solid var(--spot); outline-offset: -2px; }
+.appr-item > .tone-icon { margin-top: 2px; }
+.appr-item-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.appr-item-title {
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-medium);
+  line-height: 20px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
 }
-.appr-card-risk-label { margin-right: 8px; color: var(--faint); font-weight: var(--weight-medium); }
-.appr-card-risk-label::after { content: ":"; }
-.appr-card-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.page-approvals .appr-card-actions .ui-btn.is-spot { color: var(--spot-ink); height: 44px; font-size: var(--font-size-caption); }
-.page-approvals .appr-card-agent-link { margin-left: auto; color: var(--spot); font-size: var(--font-size-caption); }
-.page-approvals .appr-card-agent-link:hover { color: var(--spot-hover); }
+.appr-item-sub { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: var(--font-size-micro); }
+.appr-item-tag.is-urgent { color: var(--status-failed); }
+.appr-item-age { flex: none; color: var(--muted); font-size: var(--font-size-micro); font-variant-numeric: tabular-nums; line-height: 20px; }
+.appr-item-age.age-stale { color: var(--status-failed); }
 
-/* ---------------- waiting: the "Right now" side card ---------------- */
-.appr-aside { position: sticky; top: 24px; min-width: 0; }
-.app-shell[data-desktop="true"] .appr-aside { top: 64px; }
-.appr-now .ui-card-head { min-height: 0; padding: 16px 24px 0; border-bottom: 0; }
-.appr-now .ui-card-title { font-size: var(--font-size-caption); color: var(--dim); }
-.appr-now-body { padding: 16px 24px 20px; }
-.appr-stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-.appr-stat { display: flex; flex-direction: column-reverse; gap: 4px; padding: 14px 16px; border-color: var(--line); border-style: solid; border-width: 0; }
-.appr-stat:nth-child(odd) { border-right-width: 1px; }
-.appr-stat:nth-child(-n+2) { border-bottom-width: 1px; }
-.appr-stat dt { color: var(--faint); font-size: var(--font-size-micro); }
-.appr-stat dd { margin: 0; color: var(--ink); font-family: var(--sans); font-size: var(--font-size-title); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; line-height: 1.1; }
-.appr-now-line { margin: 14px 0 0; color: var(--dim); font-size: var(--font-size-caption); }
-.appr-now-order { margin: 10px 0 0; color: var(--faint); font-size: var(--font-size-caption); line-height: 1.45; }
-.appr-jump { display: flex; flex-direction: column; padding: 8px 12px 12px; border-top: 1px solid var(--line); }
-.appr-jump-item {
+/* Wide: the list on the left, the open run filling the rest. */
+.page-approvals.is-split {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 4px 12px;
-  border-radius: var(--radius);
-  color: var(--dim);
-  font-size: var(--font-size-caption);
+  flex-direction: column;
+  height: calc(100dvh - 2 * var(--shell-gap) - 2px);
 }
-.appr-jump-item:hover { background: var(--well); color: var(--ink); }
-.appr-jump-item.is-active { background: var(--panel-hover); color: var(--ink); }
-.appr-jump-item .agent-avatar.size-sm { width: 26px; height: 26px; font-size: 11px; }
-.appr-jump-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.appr-jump-count { color: var(--faint); font-family: var(--mono); font-size: var(--font-size-micro); }
+.app-shell[data-desktop="true"] .page-approvals.is-split { height: calc(100dvh - 40px - var(--shell-gap) - 2px); }
+.page-approvals.is-split > .page-head,
+.page-approvals.is-split > .page-tabs { flex: none; }
+.page-approvals.is-split .appr-well { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-bottom: 0; padding-right: 0; }
+.page-approvals.is-split .appr-notices { flex: none; }
+.page-approvals.is-split .appr-split {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  gap: 8px;
+}
+.page-approvals.is-split .appr-inbox { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-bottom: 16px; }
+.appr-pane { width: 100%; height: 100%; min-width: 0; border: 0; border-left: 1px solid var(--line); background: var(--chrome); }
 
 /* ---------------- after your call / by agent tables ---------------- */
 .appr-table-card .ui-card-meta { font-size: var(--font-size-caption); }

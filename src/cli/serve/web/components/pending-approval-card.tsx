@@ -4,7 +4,7 @@ import { openInPanelOnClick } from '../lib/side-panel';
 import { displayAgentName, formatApprovalTime } from '../lib/format';
 import { EXPIRES_SOON_MS, EXPIRES_URGENT_MS, formatCompactAge } from '../lib/approval-stats';
 import { changesetReviewName, type ChangesetEntry } from '../lib/changeset-entry';
-import { AgentAvatar } from './page-chrome';
+import { ToneIcon } from './page-chrome';
 
 function formatWaiting(ms: number): string {
   const min = Math.floor(ms / 60_000);
@@ -167,75 +167,55 @@ export function PendingChangesetRow(props: { row: ChangesetEntry; now: number })
   );
 }
 
-/** The page's main button names the kind of call waiting on the other side. */
-function decideLabel(row: ApprovalRow): string {
-  if (row.needsRevisionGuidance) return 'Review and guide';
-  if (row.hasOptions) return 'Review and pick';
-  return 'Review and decide';
-}
-
 /**
- * One pending gate as a card on the approvals page: who asks, how long it has
- * waited, the question itself, what kind of look it needs, and what approving
- * does. Like the row and the toast, it routes and never decides: the decision
- * needs the thread, the diff and the option bodies, which live on the session
- * page.
+ * One pending gate as a line in the approvals inbox: the question leads, then
+ * what kind of look it needs and how long it has waited. The agent's name is
+ * the band above it. Like the row and the toast, it routes and never decides:
+ * the decision needs the thread, the diff and the option bodies, so a click
+ * opens the run itself, beside the list on a wide screen.
  */
-export function PendingApprovalCard(props: {
+export function PendingApprovalItem(props: {
   row: ApprovalRow;
   now: number;
-  /** Anchor for the jump list and the "waiting above" link. */
-  id?: string | undefined;
-  agentHref?: string | undefined;
-  /** A quiet line beside the project, such as the agent's record. */
-  note?: string | undefined;
+  selected?: boolean | undefined;
+  onSelect?: ((event: MouseEvent) => void) | undefined;
 }) {
   const { row, now } = props;
-  const name = displayAgentName(row.agentName, row.agentFilePath, row.agentId);
   const since = waitingSince(row);
   const waited = since !== undefined ? now - since : undefined;
   const text = row.summary || row.prompt || row.agentDescription || 'Waiting for your decision';
   const expiry = expiresSoon(row, now);
   const tags = gateTags(row);
-  const href = approvalHref(row);
 
   return (
-    <article class="appr-card" {...(props.id ? { id: props.id } : {})}>
-      <header class="appr-card-head">
-        <AgentAvatar name={name} />
-        <span class="appr-card-who">
-          <span class="appr-card-agent">{name}</span>
-          <span class="appr-card-where">
-            <span class="appr-card-project">{row.project}</span>
-            {props.note && <span class="appr-card-note">{props.note}</span>}
-          </span>
-        </span>
-        {waited !== undefined && since !== undefined && (
-          <span class={`status-pill tone-waiting appr-card-age age-${waitingTone(waited)}`} title={formatApprovalTime(since)}>
-            <span class="status-pill-glyph" aria-hidden="true">◆</span>
-            waiting {formatWaiting(waited)}
+    <a
+      class={`appr-item${props.selected ? ' is-selected' : ''}`}
+      href={approvalHref(row)}
+      title={[text, row.risk ? `If you approve: ${row.risk}` : ''].filter(Boolean).join('\n\n')}
+      aria-current={props.selected ? 'true' : undefined}
+      data-approval-item={`${row.project}:${row.sessionId}`}
+      onClick={props.onSelect}
+    >
+      <ToneIcon tone="waiting" />
+      <span class="appr-item-body">
+        <span class="appr-item-title">{text}</span>
+        {(tags.length > 0 || expiry) && (
+          <span class="appr-item-sub">
+            {tags.map((tag) => <span key={tag.label} class="appr-item-tag" title={tag.title}>{tag.label}</span>)}
+            {expiry && (
+              <span class={`appr-item-tag is-expiry${expiry.urgent ? ' is-urgent' : ''}`} title={formatApprovalTime(row.expiresAt)}>
+                expires in {formatCompactAge(expiry.leftMs)}
+              </span>
+            )}
           </span>
         )}
-      </header>
-      <h3 class="appr-card-title"><a href={href} title={text}>{text}</a></h3>
-      {(tags.length > 0 || expiry) && (
-        <div class="appr-card-facts">
-          {tags.map((tag) => (
-            <span key={tag.label} class={`appr-card-fact${tag.revised ? ' is-revised' : ''}`} title={tag.title}>{tag.label}</span>
-          ))}
-          {expiry && (
-            <span class={`appr-card-fact is-expiry${expiry.urgent ? ' is-urgent' : ''}`} title={formatApprovalTime(row.expiresAt)}>
-              expires in {formatCompactAge(expiry.leftMs)}
-            </span>
-          )}
-        </div>
+      </span>
+      {waited !== undefined && since !== undefined && (
+        <span class={`appr-item-age age-${waitingTone(waited)}`} title={`Waiting since ${formatApprovalTime(since)}`}>
+          {formatWaiting(waited)}
+        </span>
       )}
-      {row.risk && <p class="appr-card-risk"><span class="appr-card-risk-label">If you approve</span>{row.risk}</p>}
-      <footer class="appr-card-actions">
-        <a class="ui-btn is-spot" href={href}>{decideLabel(row)}</a>
-        {props.agentHref && <a class="ui-link appr-card-agent-link" href={props.agentHref}>Open agent <span aria-hidden="true">→</span></a>}
-      </footer>
-    </article>
+    </a>
   );
 }
 

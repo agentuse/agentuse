@@ -1,15 +1,16 @@
 import { useLocation } from 'preact-iso';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { ApprovalRow, ApprovalsListPayload } from '../lib/api';
 import { fetchAgents, fetchApprovals } from '../lib/api';
 import { useFetch } from '../hooks/use-fetch';
 import { useApprovalsStream } from '../hooks/use-approvals-stream';
 import { useTitle } from '../hooks/use-title';
 import { useRunAgent } from '../hooks/use-run-agent';
-import { useScrollspy } from '../hooks/use-scrollspy';
+import { useElementWidth } from '../hooks/use-element-width';
 import { Loading } from '../components/loading';
 import { PushBell } from '../components/push-bell';
-import { PendingApprovalCard, groupPendingByAgent, pendingGroupId } from '../components/pending-approval-card';
+import { PendingApprovalItem, approvalHref, groupPendingByAgent, pendingGroupId } from '../components/pending-approval-card';
+import { withPanelQuery } from '../lib/side-panel';
 import { AgentAvatar, Card, FilterSheet, PageHead, PageTabs, PageWell, StatusPill, type Tone } from '../components/page-chrome';
 import { syncAppBadge } from '../lib/badge';
 import { displayAgentName, formatApprovalTime, formatRelativeTime } from '../lib/format';
@@ -27,7 +28,6 @@ import {
   decidedViaSlack,
   formatCompactAge,
   formatReplyDuration,
-  median,
   pendingHeadline,
   pendingSessionIds,
   recordSentence,
@@ -36,7 +36,6 @@ import {
   windowLabel,
 } from '../lib/approval-stats';
 
-const HOUR = 3_600_000;
 /** Rows shown before "After your call" folds; a week of decisions is long. */
 const DECIDED_FOLD = 8;
 const WINDOWS: Array<{ id: ApprovalWindow; label: string }> = [
@@ -253,61 +252,8 @@ function ByAgentRow(props: { stats: AgentApprovalStats; href: string | null }) {
     : <div class="agent-row">{inner}</div>;
 }
 
-interface JumpItem { id: string; name: string; count: number }
-
-/** The waiting list's side card: the numbers approval-stats already counts,
- *  the order the cards follow, and a jump list to each agent's cards. */
-function RightNow(props: {
-  waiting: number;
-  oldestMs: number | undefined;
-  medianReplyMs: number | undefined;
-  missed: number;
-  window: ApprovalWindow;
-  expiringSoon: number;
-  soonestExpiryMs: number | undefined;
-  decidedWeek: number;
-  jump: JumpItem[];
-}) {
-  const activeId = useScrollspy(props.jump.map((item) => item.id));
-  const oldestTone = props.oldestMs === undefined ? '' : props.oldestMs >= 72 * HOUR ? ' bad' : props.oldestMs >= 24 * HOUR ? ' warn' : '';
-  return (
-    <aside class="appr-aside">
-      <Card class="appr-now" title="Right now">
-        <div class="appr-now-body">
-          <dl class="appr-stats">
-            <div class="appr-stat"><dt>Waiting on you</dt><dd>{props.waiting}</dd></div>
-            <div class="appr-stat"><dt>Oldest</dt><dd class={oldestTone.trim()}>{props.oldestMs !== undefined ? formatCompactAge(props.oldestMs) : '—'}</dd></div>
-            <div class="appr-stat"><dt>Your median reply</dt><dd>{props.medianReplyMs !== undefined ? formatReplyDuration(props.medianReplyMs) : '—'}</dd></div>
-            <div class="appr-stat"><dt>Missed {windowLabel(props.window)}</dt><dd class={props.missed > 0 ? 'bad' : ''}>{props.missed}</dd></div>
-          </dl>
-          {(props.expiringSoon > 0 || props.decidedWeek > 0) && (
-            <p class="appr-now-line">
-              {props.expiringSoon > 0 && (
-                <span class={props.soonestExpiryMs !== undefined && props.soonestExpiryMs <= HOUR ? 'bad' : 'warn'}>
-                  {props.expiringSoon} expire{props.expiringSoon === 1 ? 's' : ''} in {props.soonestExpiryMs !== undefined ? `<${formatCompactAge(Math.max(props.soonestExpiryMs, 60_000))}` : '<6h'}
-                </span>
-              )}
-              {props.expiringSoon > 0 && props.decidedWeek > 0 && ' · '}
-              {props.decidedWeek > 0 && <span>{props.decidedWeek} decided this week</span>}
-            </p>
-          )}
-          {props.waiting > 0 && <p class="appr-now-order">Stalest agent first. Inside each agent, newest gate first.</p>}
-        </div>
-        {props.jump.length > 1 && (
-          <nav class="appr-jump" aria-label="Jump to an agent">
-            {props.jump.map((item) => (
-              <a key={item.id} href={`#${item.id}`} class={`appr-jump-item${item.id === activeId ? ' is-active' : ''}`}>
-                <AgentAvatar name={item.name} size="sm" />
-                <span class="appr-jump-name">{item.name}</span>
-                <span class="appr-jump-count">{item.count}</span>
-              </a>
-            ))}
-          </nav>
-        )}
-      </Card>
-    </aside>
-  );
-}
+/** Below this the page shows the list alone and a row opens the run page. */
+const SPLIT_MIN_WIDTH = 980;
 
 export default function ApprovalsList() {
   const location = useLocation();
@@ -324,6 +270,9 @@ export default function ApprovalsList() {
   const [streamFallback, setStreamFallback] = useState(false);
   const [showAllDecided, setShowAllDecided] = useState(false);
   const [jumpTo, setJumpTo] = useState<string | null>(null);
+  const [pageRef, pageWidth] = useElementWidth((typeof window === 'undefined' ? 1440 : window.innerWidth) - 240);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const lastIndex = useRef(0);
 
   useEffect(() => {
     setStreamData(null);
@@ -395,17 +344,34 @@ export default function ApprovalsList() {
 
   const head = useMemo(() => pendingHeadline(pending, now), [pending, now]);
   const decidedWeek = useMemo(() => decidedThisWeek(settled, now), [settled, now]);
-  const medianReply = useMemo(
-    () => median(stats.map((s) => s.medianReplyMs).filter((v): v is number => v !== undefined)),
-    [stats],
-  );
-  const missed = useMemo(() => stats.reduce((sum, s) => sum + s.missed, 0), [stats]);
-
   const projects = useMemo(() => [...new Set(allRows.map((r) => r.project))].sort(), [allRows]);
-  const jump = useMemo(
-    () => groups.map((g) => ({ id: pendingGroupId(g), name: g.name, count: g.rows.length })),
-    [groups],
-  );
+  // The inbox reads top to bottom in the order the bands show it, and keeps
+  // one gate open beside the list. When that gate is decided it leaves the
+  // list, and the one that took its place opens.
+  const ordered = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
+  const rowKey = (row: ApprovalRow) => `${row.project}:${row.sessionId}`;
+  const split = view === 'waiting' && totalPending > 0 && pageWidth >= SPLIT_MIN_WIDTH;
+  const foundIndex = openKey === null ? -1 : ordered.findIndex((row) => rowKey(row) === openKey);
+  const openIndex = ordered.length === 0 ? -1 : foundIndex >= 0 ? foundIndex : Math.min(lastIndex.current, ordered.length - 1);
+  const openRow = openIndex >= 0 ? ordered[openIndex] : undefined;
+  useEffect(() => { if (openIndex >= 0) lastIndex.current = openIndex; }, [openIndex]);
+  useEffect(() => {
+    if (!split) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      const step = event.key === 'j' ? 1 : event.key === 'k' ? -1 : 0;
+      if (step === 0) return;
+      const next = ordered[openIndex + step];
+      if (!next) return;
+      event.preventDefault();
+      setOpenKey(rowKey(next));
+      document.querySelector(`[data-approval-item="${CSS.escape(rowKey(next))}"]`)?.scrollIntoView({ block: 'nearest' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [split, ordered, openIndex]);
 
   const setQuery = (patch: Record<string, string | undefined>) => {
     const params = new URLSearchParams();
@@ -471,7 +437,7 @@ export default function ApprovalsList() {
   const filterCount = (window_ !== '30' ? 1 : 0) + (project ? 1 : 0);
 
   return (
-    <div class="page-approvals">
+    <div class={`page-approvals${split ? ' is-split' : ''}`} ref={pageRef}>
       <PageHead title="Approvals" subtitle={subtitle} actions={<PushBell category="approvals" />} />
       <PageTabs
         label="Approvals"
@@ -482,10 +448,10 @@ export default function ApprovalsList() {
           { id: 'after', label: 'After your call', count: data ? settled.length : undefined, tone: 'done' },
           { id: 'agents', label: 'By agent', count: data ? stats.length : undefined, tone: 'neutral' },
         ]}
-        end={<FilterSheet count={filterCount}>{periodSwitch}{projectFilter}</FilterSheet>}
+        end={<FilterSheet count={filterCount} popover>{periodSwitch}{projectFilter}</FilterSheet>}
       />
 
-      <PageWell layout={view === 'waiting' && data && totalPending > 0 ? 'aside' : 'single'} class="appr-well">
+      <PageWell class="appr-well">
         {(error || (data && data.errors.length > 0) || (loading && !data)) && (
           <div class="appr-notices">
             {error && <InlineError>Failed to load approvals: {error.message}</InlineError>}
@@ -503,35 +469,49 @@ export default function ApprovalsList() {
           totalPending === 0
             ? <Card class="appr-empty-card"><p class="appr-empty">Nothing waiting on you.{decidedWeek > 0 ? ` You decided ${decidedWeek} this week.` : ''}</p></Card>
             : (
-              <>
-                <div class="appr-cards">
+              <div class="appr-split">
+                <div class="appr-inbox">
                   {groups.map((group) => {
                     const stat = statsIndex.get(group.key);
                     const runPath = runPathFor(group.project, group.agentFilePath);
-                    return group.rows.map((row, index) => (
-                      <PendingApprovalCard
-                        key={`${row.project}:${row.sessionId}`}
-                        row={row}
-                        now={now}
-                        id={index === 0 ? pendingGroupId(group) : undefined}
-                        agentHref={runPath ? agentDetailHref(group.project, runPath) : undefined}
-                        note={stat ? recordSentence(stat, window_) : undefined}
-                      />
-                    ));
+                    return (
+                      <section class="appr-group" key={group.key} id={pendingGroupId(group)}>
+                        <h2 class="appr-band" title={stat ? recordSentence(stat, window_) : undefined}>
+                          <span class="appr-band-name">{group.name}</span>
+                          <span class="appr-band-count">{group.rows.length}</span>
+                          {runPath && <a class="appr-band-link" href={agentDetailHref(group.project, runPath)}>Open agent</a>}
+                        </h2>
+                        {group.rows.map((row) => (
+                          <PendingApprovalItem
+                            key={rowKey(row)}
+                            row={row}
+                            now={now}
+                            selected={split && openRow !== undefined && rowKey(openRow) === rowKey(row)}
+                            onSelect={split ? (event) => {
+                              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+                              event.preventDefault();
+                              // The router routes every same-origin anchor click it sees, handled or not.
+                              event.stopPropagation();
+                              setOpenKey(rowKey(row));
+                            } : undefined}
+                          />
+                        ))}
+                      </section>
+                    );
                   })}
                 </div>
-                <RightNow
-                  waiting={head.waiting}
-                  oldestMs={head.oldestMs}
-                  medianReplyMs={medianReply}
-                  missed={missed}
-                  window={window_}
-                  expiringSoon={head.expiringSoon}
-                  soonestExpiryMs={head.soonestExpiryMs}
-                  decidedWeek={decidedWeek}
-                  jump={jump}
-                />
-              </>
+                {/* The run page itself, the same one a row opens on a phone: the
+                    thread, the options and the decision bar live there, so the
+                    list never decides anything on its own. */}
+                {split && openRow && (
+                  <iframe
+                    key={rowKey(openRow)}
+                    class="appr-pane"
+                    src={withPanelQuery(approvalHref(openRow))}
+                    title={`${displayAgentName(openRow.agentName, openRow.agentFilePath, openRow.agentId)}: review and decide`}
+                  />
+                )}
+              </div>
             )
         )}
 
@@ -595,7 +575,7 @@ export default function ApprovalsList() {
           </Card>
         )}
 
-        {data && <footer class="appr-footer">{streamFallback ? 'auto-refreshes every 10s' : 'live updates'}</footer>}
+        {data && !split && <footer class="appr-footer">{streamFallback ? 'auto-refreshes every 10s' : 'live updates'}</footer>}
       </PageWell>
     </div>
   );
