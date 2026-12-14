@@ -80,7 +80,7 @@ function RunningRow(props: { row: SessionRow; now: number; ticker: boolean }) {
   const tail = useSessionTail(row.sessionId, row.project, props.ticker);
   return (
     <a class="ui-row now-row" href={href}>
-      <span class="now-dot" aria-hidden="true"></span>
+      <ToneIcon tone="running" />
       <div class="now-body">
         <div class="now-head">
           <span class="now-agent">{displayAgentName(row.agent.name, row.agent.filePath, row.agent.id)}</span>
@@ -171,7 +171,8 @@ export function CodingAgents(props: { chats: RunChatSummary[]; agents: CodingAge
 function WorkingNow(props: { running: SessionRow[] }) {
   const now = useNow(true);
   return (
-    <Card class="home-running" title="Working now" count={props.running.length}>
+    <Card class="home-running">
+      <SectionLabel tone="running" label="Working now" count={props.running.length} />
       {props.running.length === 0
         ? <div class="home-empty">Nothing is running right now.</div>
         : props.running.map((row, i) => <RunningRow key={`${row.project}:${row.sessionId}`} row={row} now={now} ticker={i < 3} />)}

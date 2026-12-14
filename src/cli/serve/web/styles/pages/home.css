@@ -420,6 +420,58 @@
     gap: 10px;
   }
   .page-home .home-well > * { min-width: 0; }
+
+  /* Room and weight, so the eye finds the groups first and the titles next:
+     air above each band, a darker band, taller rows, and a title that is
+     plainly heavier than the grey detail beside it. */
+  .page-home .home-well { gap: 22px; padding-top: 12px; }
+  .page-home h3.ui-section-label {
+    height: 38px;
+    margin: 22px 0 4px;
+    background: var(--panel-hover);
+    color: var(--ink);
+    font-size: var(--font-size-caption);
+    font-weight: var(--weight-bold);
+  }
+  .page-home .home-well .ui-card > h3.ui-section-label:first-child { margin-top: 0; }
+  .page-home .attn-row,
+  .page-home .today-row,
+  .page-home .now-row,
+  .page-home .home-attention .pending-agent-group { min-height: 46px; }
+  .page-home .attn-row + .attn-row,
+  .page-home .today-row + .today-row,
+  .page-home .now-row + .now-row,
+  .page-home .home-attention .pending-agent-group + .pending-agent-group { border-top: 1px solid var(--line); }
+  .page-home .attn-row-name,
+  .page-home .today-row-project,
+  .page-home .now-agent,
+  .page-home .home-attention .pending-row-text {
+    color: var(--ink);
+    font-size: var(--font-size-supporting);
+    font-weight: var(--weight-bold);
+  }
+  .page-home .attn-row-text,
+  .page-home .today-row-headline,
+  .page-home .now-desc,
+  .page-home .now-ticker,
+  .page-home .home-attention .pending-row-agent {
+    color: var(--faint);
+    font-size: var(--font-size-caption);
+    font-weight: var(--weight-normal);
+  }
+  .page-home .attn-row-time,
+  .page-home .now-elapsed,
+  .page-home .home-attention .pending-row-age { font-size: 13px; font-variant-numeric: tabular-nums; }
+
+  /* A running agent: icon, name, what it is doing, how long. */
+  .page-home .now-row { align-items: center; gap: 10px; padding: 4px 12px; }
+  .page-home .now-row > .tone-icon { flex: none; }
+  .page-home .now-body { display: flex; flex: 1; align-items: baseline; gap: 10px; min-width: 0; }
+  .page-home .now-head { display: contents; }
+  .page-home .now-agent { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .page-home .now-meta { display: none; }
+  .page-home .now-desc,
+  .page-home .now-ticker { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* The bands name and count each group; the rest is one click away. */
   .page-home .home-attention .ui-section-note,
   .page-home .home-attention .pending-rows > .pending-more,
@@ -464,7 +516,7 @@
   .page-home .home-attention .pending-agent-group > a.pending-row .pending-row-agent { order: 2; flex: 0 0 auto; max-width: 30%; }
   .page-home .home-attention .pending-agent-group > a.pending-row .pending-row-age {
     position: absolute;
-    top: 10px;
+    top: 12px;
     right: 12px;
     line-height: 20px;
   }
