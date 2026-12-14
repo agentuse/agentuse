@@ -21,7 +21,7 @@ import { aggregateMetricRange, AgentResultsRows, headline, latestMetricNotes, me
 import { approvalHref, groupPendingByAgent, PendingChangesetRow, pendingNewestFirst, waitingSince } from '../components/pending-approval-card';
 import { ApprovalAgentGroup, BrokenAgentRow, brokenAgentsNow, QuietAgentRow, quietAgentsNow, waitingRunsByAgent, type BrokenAgent } from '../components/attention-groups';
 import { openAgentPalette } from '../components/agent-palette';
-import { AgentAvatar, Card, CtaButton, LinkRow, ListLabel, PageHead, PageTabs, PageWell, RowList, StatusPill, type PageTab, type Tone } from '../components/page-chrome';
+import { AgentAvatar, Card, CtaButton, LinkRow, ListLabel, PageHead, PageTabs, PageWell, RowList, StatusPill, ToneIcon, type PageTab, type Tone } from '../components/page-chrome';
 import { displayAgentName, errorText, formatApprovalTime, formatRelativeTime, displayStatusLabel, humanizeMetric, plural, runTone, type RunTone } from '../lib/format';
 import { pageTitle } from '../lib/brand';
 import { term, termTitle } from '../lib/terms';
@@ -196,7 +196,7 @@ export function FailedRow(props: { row: SessionRow; onDismiss: (row: SessionRow)
       <div class="attn-row-body">
         <div class="attn-row-head">
           <span class="attn-row-name">{agentName}</span>
-          <StatusPill tone={incomplete ? 'waiting' : 'failed'}>{props.label ?? displayStatusLabel(row.status, row.errorCode, row.errorCause)}</StatusPill>
+          <StatusPill tone={incomplete ? 'incomplete' : 'failed'}>{props.label ?? displayStatusLabel(row.status, row.errorCode, row.errorCause)}</StatusPill>
           <span class="attn-row-time" title={formatApprovalTime(at)}>{formatRelativeTime(at)}</span>
         </div>
         <div class="attn-row-meta">{row.project} · review or dismiss →</div>
@@ -432,13 +432,14 @@ export type HomeView = 'attention' | 'waiting' | 'broken' | 'quiet' | 'running';
 
 const HOME_VIEWS: ReadonlySet<string> = new Set<HomeView>(['attention', 'waiting', 'broken', 'quiet', 'running']);
 
-function SectionLabel(props: { tone: Tone; glyph: string; label: string; count: number; note?: ComponentChildren; id?: string }) {
+function SectionLabel(props: { tone: Tone; label: string; count: number; note?: ComponentChildren; action?: ComponentChildren; id?: string }) {
   return (
-    <h3 id={props.id} class={`ui-section-label tone-${props.tone}`}>
-      <span class="home-section-glyph" aria-hidden="true">{props.glyph}</span>
+    <h3 id={props.id} class="ui-section-label">
+      <ToneIcon tone={props.tone} />
       {props.label}
       <span class="home-section-count">{props.count}</span>
       {props.note && <span class="ui-section-note">{props.note}</span>}
+      {props.action && <span class="home-section-action">{props.action}</span>}
     </h3>
   );
 }
@@ -499,29 +500,33 @@ function AttentionCard(props: {
     : view === 'broken' ? broken.length + stranded.length === 0
       : view === 'quiet' ? quiet.length === 0
         : total === 0;
+  // One sweep for every failed and stranded run, named for what it clears: the
+  // band's own count is agents, and this counts runs.
+  const dismissAll = reviewable.length > 1 && (
+    <DismissAll
+      rows={reviewable}
+      onDismissAll={props.onDismissAll}
+      label={`Dismiss ${reviewable.length} failed runs`}
+      consequence={`Mark all ${reviewable.length} failed and stranded runs as reviewed? They stay in Sessions.`}
+    />
+  );
   const emptyText = view === 'waiting' ? 'Nothing is waiting on you.'
     : view === 'broken' ? 'No agent is broken.'
       : view === 'quiet' ? 'Every scheduled agent is delivering at its usual pace.'
         : 'Nothing needs you. Every scheduled agent is delivering at its usual pace.';
   return (
-    <Card
-      class="home-attention"
-      id="attn"
-      title="Needs attention"
-      count={total}
-      meta={show.broken && reviewable.length > 1 && (
-        <DismissAll
-          rows={reviewable}
-          onDismissAll={props.onDismissAll}
-          label={`Dismiss all ${reviewable.length}`}
-          consequence={`Mark all ${reviewable.length} failed and stranded runs as reviewed? They stay in Sessions.`}
-        />
-      )}
-    >
+    <Card class="home-attention" id="attn">
       {empty && <div class="home-empty">{emptyText}</div>}
       {show.waiting && waitingCount > 0 && (
         <>
-          <SectionLabel id="attn-you" tone="waiting" glyph="◆" label="Waiting on you" count={waitingCount} note={plural(agentGroups.length + changesets.length, 'agent')} />
+          <SectionLabel
+            id="attn-you"
+            tone="waiting"
+            label="Waiting on you"
+            count={waitingCount}
+            note={plural(agentGroups.length + changesets.length, 'agent')}
+            action={pending.length > 0 && <a class="home-section-link" href="/approvals">See all {pending.length}</a>}
+          />
           <div class="pending-rows">
             {shownGroups.map((group) => (
               <ApprovalAgentGroup
@@ -543,7 +548,7 @@ function AttentionCard(props: {
             ))}
             {changesets.map((row) => (
               <div class="pending-agent-group is-changeset" key={`changeset:${row.projectId}:${row.sessionId}`}>
-                <AgentAvatar name={row.targetAgentName ?? row.projectId} />
+                <ToneIcon tone="waiting" />
                 <PendingChangesetRow row={row} now={now} />
               </div>
             ))}
@@ -560,10 +565,10 @@ function AttentionCard(props: {
           <SectionLabel
             id="attn-broken"
             tone="failed"
-            glyph="×"
-            label="Broken · by agent"
+            label="Broken"
             count={broken.length}
             note={pausedCount > 0 ? `${plural(pausedCount, 'schedule')} paused` : undefined}
+            action={dismissAll}
           />
           {shownBroken.map((agent) => (
             <BrokenAgentRow
@@ -591,7 +596,7 @@ function AttentionCard(props: {
       )}
       {show.broken && shownStranded.length > 0 && (
         <>
-          <SectionLabel tone="failed" glyph="×" label="Stranded" count={stranded.length} note="the subagent it waited on ended" />
+          <SectionLabel tone="failed" label="Stranded" count={stranded.length} note="the subagent it waited on ended" action={broken.length === 0 ? dismissAll : undefined} />
           {shownStranded.map((row) => (
             <FailedRow
               key={`${row.project}:${row.sessionId}`}
@@ -609,12 +614,12 @@ function AttentionCard(props: {
       )}
       {show.quiet && quiet.length > 0 && (
         <>
-          <SectionLabel id="attn-quiet" tone="quiet" glyph="○" label="Gone quiet" count={quiet.length} note="running, but not delivering" />
+          <SectionLabel id="attn-quiet" tone="quiet" label="Gone quiet" count={quiet.length} note="running, but not delivering" />
           {quiet.map((agent) => <QuietAgentRow key={`${agent.project}::${agent.path}`} agent={agent} now={now} />)}
         </>
       )}
       <footer class="home-card-foot">
-        <span class="home-ok"><span class="home-ok-glyph" aria-hidden="true">✓</span>{plural(props.okCount, 'scheduled agent')} OK</span>
+        <span class="home-ok"><ToneIcon tone="done" />{plural(props.okCount, 'scheduled agent')} OK</span>
         <a class="ui-link" href="/agents">All agents →</a>
       </footer>
     </Card>
@@ -1388,17 +1393,6 @@ export default function Home() {
           </div>
         )}
         <div class="well-stack home-main">
-          {overview && showToday && (
-            <TodayCard
-              groups={todayGroups}
-              headlines={headlines}
-              needs={needsByProject}
-              selected={selected?.project}
-              onSelect={pick}
-              loading={liveHome.loading}
-              pulse={pulse}
-            />
-          )}
           {showRunning && <WorkingNow running={running} />}
           {showChats && <CodingAgents chats={chats.chats} agents={chats.agents} onDismissed={runChats.refetch} />}
           {showAttention && (
@@ -1421,6 +1415,17 @@ export default function Home() {
           )}
         </div>
         <div class="well-stack home-side" ref={detailRef}>
+          {overview && showToday && (
+            <TodayCard
+              groups={todayGroups}
+              headlines={headlines}
+              needs={needsByProject}
+              selected={selected?.project}
+              onSelect={pick}
+              loading={liveHome.loading}
+              pulse={pulse}
+            />
+          )}
           {showToday && selected && (
             <TodayDetail
               group={selected}

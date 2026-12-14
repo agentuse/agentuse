@@ -7,7 +7,7 @@ import { displayAgentName, errorText, formatApprovalTime, formatRelativeTime, pl
 import { sessionDestinationHref } from '../lib/links';
 import { PendingApprovalRow, waitingSince, type AgentGroup } from './pending-approval-card';
 import { openRevisePanel } from '../lib/side-panel';
-import { AgentAvatar, StatusPill } from './page-chrome';
+import { AgentAvatar, StatusPill, ToneIcon } from './page-chrome';
 
 /** A gate older than this is past acting on for most agents (a reply to a
  *  two-day-old post), so its group offers to reject it in one go. */
@@ -277,7 +277,7 @@ export function ApprovalAgentGroup(props: {
   ].filter(Boolean).join(' · ');
   return (
     <div class={`pending-agent-group${open ? ' is-open' : ''}`}>
-      <AgentAvatar name={group.name} />
+      <ToneIcon tone="waiting" />
       <PendingApprovalRow
         row={newest}
         now={now}
