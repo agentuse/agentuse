@@ -5,6 +5,7 @@ import { Play, RotateCw, Wrench } from 'lucide-preact';
 import type { AgentDetailMeta, AgentDetailPayload, SessionRow, SessionsPayload } from '../lib/api';
 import { fetchAgentDetail, fetchSchedules, fetchSessions, fetchStoreRows, setAgentSchedulePaused } from '../lib/api';
 import { useFetch, type FetchState } from '../hooks/use-fetch';
+import { useElementWidth } from '../hooks/use-element-width';
 import { useTitle } from '../hooks/use-title';
 import { useRunAgent } from '../hooks/use-run-agent';
 import { useSmartBack } from '../hooks/use-smart-back';
@@ -639,6 +640,8 @@ export default function AgentDetail() {
     : null;
   const revisionSessionKnown = revisionSession !== undefined;
   const canRevise = data?.source !== undefined && revisionSessionKnown;
+  const [pageRef, pageWidth] = useElementWidth((typeof window === 'undefined' ? 1440 : window.innerWidth) - 88);
+  const pageSize = pageWidth < 700 ? 'narrow' : pageWidth < 960 ? 'mid' : 'wide';
 
   if (!data) {
     return (
@@ -719,7 +722,7 @@ export default function AgentDetail() {
     : { sessionId: '', projectId: data.projectId, agentName: data.name, agentFilePath: data.path, model: data.model };
 
   return (
-    <div class="page-agent">
+    <div class="page-agent" ref={pageRef} data-size={pageSize}>
       {tutorialStep && <div class="first-agent-spotlight-backdrop" aria-hidden="true" />}
       <PageHead
         class="is-detail agent-head"

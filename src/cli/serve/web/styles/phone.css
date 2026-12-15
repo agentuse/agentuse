@@ -318,6 +318,7 @@
 
   /* ---------- home: the summary is its own column ---------- */
   .app-shell:not([data-desktop="true"]) .page-home.is-phone-summary .home-well { display: block; }
+  .app-shell:not([data-desktop="true"]) .page-home.is-phone-summary .home-notices { margin-bottom: 12px; }
 
   /* ---------- sessions: the agent over its run, one row each ---------- */
   .app-shell:not([data-desktop="true"]) .page-sessions .sessions-row { min-height: 52px; padding: 8px 12px; }

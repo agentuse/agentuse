@@ -401,7 +401,7 @@ function PhoneHomeSummary(props: {
   const firstRunning = props.running[0];
   return (
     <div class="phone-home">
-      <ListLabel count={total}>Waiting on you</ListLabel>
+      <ListLabel count={waiting.length === 0 && props.check !== 'ready' ? undefined : total}>Waiting on you</ListLabel>
       {waiting.length === 0 && props.check === 'checking'
         ? <Loading label="Checking what needs you" rows={2} />
         : waiting.length === 0 && props.check === 'failed'
@@ -1169,7 +1169,7 @@ export default function Home() {
     : 'No runs in the last 24 hours';
 
   const subtitle = attentionTotal > 0
-    ? `${attentionTotal} need${attentionTotal === 1 ? 's' : ''} you`
+    ? `${check === 'failed' ? 'At least ' : ''}${attentionTotal} need${attentionTotal === 1 ? 's' : ''} you`
     : waiting.length > 0
       ? `${plural(waiting.length, 'session')} ${allWaitingResuming ? 'resuming' : 'suspended'}`
       : check === 'checking'
