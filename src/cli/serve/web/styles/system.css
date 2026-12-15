@@ -206,13 +206,11 @@ dialog.shortcuts-dialog .dialog-head .title::before { content: none; }
 .app-shell .settings-page :is(.settings-row-label, .settings-check) { font-size: var(--font-size-caption); }
 .app-shell .settings-page .settings-checks { gap: 6px; }
 
-@media (min-width: 1101px) {
-  .app-shell .page-schedules .sched-when { display: flex; align-items: baseline; gap: 8px; }
-  .app-shell .page-schedules .sched-until { margin-top: 0; }
-  /* Room for the time with its countdown, and for a whole agent name. */
-  .app-shell .sched-table { --sched-columns: 136px minmax(240px, 2fr) minmax(150px, 1fr) 126px minmax(170px, 1fr) 150px; }
-  .app-shell .page-schedules .sched-note { margin-left: calc(12px + 136px + 18px); }
-}
+.app-shell .page-schedules[data-size="wide"] .sched-when { display: flex; align-items: baseline; gap: 8px; }
+.app-shell .page-schedules[data-size="wide"] .sched-until { margin-top: 0; }
+/* Room for the time with its countdown, and for a whole agent name. */
+.app-shell .page-schedules[data-size="wide"] .sched-table { --sched-columns: 136px minmax(240px, 2fr) minmax(150px, 1fr) 126px minmax(170px, 1fr) 150px; }
+.app-shell .page-schedules[data-size="wide"] .sched-note { margin-left: calc(12px + 136px + 18px); }
 @media (min-width: 721px) and (hover: none) {
   .app-shell .page-schedules .sched-actions .ui-btn { opacity: 1; }
 }

@@ -1,6 +1,6 @@
 /* Results: what the agents got done. One line per agent, grouped by
    department, with the newest notes on top. */
-.page-results .results-well { display: flex; flex-direction: column; gap: 22px; padding: 12px 8px 32px; }
+.page-results .results-well { display: flex; flex-direction: column; gap: 22px; padding: 12px 8px 32px; container: results / inline-size; }
 .page-results .results-group { min-width: 0; }
 .page-results h3.ui-section-label {
   height: 38px;
@@ -69,11 +69,11 @@
 .page-results .results-empty strong { color: var(--ink); font-size: var(--font-size-supporting); }
 
 /* Narrow: the grey extras go first, then the bars. */
-@media (max-width: 1100px) {
+@container results (max-width: 880px) {
   .page-results .results-name { flex-basis: 200px; }
   .page-results .results-lead { flex-basis: 260px; }
 }
-@media (max-width: 900px) {
+@container results (max-width: 760px) {
   .page-results .results-rest { display: none; }
   .page-results .results-lead { flex: 1 1 0; }
 }

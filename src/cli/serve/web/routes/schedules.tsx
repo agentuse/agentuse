@@ -3,6 +3,7 @@ import type { SerializedSchedule } from '../../../../scheduler';
 import type { AutoPausedSchedule, HeldSchedule, SessionRow } from '../lib/api';
 import { fetchSchedules, fetchSessions, setAgentSchedulePaused } from '../lib/api';
 import { useFetch } from '../hooks/use-fetch';
+import { useElementWidth } from '../hooks/use-element-width';
 import { useTitle } from '../hooks/use-title';
 import { useRunAgent } from '../hooks/use-run-agent';
 import { Loading } from '../components/loading';
@@ -446,6 +447,8 @@ export default function Schedules() {
   const sessions = useFetch('schedules-runs', () => fetchSessions({ window: '30d', detail: 'agents' }), { refreshMs: 30_000 });
   const [filter, setFilter] = useState<Filter>('all');
   const [project, setProject] = useState<string>('');
+  const [pageRef, pageWidth] = useElementWidth((typeof window === 'undefined' ? 1440 : window.innerWidth) - 232);
+  const pageSize = pageWidth < 800 ? 'narrow' : pageWidth < 1100 ? 'mid' : 'wide';
 
   const now = Date.now();
   const schedules = data?.schedules ?? [];
@@ -503,7 +506,7 @@ export default function Schedules() {
   const subtitle = data ? `${schedules.length} scheduled agent${schedules.length === 1 ? '' : 's'}` : undefined;
 
   return (
-    <div class="page-schedules">
+    <div class="page-schedules" ref={pageRef} data-size={pageSize}>
       <PageHead title="Schedules" subtitle={subtitle} />
       {schedules.length > 0 && (
         <PageTabs label="Filter schedules" tabs={tabs} active={filter} onSelect={(id) => setFilter(id as Filter)} end={projectFilter || undefined} />

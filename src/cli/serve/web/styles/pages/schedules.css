@@ -214,17 +214,13 @@
 .sched-footnote { margin: 0; padding: 10px 12px; color: var(--muted); font-size: var(--font-size-micro); }
 
 /* ---------------- narrower ---------------- */
-@media (max-width: 1240px) {
-  .sched-table { --sched-columns: 92px minmax(180px, 1.4fr) minmax(130px, 1fr) minmax(150px, 1fr) 170px; }
-  .sched-head > span:nth-child(4), .sched-runs { display: none; }
-  .sched-note { margin-left: calc(12px + 92px + 18px); }
-}
-@media (max-width: 1000px) {
-  .sched-table { --sched-columns: 84px minmax(0, 1fr) minmax(140px, 0.8fr) 160px; }
-  .sched-head > span:nth-child(3), .sched-cadence { display: none; }
-  .sched-note { margin-left: calc(12px + 84px + 18px); }
-  .sched-timeline-dense { display: none; }
-}
+/* The page's own width decides, so the reviser open beside it counts too. */
+.page-schedules[data-size="mid"] .sched-table { --sched-columns: 92px minmax(180px, 1.4fr) minmax(130px, 1fr) minmax(150px, 1fr) 150px; }
+.page-schedules:not([data-size="wide"]) :is(.sched-head > span:nth-child(4), .sched-runs) { display: none; }
+.page-schedules[data-size="mid"] .sched-note { margin-left: calc(12px + 92px + 18px); }
+.page-schedules[data-size="narrow"] .sched-table { --sched-columns: 84px minmax(0, 1fr) minmax(140px, 0.8fr) 150px; }
+.page-schedules[data-size="narrow"] :is(.sched-head > span:nth-child(3), .sched-cadence, .sched-timeline-dense) { display: none; }
+.page-schedules[data-size="narrow"] .sched-note { margin-left: calc(12px + 84px + 18px); }
 @media (max-width: 860px) {
   .page-schedules .page-head-name { flex: 0 0 auto; }
   .page-schedules .page-tabs-end { order: 3; flex: 1 1 100%; margin-left: 0; }
@@ -233,7 +229,7 @@
   .sched-note { margin-right: 12px; margin-left: calc(12px + 84px + 18px); }
 }
 @media (max-width: 640px) {
-  .sched-table { --sched-columns: 64px minmax(0, 1fr); }
+  .page-schedules[data-size] .sched-table { --sched-columns: 64px minmax(0, 1fr); }
   .sched-actions { grid-column: 2; justify-content: flex-start; }
   .sched-timeline-body { overflow-x: auto; }
   .sched-timeline-track { min-width: 760px; }
@@ -243,7 +239,7 @@
   .sched-agent .agent-avatar { display: none; }
   .sched-actions .ui-btn .sched-icon { display: none; }
   .sched-actions .ui-btn { padding: 0 10px; }
-  .sched-note { margin-left: 12px; flex-wrap: wrap; }
+  .page-schedules[data-size] .sched-note { margin-left: 12px; flex-wrap: wrap; }
   .sched-note-text { white-space: normal; }
   .sched-timeline .ui-card-meta { display: none; }
 }
