@@ -43,10 +43,10 @@
     #theme {
       position: absolute; top: 10px; right: 12px; z-index: 2;
       height: 26px; padding: 0 10px; border: 1px solid var(--page-line); border-radius: 6px;
-      font: 500 12px "Geist", ui-sans-serif, system-ui, sans-serif; color: var(--page-fg);
-      background: var(--page-bg); opacity: 0.6; cursor: pointer;
+      font: 500 12px "Geist", ui-sans-serif, system-ui, sans-serif; color: color-mix(in srgb, var(--page-fg) 70%, var(--page-bg));
+      background: var(--page-bg); cursor: pointer;
     }
-    #theme:hover, #theme:focus-visible { opacity: 1; }
+    #theme:hover, #theme:focus-visible { color: var(--page-fg); }
     #theme:focus-visible { outline: 2px solid var(--page-fg); outline-offset: 2px; }
     #ended {
       position: absolute; left: 14px; right: 14px; bottom: 14px;
