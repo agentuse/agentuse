@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -46,9 +46,9 @@ export function runChatInstructions(info: RunChatInfo): string {
   ].filter(Boolean).join("\n");
 }
 
-/** Claude stores a chat under a folder named after its working directory. */
+/** Claude stores a chat under a folder named after its working directory, as the real path when the project folder is a link. */
 export function claudeTranscriptPath(cwd: string, chatId: string, home = homedir()): string {
-  return join(home, ".claude", "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"), `${chatId}.jsonl`);
+  return join(home, ".claude", "projects", (existsSync(cwd) ? realpathSync(cwd) : cwd).replace(/[^a-zA-Z0-9]/g, "-"), `${chatId}.jsonl`);
 }
 
 /** The MCP server the run chat adds, so Claude reaches this Mac's AgentUse without going through Cloud. */

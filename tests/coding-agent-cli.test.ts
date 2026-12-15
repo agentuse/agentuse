@@ -57,13 +57,31 @@ describe('terminal launch script', () => {
       const prompt = `Fix it. $(touch ${marker}) \`touch ${marker}\` "quoted" 'single' $HOME\nsecond line`;
       const promptFile = path.join(dir, 'prompt.txt');
       await writeFile(promptFile, prompt);
-      const script = terminalLaunchScript({ cliPath: cli, cwd: dir, promptFile });
+      const script = terminalLaunchScript({ cliPath: cli, cwd: dir, promptFile, pathValue: '/usr/bin:/bin' });
       const run = spawnSync('/bin/sh', ['-c', script], { encoding: 'utf8' });
       expect(run.status).toBe(0);
       expect(await readFile(received, 'utf8')).toBe(prompt);
       expect(await readFile(`${received}.argc`, 'utf8')).toBe('1');
       expect(await Bun.file(marker).exists()).toBe(false);
       expect(await Bun.file(promptFile).exists()).toBe(false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('finds the programs the CLI needs in a terminal that skips the shell start-up files', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'agentuse-launch-test-'));
+    try {
+      const bin = path.join(dir, 'bin');
+      await mkdir(bin);
+      await writeFile(path.join(bin, 'agentuse-test-runtime'), '#!/bin/sh\necho started\n', { mode: 0o755 });
+      const cli = path.join(dir, 'cli');
+      await writeFile(cli, '#!/bin/sh\nexec agentuse-test-runtime\n', { mode: 0o755 });
+      const promptFile = path.join(dir, 'prompt.txt');
+      await writeFile(promptFile, 'Fix it');
+      const script = terminalLaunchScript({ cliPath: cli, cwd: dir, promptFile, pathValue: `${bin}:/usr/bin:/bin` });
+      const run = spawnSync('/bin/sh', ['-c', script], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } });
+      expect(run.stdout).toBe('started\n');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

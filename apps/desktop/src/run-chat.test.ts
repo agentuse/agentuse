@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { claudeLaunchArgs, claudeTranscriptPath, codexLaunchArgs, findRunChatAgent, parseRunChatHook, parseRunChatInfo, piLaunchArgs, piRunChatExtension, runChatHookSettings, runChatInstructions, runChatMcpConfig, RunChatStore, terminalLaunchScript } from "./run-chat";
 
 describe("run chat", () => {
@@ -42,6 +42,12 @@ describe("run chat", () => {
 
   it("finds the chat file where Claude keeps it", () => {
     expect(claudeTranscriptPath("/Users/a/my.proj", "c1", "/home")).toBe("/home/.claude/projects/-Users-a-my-proj/c1.jsonl");
+  });
+
+  it("finds the same chat when the project is opened through a link to its folder", () => {
+    const link = join(mkdtempSync(join(tmpdir(), "run-chat-link-")), "linked");
+    symlinkSync(project, link);
+    expect(claudeTranscriptPath(link, "c1", "/home")).toBe(claudeTranscriptPath(realpathSync(project), "c1", "/home"));
   });
 
   it("quotes paths in the terminal script", () => {

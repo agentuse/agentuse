@@ -99,11 +99,13 @@ export function terminalOpenArgs(terminal: TerminalAppId, scriptFile: string): s
 /**
  * The .command file the terminal runs. The prompt travels in its own file and is
  * read with $(cat), whose output the shell does not parse again, so nothing in
- * the prompt can run as a command.
+ * the prompt can run as a command. PATH is set because Ghostty runs the script
+ * without the person's shell start-up files.
  */
-export function terminalLaunchScript(input: { cliPath: string; cwd: string; promptFile: string }): string {
+export function terminalLaunchScript(input: { cliPath: string; cwd: string; promptFile: string; pathValue: string }): string {
   return [
     '#!/bin/sh',
+    `export PATH=${shellQuote(input.pathValue)}`,
     `cd ${shellQuote(input.cwd)} || exit 1`,
     `prompt="$(cat ${shellQuote(input.promptFile)})"`,
     `rm -f ${shellQuote(input.promptFile)}`,
@@ -119,7 +121,7 @@ export async function launchCodingAgentInTerminal(cli: CodingAgentCli, cwd: stri
   const promptFile = path.join(dir, 'prompt.txt');
   const scriptFile = path.join(dir, 'open.command');
   await writeFile(promptFile, prompt, { mode: 0o600 });
-  await writeFile(scriptFile, terminalLaunchScript({ cliPath: cli.path, cwd, promptFile }), { mode: 0o700 });
+  await writeFile(scriptFile, terminalLaunchScript({ cliPath: cli.path, cwd, promptFile, pathValue: await loginShellPath() }), { mode: 0o700 });
   await chmod(scriptFile, 0o700);
   await new Promise<void>((resolve, reject) => {
     execFile('/usr/bin/open', terminalOpenArgs(terminal, scriptFile), { timeout: OPEN_TIMEOUT_MS }, (error) => error ? reject(error) : resolve());
