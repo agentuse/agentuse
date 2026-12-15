@@ -157,7 +157,7 @@
 .page-approval-detail.session-page .session-now .log-item.is-actionable > .log-main > .subagent-tree-node { order: 2; margin: 12px 0 0; padding: 0; background: transparent; }
 .page-approval-detail.session-page .session-now .log-item.is-actionable > .log-main > .subagent-tree-node .subagent-command { display: none; }
 .page-approval-detail.session-page .session-now .log-item.is-actionable > .log-main > .subagent-tree-node a.subagent-event { display: inline-flex; gap: 8px; padding: 0; color: var(--muted); font-size: var(--font-size-micro); }
-.page-approval-detail.session-page .session-now .log-item.is-actionable > .log-main > .subagent-tree-node a.subagent-event::before { content: "Asked by a sub-agent"; }
+.page-approval-detail.session-page .session-now .log-item.is-actionable > .log-main > .subagent-tree-node a.subagent-event::before { content: "Asked by a subagent"; }
 .page-approval-detail.session-page .session-now .log-item.is-actionable > .log-main > .subagent-tree-node a.subagent-event:hover { background: transparent; color: var(--ink); }
 .session-page .session-now .approval-card > .approval-question { padding: 0 0 6px; }
 .session-page .session-now .approval-card :is(.approval-section-title, .approval-section-body, .approval-context > summary, .approval-summary-collapsed > summary) { padding-left: 0; padding-right: 0; }

@@ -1459,6 +1459,8 @@ export interface SessionsPayload {
 
 export function fetchSessions(options: {
   agent?: string | undefined;
+  /** One project's runs: two projects can hold an agent of the same name. */
+  project?: string | undefined;
   /** '1': only the agents the person follows. */
   following?: '1' | undefined;
   status?: string | undefined;
@@ -1482,6 +1484,7 @@ export function fetchSessions(options: {
 } = {}): Promise<SessionsPayload> {
   return getJson('/api/sessions', {
     agent: options.agent,
+    project: options.project,
     following: options.following,
     status: options.status,
     triage: options.triage,
@@ -1528,6 +1531,7 @@ export function postPushSubscription(body: {
 
 export function sessionsEventUrl(options: {
   agent?: string | undefined;
+  project?: string | undefined;
   following?: '1' | undefined;
   status?: string | undefined;
   triage?: string | undefined;
@@ -1544,6 +1548,7 @@ export function sessionsEventUrl(options: {
 } = {}): string {
   const url = new URL(daemonUrl('/sessions/events'), location.origin);
   if (options.agent !== undefined) url.searchParams.set('agent', options.agent);
+  if (options.project !== undefined) url.searchParams.set('project', options.project);
   if (options.following !== undefined) url.searchParams.set('following', options.following);
   if (options.status !== undefined) url.searchParams.set('status', options.status);
   if (options.triage !== undefined) url.searchParams.set('triage', options.triage);

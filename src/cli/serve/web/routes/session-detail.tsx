@@ -396,7 +396,7 @@ export function sessionRunControls(options: {
     controls.push({
       id: 'cascade',
       label: options.busy.resume ? 'Resuming…' : 'Resume',
-      title: 'Resume this run where its delegated sub-agent left off',
+      title: 'Resume this run where its subagent left off',
       icon: 'resume',
       busy: options.busy.resume,
       placement: options.dismissable ? 'bar' : 'menu',
@@ -2366,7 +2366,7 @@ export default function SessionDetail() {
         ? 'This approval request has expired. The session log remains available for review.'
         : stranded && !ended
           // An ended stranded run leads with this same message as its failure.
-          ? (approval.errorMessage ?? 'This run is waiting on a delegated sub-agent that has already ended, so it can no longer be resumed.')
+          ? (approval.errorMessage ?? 'This run is waiting on a subagent that has already ended, so it can no longer be resumed.')
           : undefined;
 
   // Value first, unit after: the fact row is read as a run of numbers, and a
@@ -2903,7 +2903,7 @@ export default function SessionDetail() {
       // A sub-agent never takes a decision itself. Say where the question is
       // and link to it, instead of copying the gate onto a page that cannot
       // answer it.
-      ? `Waiting for a decision on ${parentLabel}, the parent run. Sub-agents don't take decisions themselves.`
+      ? `Waiting for a decision on ${parentLabel}, the parent run. Subagents don't take decisions themselves.`
       : ended
         ? 'This run ended with nothing to show; the session log below has the details.'
         : 'This session is not accepting actions right now.');
@@ -2921,7 +2921,7 @@ export default function SessionDetail() {
   const delegateSession = runningEntry?.subagentSession;
   const delegateName = delegateSession?.label ?? delegateSession?.agent?.name;
   const workingHeadline = delegateName
-    ? `Waiting on ${delegateName}, a sub-agent`
+    ? `Waiting on ${delegateName}, a subagent`
     : stepTitleOf(runningEntry) || workingLabel;
   const stepNumber = orderedLogs.filter((e) => e.type === 'tool' && !e.parentCallId).length;
 

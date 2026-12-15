@@ -152,7 +152,7 @@ export function PageTabs({ cta, tabs = [], active, onSelect, end, label = 'Views
       {cta}
       {cta && tabs.length > 0 && <span class="page-tabs-sep" aria-hidden="true" />}
       {tabs.length > 0 && (
-        <div class="page-tabs-list" role={onSelect ? 'tablist' : undefined} aria-label={label}>
+        <div class="page-tabs-list" role="group" aria-label={label}>
           {tabs.map((tab) => {
             const on = tab.id === active;
             const body = (
@@ -168,8 +168,7 @@ export function PageTabs({ cta, tabs = [], active, onSelect, end, label = 'Views
               <button
                 key={tab.id}
                 type="button"
-                role={onSelect ? 'tab' : undefined}
-                aria-selected={onSelect ? on : undefined}
+                aria-pressed={onSelect ? on : undefined}
                 class={`page-tab${on ? ' is-active' : ''}`}
                 title={tab.title}
                 onClick={() => onSelect?.(tab.id)}

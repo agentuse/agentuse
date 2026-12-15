@@ -359,13 +359,13 @@ function RecentJobs(props: {
 }) {
   const filtered = useFetch(
     `agent-jobs:${props.project}:${props.agentId}:${props.metric ?? ''}`,
-    () => fetchSessions({ agent: props.agentId, window: '30d', detail: 'feed', metric: props.metric }),
+    () => fetchSessions({ agent: props.agentId, project: props.project, window: '30d', detail: 'feed', metric: props.metric }),
     { refreshMs: 15_000, enabled: Boolean(props.metric) }
   );
   const { data, error, loading } = props.metric ? filtered : props.runs;
   const projectRows = (data?.sessions ?? []).filter((r) => r.project === props.project);
   const rows = projectRows.slice(0, 8);
-  const seeAll = `/sessions?agent=${encodeURIComponent(props.agentId)}${props.metric ? `&metric=${encodeURIComponent(props.metric)}` : ''}`;
+  const seeAll = `/sessions?agent=${encodeURIComponent(props.agentId)}&project=${encodeURIComponent(props.project)}${props.metric ? `&metric=${encodeURIComponent(props.metric)}` : ''}`;
   const unseenCount = projectRows.filter(isUnseenResultsRow).length;
 
   return (
@@ -389,7 +389,7 @@ function RecentJobs(props: {
           {props.metric
             ? <>
                 No top-level runs of this agent recorded {humanizeMetric(props.metric)} in the last 30 days.
-                When it works as a delegated sub-agent, its results roll up to the run that delegated it.{' '}
+                When it works as a subagent, its results roll up to the run that delegated it.{' '}
                 <a href={`/sessions?metric=${encodeURIComponent(props.metric)}`}>See every run that recorded it →</a>
               </>
             : 'No jobs in the last 30 days.'}
@@ -775,7 +775,7 @@ export default function AgentDetail() {
                       onClick={() => { close(); setReviseRequest((count) => count + 1); }}
                     >Revise agent</button>
                   )}
-                  <a class="menu-item" role="menuitem" href={`/sessions?agent=${encodeURIComponent(agentIdFromPath(data.path))}`} onClick={() => close()}>All runs of this agent</a>
+                  <a class="menu-item" role="menuitem" href={`/sessions?agent=${encodeURIComponent(agentIdFromPath(data.path))}&project=${encodeURIComponent(project)}`} onClick={() => close()}>All runs of this agent</a>
                 </>
               )}
             </MenuPopover>

@@ -168,7 +168,7 @@ export default function Results() {
               const rest = group.metrics.slice(1, 1 + EXTRA_METRICS).map(metricText).join(' · ');
               const href = agent
                 ? agentDetailHref(agent.projectId, agent.runPath, { tab: 'results' })
-                : `/sessions?agent=${encodeURIComponent(group.source.agentId)}`;
+                : `/sessions?agent=${encodeURIComponent(group.source.agentId)}&project=${encodeURIComponent(group.source.projectId)}`;
               return (
                 <a class="results-row" key={`${group.source.projectId}/${group.source.agentId}`} href={href} title={lead.note}>
                   <span class="results-name">{agentName(group.source.projectId, group.source.agentId)}</span>

@@ -194,7 +194,7 @@ a, button, select, summary, label, input, textarea,
 [role="button"], .nav-item, .palette-trigger {
   touch-action: manipulation;
 }
-.topbar, .brand, .nav, .nav-item, .session-sticky, .status, .eyebrow, kbd {
+.topbar, .brand, .nav, .nav-item, .session-sticky, .status, kbd {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -402,8 +402,6 @@ a, button, select, summary, label, input, textarea,
 .page-settings header:not(.topbar) { margin-bottom: 24px; }
 .page-settings h1 { margin: 0 0 8px; font-family: var(--sans); font-size: var(--font-size-display); line-height: var(--lh-tight); font-weight: var(--weight-medium); }
 .page-settings .lede { margin: 0; color: var(--muted-3); font-family: var(--sans); font-size: var(--font-size-body); }
-/* --tab-count is set inline by the route; a dev build adds a fifth tab. */
-.settings-tabs { position: relative; display: grid; grid-template-columns: repeat(var(--tab-count, 4), minmax(0, 1fr)); gap: 4px; margin-bottom: 14px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 /* The selected tab is a sliding thumb rather than a background that jumps. */
 .settings-tab-thumb {
   position: absolute; left: 4px; top: 4px; bottom: 4px;
@@ -411,10 +409,6 @@ a, button, select, summary, label, input, textarea,
   background: var(--bg); box-shadow: inset 0 0 0 1px var(--line-strong);
   transition: transform var(--motion-base) var(--ease-out);
 }
-.settings-tabs button { position: relative; z-index: 1; min-width: 0; min-height: 34px; padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--muted-2); font: inherit; font-size: var(--font-size-supporting); cursor: pointer; transition: color var(--motion-base) ease; }
-.settings-tabs button:hover { color: var(--fg); }
-.settings-tabs button[aria-selected="true"] { color: var(--fg); }
-.settings-tabs button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
 .settings-tab-panel:focus { outline: none; }
 .settings-tab-panel { animation: settings-panel-in 180ms var(--ease-out); }
 @keyframes settings-panel-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -1485,26 +1479,6 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
   font-size: var(--font-size-body);
   line-height: var(--lh-loose);
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.page-approval-detail .reviewer-comment {
-  margin: 0 0 18px;
-  border-color: var(--cyan-border);
-  background: var(--cyan-soft);
-}
-.page-approval-detail .reviewer-comment .label {
-  color: var(--cyan);
-  font-size: var(--font-size-micro);
-  font-weight: var(--weight-medium);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  margin-bottom: 8px;
-}
-.page-approval-detail .reviewer-comment .body {
-  color: var(--fg);
-  font-family: var(--sans);
-  font-size: var(--font-size-body);
-  line-height: var(--lh-loose);
   overflow-wrap: anywhere;
 }
 .approval-prior-review-meta {
@@ -4044,11 +4018,6 @@ html[data-route-loading] body::after {
 .page-stores .muted { color: var(--muted); }
 .page-stores .dim { color: var(--muted-2); }
 
-/* Toolbar: text filter, segments, and the dropdowns, wrapping on narrow views. */
-.page-stores .stores-toolbar { display: flex; align-items: center; gap: 12px; margin: 22px 0 14px; flex-wrap: wrap; }
-.page-stores .stores-toolbar .segments { margin: 0; }
-.page-stores .stores-toolbar .project-filter { margin-bottom: 0; }
-
 /* Copy actions: an icon inside a table cell, or a labelled toolbar button. */
 .copy-btn {
   appearance: none; cursor: pointer;
@@ -4068,18 +4037,7 @@ html[data-route-loading] body::after {
 .copy-btn.button svg { width: 14px; height: 14px; }
 .copy-btn.button:hover { color: var(--fg); border-color: var(--line-strong); }
 .copy-btn.copied { color: var(--green); }
-
-/* --- stores index --- */
-.page-stores-index .stores-table { display: flex; flex-direction: column; --store-columns: minmax(0, 1fr) 72px 340px 110px 16px; }
-.page-stores-index .stores-head {
-  display: grid; grid-template-columns: var(--store-columns); gap: 16px;
-  padding: 9px 18px; border-bottom: 1px solid var(--line-strong);
-  font-size: var(--font-size-micro); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--muted-2);
-}
 .page-stores-index .group { margin: 0; }
-/* Specific enough to beat the shared .group-title rule further down, whose
-   26px top margin otherwise opened an empty row above the first band. */
-.page-stores-index .stores-table .group-title { margin: 0; padding: 9px 18px 8px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .page-stores-index .store-row {
   display: grid; grid-template-columns: var(--store-columns); gap: 16px; align-items: center;
   padding: 12px 18px; border-bottom: 1px solid var(--line);
@@ -4090,7 +4048,6 @@ html[data-route-loading] body::after {
 .page-stores-index .store-row-name { min-width: 0; }
 .page-stores-index .store-row-name a { color: var(--fg); font-weight: var(--weight-medium); border-bottom: 0; }
 .page-stores-index .store-row-name a:hover { color: var(--cyan); text-decoration: underline; text-underline-offset: 2px; }
-.page-stores-index .store-row-types { margin-top: 2px; color: var(--muted); font-size: var(--font-size-caption); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .page-stores-index .when { font-family: var(--mono); font-size: var(--font-size-caption); color: var(--muted-3); white-space: nowrap; }
 /* The status mix: a 6px stacked bar over the same counts in words, so the
    shape reads at a glance and the numbers stay available. */
@@ -4200,9 +4157,7 @@ th[aria-sort="descending"] .sort-indicator::before { content: "↓"; }
 .tab-panel[hidden] { display: none; }
 
 @media (max-width: 900px) {
-  .page-stores-index .stores-table { --store-columns: minmax(0, 1fr) 64px 110px 16px; }
-  .page-stores-index .stores-head span:nth-child(3) { display: none; }
-  .page-stores-index .store-row .mix, .page-stores-index .store-row .mix-none { display: none; }
+  .page-stores-index .store-row .mix { display: none; }
   .page-store-item .item-meta { grid-template-columns: minmax(0, 1fr); }
 }
 /* On phones the wide min-width table forced a horizontal scroll and left rows
@@ -4211,15 +4166,9 @@ th[aria-sort="descending"] .sort-indicator::before { content: "↓"; }
    scrolling and rows size to their own content. */
 @media (max-width: 640px) {
   .page-stores header:not(.topbar) { flex-direction: column; align-items: stretch; gap: 12px; }
-  .page-stores .stores-toolbar { gap: 10px; }
-  .page-stores .stores-toolbar .segments { display: flex; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
-  .page-stores .stores-toolbar .segments::-webkit-scrollbar { display: none; }
   .page-stores .segment { flex-shrink: 0; white-space: nowrap; }
   .page-stores-index .store-row { padding: 12px 14px; }
-  /* Phone: tighter count/updated tracks so the name keeps ~140px instead of
-     ~75px and stops breaking "leon-substack-growth" over three lines. */
-  .page-stores-index .stores-table { --store-columns: minmax(0, 1fr) 56px 72px 16px; }
-  .page-stores-index .stores-head, .page-stores-index .store-row { gap: 10px; }
+  .page-stores-index .store-row { gap: 10px; }
   .page-stores .store-table-scroll { overflow-x: visible; }
   .page-stores .store-table { min-width: 0; width: 100%; display: block; }
   .page-stores .store-table thead { display: none; }
@@ -4356,21 +4305,6 @@ th[aria-sort="descending"] .sort-indicator::before { content: "↓"; }
    page's top margin and takes a fixed width beside the segments. */
 .page-stores .list-filter { margin-top: 0; width: 320px; max-width: 100%; }
 .page-agents .agents-cols { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
-.page-agents .agents-cols-label { font-size: var(--font-size-micro); font-weight: var(--weight-bold); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--muted); }
-.page-agents .agents-cols-empty { font-size: var(--font-size-caption); color: var(--muted); }
-.page-agents .agents-cols-select { position: relative; display: inline-flex; }
-.page-agents .agents-cols-select select {
-  appearance: none;
-  font: inherit; font-size: var(--font-size-micro); color: var(--muted-3);
-  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
-  padding: 3px 26px 3px 11px; cursor: pointer;
-}
-.page-agents .agents-cols-select select:focus { border-color: var(--cyan-border); }
-.page-agents .agents-cols-select::after {
-  content: ""; position: absolute; right: 11px; top: 50%; width: 6px; height: 6px;
-  border-right: 1.5px solid var(--muted-2); border-bottom: 1.5px solid var(--muted-2);
-  transform: translateY(-70%) rotate(45deg); pointer-events: none;
-}
 .page-home .empty,
 .page-agents .empty,
 .page-schedules .empty,
@@ -4404,167 +4338,11 @@ th[aria-sort="descending"] .sort-indicator::before { content: "↓"; }
   .page-schedules h1,
   .page-stores h1 { font-size: var(--font-size-heading); }
 }
-
-/* --- first-run onboarding ---
-   A focused empty state built from the dashboard's existing surface, type,
-   spacing, and primary-action tokens. It replaces operational chrome only
-   while the selected project has no agents. */
-.onboarding-empty {
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(280px, 0.88fr);
-  gap: 48px;
-  align-items: center;
-  min-height: 430px;
-  padding: 56px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--surface-shadow);
-}
-.page-home .home-onboarding { padding-top: 56px; }
 .page-onboarding { min-height: 100vh; background: var(--bg); }
-.onboarding-route-header {
-  position: fixed; z-index: 100; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
-  height: 68px; padding: 0 clamp(20px, 3.5vw, 54px); border-bottom: 1px solid var(--line); background: var(--bg);
-}
-html[data-agentuse-desktop-mac] .onboarding-route-header {
-  padding-left: max(92px, clamp(20px, 3.5vw, 54px));
-  -webkit-app-region: drag;
-}
-html[data-agentuse-desktop-mac] .onboarding-route-brand,
-html[data-agentuse-desktop-mac] .onboarding-route-exit {
-  -webkit-app-region: no-drag;
-}
-.onboarding-route-brand { display: inline-flex; align-items: center; color: var(--fg); text-decoration: none; }
-.onboarding-route-brand .brand-mark { display: inline-flex; align-items: center; }
-.onboarding-route-brand .brand-mark svg { display: block; width: auto; height: 22px; }
-.onboarding-route-brand .brand-mark-dark { display: none; }
-:root[data-theme="dark"] .onboarding-route-brand .brand-mark-light { display: none; }
-:root[data-theme="dark"] .onboarding-route-brand .brand-mark-dark { display: inline-flex; }
-.onboarding-route-exit { color: var(--muted-2); font: var(--weight-medium) var(--font-size-caption)/1 var(--sans); text-decoration: none; }
-.onboarding-route-exit:hover { color: var(--cyan); }
-.onboarding-route-main { display: flex; min-height: 100vh; width: 100%; padding: 68px 0 0; }
-.page-onboarding .onboarding-empty {
-  width: 100%; min-height: calc(100vh - 68px); margin: 0; padding: clamp(42px, 6vw, 92px) clamp(28px, 8vw, 132px);
-  gap: clamp(44px, 7vw, 112px); border: 0; border-radius: 0; background: transparent; box-shadow: none;
-}
-.page-onboarding .onboarding-copy { align-self: center; }
-.page-onboarding .onboarding-steps { align-self: center; }
-.onboarding-copy { min-width: 0; }
-.onboarding-empty h1,
-.onboarding-empty h2 {
-  margin: 0;
-  max-width: 12ch;
-  font-family: var(--sans);
-  font-size: clamp(34px, 5vw, 52px);
-  line-height: 1.04;
-  letter-spacing: var(--tracking-tight);
-  font-weight: var(--weight-medium);
-}
-.onboarding-empty .onboarding-lede {
-  max-width: 46ch;
-  margin: 18px 0 0;
-  color: var(--muted-3);
-  font-family: var(--sans);
-  font-size: var(--font-size-body);
-  line-height: var(--lh-loose);
-}
-.onboarding-project {
-  display: grid; gap: 4px; max-width: 560px; margin-top: 22px;
-  padding: 12px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel);
-}
-.onboarding-project > span { color: var(--muted); font-size: var(--font-size-micro); letter-spacing: var(--tracking-caps); text-transform: uppercase; }
-.onboarding-project strong { color: var(--fg); font-family: var(--sans); font-size: var(--font-size-supporting); font-weight: var(--weight-medium); }
-.onboarding-project code { overflow-wrap: anywhere; color: var(--fg); font-family: var(--mono); font-size: var(--font-size-caption); line-height: var(--lh-snug); }
-.onboarding-project small { color: var(--muted); font-size: var(--font-size-micro); line-height: var(--lh-snug); }
-.onboarding-project small code { color: inherit; font-size: inherit; }
-.onboarding-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 16px;
-  margin-top: 28px;
-}
-.onboarding-primary {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-height: 42px;
-  padding: 0 17px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  background: var(--primary-bg);
-  color: var(--primary-fg);
-  font: var(--weight-bold) var(--font-size-supporting)/1 var(--sans);
-  text-decoration: none;
-  cursor: pointer;
-  transition: background var(--motion-fast) ease, transform var(--motion-fast) ease, opacity var(--motion-fast) ease;
-}
-.page-home a.onboarding-primary,
-.page-agents a.onboarding-primary,
-.page-onboarding a.onboarding-primary { color: var(--primary-fg); border-bottom: 0; }
-.onboarding-primary:hover:not(:disabled) { background: var(--primary-bg-hover); transform: translateY(-1px); }
-.onboarding-primary:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
-.onboarding-primary:disabled { cursor: default; opacity: 0.7; }
-.onboarding-primary .btn-spinner { border-color: color-mix(in srgb, var(--primary-fg) 30%, transparent); border-top-color: var(--primary-fg); }
-.onboarding-assurance {
-  color: var(--muted);
-  font-family: var(--sans);
-  font-size: var(--font-size-micro);
-}
-.onboarding-skip-link {
-  appearance: none;
-  padding: 3px 0;
-  border: 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--cyan) 45%, transparent);
-  background: transparent;
-  color: var(--cyan);
-  font: var(--weight-medium) var(--font-size-caption)/var(--lh-snug) var(--sans);
-  text-decoration: none;
-  cursor: pointer;
-}
-.onboarding-skip-link:hover:not(:disabled) { border-bottom-color: currentColor; }
-.onboarding-skip-link:focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px; border-bottom-color: transparent; }
-.onboarding-skip-link:disabled { cursor: default; opacity: 0.5; }
-.onboarding-error {
-  margin-top: 14px;
-  color: var(--red);
-  font-size: var(--font-size-caption);
-}
-.onboarding-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--line);
-}
-.onboarding-steps li {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
-  gap: 14px;
-  padding: 19px 0;
-  border-bottom: 1px solid var(--line);
-}
-.onboarding-step-number {
-  padding-top: 2px;
-  color: var(--cyan);
-  font-family: var(--mono);
-  font-size: var(--font-size-micro);
-  letter-spacing: var(--tracking-caps);
-}
-.onboarding-steps strong,
-.onboarding-steps small { display: block; }
-.onboarding-steps strong { color: var(--fg); font-size: var(--font-size-supporting); font-weight: var(--weight-medium); }
-.onboarding-steps small { margin-top: 3px; color: var(--muted); font-size: var(--font-size-caption); line-height: var(--lh-snug); }
-.onboarding-steps li.is-current .onboarding-step-number { color: var(--fg); }
-.onboarding-steps li.is-current strong { color: var(--cyan); }
-.first-project-field-row input,
 .project-folder-field input {
   min-width: 0; flex: 1 1 auto; width: 100%; height: 42px; min-height: 42px; padding: 0 13px; border: 1px solid var(--line-strong);
   border-radius: 9px; background: var(--panel); color: var(--fg); font: var(--font-size-supporting)/1 var(--sans);
 }
-.first-project-field-row input:focus,
 .project-folder-field input:focus { outline: 2px solid var(--cyan); outline-offset: 1px; border-color: transparent; }
 .project-folder-field-label { display: block; margin-bottom: 8px; }
 .project-folder-field { display: flex; align-items: stretch; gap: 10px; }
@@ -4581,7 +4359,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   appearance: none; min-width: 0; min-height: 170px; padding: 20px; text-align: left; border: 1px solid var(--line-strong);
   border-radius: 11px; background: var(--panel); color: var(--fg); cursor: pointer; transition: border-color var(--motion-fast) ease, background var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
-.project-choice-card:hover { border-color: var(--cyan); background: var(--surface-hover); transform: translateY(-1px); }
+.project-choice-card:hover { border-color: var(--cyan); background: var(--panel-hover); transform: translateY(-1px); }
 .project-choice-card:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
 .project-choice-card strong, .project-choice-card span, .project-choice-card small { display: block; }
 .project-choice-card strong { font: var(--weight-bold) var(--font-size-body)/var(--lh-snug) var(--sans); }
@@ -4589,45 +4367,10 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
 .project-choice-card small { margin-top: 18px; color: var(--muted); font: var(--font-size-micro)/var(--lh-snug) var(--mono); }
 .project-choice-card.is-recommended { border-color: color-mix(in srgb, var(--cyan) 55%, var(--line)); }
 .project-choice-card.is-recommended small { color: var(--cyan); }
-.onboarding-secondary {
-  appearance: none; display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 14px;
-  border: 1px solid var(--line-strong); border-radius: 9px; background: var(--panel); color: var(--fg); white-space: nowrap;
-  font: var(--weight-medium) var(--font-size-caption)/1 var(--sans); cursor: pointer;
-}
-.onboarding-secondary:hover:not(:disabled) { border-color: var(--cyan); color: var(--cyan); }
-.onboarding-secondary:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
-.onboarding-secondary:disabled { cursor: default; opacity: 0.62; }
 .project-discovery { grid-template-columns: minmax(0, 1.45fr) minmax(250px, 0.55fr); align-items: start; }
 .project-discovery h2 { max-width: 15ch; }
 .project-discovery .agent-create-progress { padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
-.onboarding-session-log { margin-top: 24px; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 11px; background: var(--panel); }
-.onboarding-session-log > header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 11px; align-items: center; padding: 13px 14px; border-bottom: 1px solid var(--line); }
-.onboarding-session-log > header strong,
-.onboarding-session-log > header small { display: block; }
-.onboarding-session-log > header strong { color: var(--fg); font: var(--weight-bold) var(--font-size-caption)/var(--lh-snug) var(--sans); }
-.onboarding-session-log > header small { margin-top: 2px; color: var(--muted); font: var(--font-size-micro)/var(--lh-snug) var(--mono); }
-.onboarding-session-state { width: 9px; height: 9px; border: 1px solid var(--muted); border-radius: 50%; }
-.onboarding-session-state.is-running { border-color: var(--cyan); border-top-color: transparent; animation: log-spin .75s linear infinite; }
-.onboarding-session-lines { min-height: 220px; max-height: min(48vh, 520px); overflow: auto; padding: 10px 0; background: color-mix(in srgb, var(--bg) 62%, var(--panel)); }
-.onboarding-session-line { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; padding: 7px 14px; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
-.onboarding-session-line > span { padding-top: 2px; color: var(--cyan); font: var(--font-size-micro)/var(--lh-snug) var(--mono); overflow-wrap: anywhere; }
-.onboarding-session-line pre { margin: 0; color: var(--muted-3); font: var(--font-size-micro)/var(--lh-snug) var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
-.onboarding-session-working-indicator { display: flex; align-items: center; min-height: 18px; padding-top: 0 !important; }
-.onboarding-session-working-indicator i { display: block; width: 9px; height: 9px; border: 1px solid var(--cyan); border-top-color: transparent; border-radius: 50%; animation: log-spin .75s linear infinite; }
-.onboarding-session-working pre { color: var(--cyan); animation: onboarding-session-working-pulse 1.7s ease-in-out infinite; }
-.onboarding-session-working-dots::after { content: ""; animation: log-working-dots 1.4s steps(1, end) infinite; }
 @keyframes onboarding-session-working-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) {
-  .onboarding-session-working pre,
-  .onboarding-session-working-dots::after,
-  .onboarding-session-working-indicator i { animation: none; }
-  .onboarding-session-working-dots::after { content: "…"; }
-}
-.onboarding-session-placeholder,
-.onboarding-session-error { padding: 18px 14px; color: var(--muted); font: var(--font-size-micro)/var(--lh-snug) var(--sans); }
-.onboarding-session-error { color: var(--red); }
-.onboarding-session-expand { width: 100%; padding: 10px 14px; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--muted-2); font: var(--weight-medium) var(--font-size-micro)/1 var(--sans); cursor: pointer; }
-.onboarding-session-expand:hover { color: var(--cyan); }
 .agent-suggestion-list { display: grid; gap: 10px; margin-top: 26px; }
 .agent-suggestion-card { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .agent-suggestion-rank { align-self: start; padding-top: 3px; color: var(--cyan); font: var(--font-size-micro)/1 var(--mono); }
@@ -4635,36 +4378,14 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
 .agent-suggestion-content p { margin: 5px 0 0; color: var(--muted-3); font: var(--font-size-caption)/var(--lh-snug) var(--sans); }
 .agent-suggestion-meta { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 9px; color: var(--muted); font: var(--font-size-micro)/var(--lh-snug) var(--mono); }
 .agent-suggestion-meta span:first-child { color: var(--cyan); }
-.agent-suggestion-card .onboarding-primary { min-height: 36px; padding: 0 13px; font-size: var(--font-size-caption); }
 .agent-suggestion-note { margin: 2px 0 0; color: var(--muted); font: var(--font-size-micro)/var(--lh-snug) var(--mono); }
 .agent-suggestion-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; margin-top: 4px; }
 .agent-suggestion-footer .agent-suggestion-note { flex: 1 1 320px; }
-.agent-suggestion-footer .onboarding-skip-link { flex: 0 0 auto; }
-.page-agents .onboarding-empty.is-compact { min-height: 360px; padding: 44px 48px; }
-.page-agents .onboarding-empty.is-compact h2 { font-size: clamp(32px, 4vw, 44px); }
 @media (max-width: 760px) {
-  .onboarding-empty,
-  .page-agents .onboarding-empty.is-compact {
-    grid-template-columns: 1fr;
-    gap: 36px;
-    min-height: 0;
-    padding: 32px 24px;
-  }
-  .page-home .home-onboarding { padding-top: 32px; }
-  .page-onboarding .onboarding-empty { min-height: calc(100vh - 68px); padding: 34px 22px 48px; }
-  .onboarding-empty h1,
-  .onboarding-empty h2,
-  .page-agents .onboarding-empty.is-compact h2 { font-size: var(--font-size-display); }
   .project-folder-field { align-items: stretch; flex-direction: column; }
   .project-folder-field input { flex: none; }
   .project-choice-grid { grid-template-columns: 1fr; }
   .agent-suggestion-card { grid-template-columns: 24px minmax(0, 1fr); }
-  .agent-suggestion-card .onboarding-primary { grid-column: 2; justify-self: start; }
-  .onboarding-session-line { grid-template-columns: 68px minmax(0, 1fr); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .onboarding-primary { transition: none; }
-  .onboarding-primary:hover:not(:disabled) { transform: none; }
 }
 
 /* --- home --- */
@@ -4797,25 +4518,6 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
 .metric-spark .none { fill: var(--line-strong); }
 .metric-spark .line { fill: none; stroke: var(--green); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .metric-spark .area { fill: var(--green-soft); stroke: none; }
-
-/* Waiting on you: pending gates grouped in one cyan-edged surface, failed runs
-   grouped in a plain one below. Deciding happens in the session view only —
-   every affordance here is a "review →" link, never an inline approve. */
-.page-home .attn-empty {
-  font-size: var(--font-size-supporting);
-  color: var(--muted-2);
-  padding: 4px 2px;
-}
-.page-home .attn-list { display: flex; flex-direction: column; gap: 10px; }
-.page-home .appr-surface { border-color: rgba(34,211,238,0.30); }
-/* The name holds its line and truncates: the reason beside it is a sentence,
-   and a name that wraps to three lines to make room for it costs more than the
-   tail of either. */
-.page-home .attn-agent {
-  min-width: 0; font-family: var(--sans); font-size: var(--font-size-supporting); font-weight: var(--weight-medium); color: var(--fg);
-  flex: 0 0 auto; max-width: 40%;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
 .page-home a.attn-run {
   display: flex; align-items: center; gap: 12px;
   padding: 11px 18px;
@@ -4825,15 +4527,6 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
 }
 .page-home a.attn-run:last-child { border-bottom: 0; }
 .page-home a.attn-run:hover { background: var(--panel-hover); }
-/* The reason can be a sentence, so it truncates rather than pushing the time
-   and the dismiss ✕ off the row. */
-.page-home .attn-fail {
-  font-family: var(--mono); font-size: var(--font-size-micro); color: var(--red);
-  flex: 1 1 auto; min-width: 0;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-/* Agent-declared non-delivery: amber, matching its dot and the sessions list. */
-.page-home .attn-fail.warn { color: var(--amber); }
 .page-home .attn-run .feed-time { margin-left: auto; min-width: 0; flex: none; }
 /* Hover ✕ on a failed row: dismiss (mark reviewed) without leaving Home. */
 .page-home .attn-dismiss {
@@ -4863,9 +4556,6 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
 }
 .page-home .attn-more:hover { color: var(--muted-3); }
 .page-home .attn-more:focus-visible { outline: 2px solid var(--cyan-border); outline-offset: 3px; border-radius: 4px; }
-/* Unfold on the left, clear-the-whole-group on the right: the destructive one
-   sits away from the one a reviewer clicks to read more. */
-.page-home .attn-actions { display: flex; align-items: center; gap: 12px; }
 
 /* One agent's pending gates: the newest ask is the row; older asks fold
    under a toggle that sits in the text column, so the agent name stays the
@@ -4904,67 +4594,15 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   .pending-older a.pending-row.no-agent .pending-row-text { grid-column: 1; grid-row: 1; }
   .pending-older a.pending-row.no-agent .pending-row-age { grid-column: 2; grid-row: 1; }
 }
-
-/* Needs attention, at a glance: four counts, each a jump to its list. */
-.attn-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.attn-tile {
-  display: flex; flex-direction: column; gap: 2px;
-  min-height: 44px; padding: 12px 14px;
-  border: 1px solid var(--line); border-radius: 12px;
-  background: var(--surface); box-shadow: var(--surface-shadow);
-  color: var(--fg); text-decoration: none;
-  transition: border-color var(--motion-fast) ease;
-}
-.attn-tile:hover { border-color: var(--line-strong); color: var(--fg); }
-.attn-tile:focus-visible { outline: 2px solid var(--cyan-border); outline-offset: 2px; }
-.attn-tile-n { color: var(--fg); font-size: var(--font-size-heading); line-height: var(--lh-tight); font-weight: var(--weight-bold); letter-spacing: var(--tracking-tight); font-variant-numeric: tabular-nums; }
-.attn-tile-l { font-size: var(--font-size-caption); color: var(--muted-3); }
-.attn-tile.tone-waiting .attn-tile-n, .attn-tile.tone-waiting .attn-tile-l span { color: var(--amber); }
-.attn-tile.tone-failed .attn-tile-n, .attn-tile.tone-failed .attn-tile-l span { color: var(--red); }
-.attn-tile.tone-ok .attn-tile-l span { color: var(--green); }
-/* A zero is good news: it stays legible but stops shouting. */
-.attn-tile.is-zero .attn-tile-n, .attn-tile.is-zero .attn-tile-l span { color: var(--muted); }
-
-/* Broken agents, one row each; a schedule that paused itself leads. */
-.broken-row.is-paused .broken-count { color: var(--red); font-weight: var(--weight-bold); }
 .attn-more.attn-resume { color: var(--cyan); }
 .pace-strip { display: inline-flex; gap: 2px; margin-top: 4px; }
 .pace-day { width: 9px; height: 9px; border-radius: 2px; box-sizing: border-box; border: 1px solid var(--line-strong); }
 .pace-day.on { background: var(--green); border-color: transparent; }
-
-/* Failed runs, one row per stuck thing. */
-.attn-subhead {
-  display: flex; align-items: baseline; gap: 8px; margin: 6px 0 0;
-  font-size: var(--font-size-micro); font-weight: var(--weight-bold);
-  letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--muted);
-}
-.attn-subhead .count { font-family: var(--mono); color: var(--fg); }
 .broken-row {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
   padding: 11px 18px; border-bottom: 1px solid var(--line);
 }
 .broken-row:last-child { border-bottom: 0; }
-.broken-count {
-  flex: 0 0 64px; font-family: var(--mono); font-size: var(--font-size-caption);
-  font-weight: var(--weight-medium); color: var(--red);
-}
-.broken-body { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.broken-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
-.broken-kind {
-  padding: 1px 6px; border-radius: 4px; background: var(--panel-hover);
-  font-family: var(--mono); font-size: var(--font-size-micro); color: var(--muted-3);
-}
-.broken-subject {
-  min-width: 0; font-family: var(--mono); font-size: var(--font-size-supporting);
-  font-weight: var(--weight-medium); color: var(--fg); overflow-wrap: anywhere;
-}
-.broken-meta { font-size: var(--font-size-caption); color: var(--muted); }
-.broken-fix { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .broken-source {
   flex: none; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line-strong);
   font-family: var(--mono); font-size: var(--font-size-micro); color: var(--muted);
@@ -4974,9 +4612,6 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   min-width: 0; font-size: var(--font-size-caption); color: var(--muted-3);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.broken-actions { display: flex; align-items: center; gap: 14px; margin-left: auto; }
-.broken-actions .attn-more { align-self: center; }
-.broken-review { font-size: var(--font-size-caption); white-space: nowrap; }
 @media (max-width: 560px) {
   .broken-row { padding: 11px 12px; }
   .broken-message { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -4989,7 +4624,6 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
   min-width: 0; font-size: var(--font-size-caption);
 }
-.broken-actions .attn-bulk, .page-home .attn-actions .attn-bulk { margin-left: auto; }
 .page-home .attn-bulk-btn {
   display: inline-flex; align-items: center; gap: 6px;
   min-height: 28px; padding: 0 10px;
@@ -5063,21 +4697,10 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
     align-items: start; gap: 4px 10px; padding: 11px 12px;
   }
   .page-home .attn-run .feed-dot { grid-column: 1; grid-row: 1; margin-top: 6px; }
-  .page-home .attn-run .attn-agent { grid-column: 2; grid-row: 1; }
-  .page-home .attn-run .attn-fail { grid-column: 2; grid-row: 2; }
   .page-home .attn-run .feed-time { grid-column: 2; grid-row: 3; margin-left: 0; text-align: left; white-space: normal; }
   .page-home .attn-run .attn-dismiss { grid-column: 3; grid-row: 1 / 4; }
   .page-home .up-cadence { display: none; }
   .page-home .up-when { min-width: 108px; }
-}
-
-/* Coming up + Recent activity share one two-column band. */
-/* minmax(0, …): a long agent name must shrink the column, never widen the page. */
-.page-home .home-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; align-items: start; }
-.page-home .home-cols .up-cadence { display: none; }
-.page-home .home-cols .feed-project { display: none; }
-@media (max-width: 720px) {
-  .page-home .home-cols { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Projects: real navigation cards rather than a footer roll-call. */
@@ -5143,50 +4766,8 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   color: var(--amber); border: 1px solid currentColor;
 }
 
-/* --- home: live mission-control layer --- */
-/* Ambient state wash: a fixed, non-interactive tint that fades in green while
-   agents run and cyan while something waits on a human. Content stacks above it. */
-.page-home .home-ambient {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 1200ms ease;
-  background: radial-gradient(900px 480px at 50% -120px, var(--green-soft), transparent 65%);
-}
-.page-home[data-ambient="running"] .home-ambient { opacity: 1; }
-.page-home[data-ambient="waiting"] .home-ambient {
-  opacity: 1;
-  background: radial-gradient(900px 480px at 50% -120px, var(--cyan-soft), transparent 65%);
-}
-
 /* Boot-up: header, hero, and sections rise in sequence on mount only. */
 @keyframes home-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.page-home .home-boot > * { animation: home-rise 460ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
-.page-home .home-boot > *:nth-child(2) { animation-delay: 60ms; }
-.page-home .home-boot > *:nth-child(3) { animation-delay: 120ms; }
-.page-home .home-boot > *:nth-child(4) { animation-delay: 180ms; }
-.page-home .home-boot > *:nth-child(5) { animation-delay: 240ms; }
-.page-home .home-boot > *:nth-child(6) { animation-delay: 300ms; }
-.page-home .home-boot > *:nth-child(7) { animation-delay: 360ms; }
-
-/* Header: the state of the fleet as one sentence under a quiet clock line. */
-.page-home .home-head { margin: 0 0 34px; }
-.page-home .home-date {
-  font-family: var(--mono); font-size: var(--font-size-micro); letter-spacing: var(--tracking-caps); text-transform: uppercase;
-  color: var(--muted-2); margin-bottom: 10px;
-}
-.page-home .home-sentence {
-  margin: 0;
-  font-family: var(--sans); font-size: var(--font-size-heading); font-weight: var(--weight-medium);
-  line-height: var(--lh-snug); letter-spacing: var(--tracking-tight); color: var(--fg);
-}
-.page-home .home-waiting { color: var(--cyan); }
-.page-home .home-quiet { color: var(--muted); }
-.page-home .home-stat { margin-top: 10px; font-size: var(--font-size-supporting); color: var(--muted); }
-.page-home .home-stat-agent { color: var(--muted-3); }
-.page-home a.home-stat-failed { color: var(--red); text-decoration: none; border-bottom: 1px dotted var(--red-border); }
 .page-home .home-countdown { font-family: var(--mono); font-size: var(--font-size-supporting); color: var(--fg); font-variant-numeric: tabular-nums; }
 
 /* A release reminder is actionable but not operationally urgent. It sits above
@@ -5286,14 +4867,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
 .page-home .feed-label.waiting { color: var(--cyan); }
 .page-home .feed-label.done { color: var(--muted-3); }
 .page-home .feed-label.failed { color: var(--red); }
-.page-home .feed-project { font-family: var(--mono); font-size: var(--font-size-micro); color: var(--muted); margin-left: auto; white-space: nowrap; }
 .page-home .feed-time { font-family: var(--mono); font-size: var(--font-size-micro); color: var(--muted-2); white-space: nowrap; min-width: 64px; text-align: right; }
-/* Live indicator on footer projects that have a session running right now. */
-
-@media (max-width: 560px) {
-  .page-home .home-sentence { font-size: var(--font-size-title); }
-  .page-home .feed-project { display: none; }
-}
 
 /* --- home / schedules shared group + day section titles --- */
 .page-home .group,
@@ -5302,8 +4876,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
 .page-agents .group:target .group-title span:first-child { color: var(--cyan); }
 .page-home .group-title,
 .page-agents .group-title,
-.page-stores-index .group-title,
-.page-schedules .day-title {
+.page-stores-index .group-title {
   display: flex; align-items: baseline; gap: 10px;
   margin: 26px 0 12px;
   font-family: var(--sans);
@@ -5315,12 +4888,10 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
 }
 .page-home .group-title .count,
 .page-agents .group-title .count,
-.page-stores-index .group-title .count,
-.page-schedules .day-title .count { color: var(--muted-3); font-size: var(--font-size-caption); font-weight: var(--weight-medium); font-family: var(--mono); }
+.page-stores-index .group-title .count { color: var(--muted-3); font-size: var(--font-size-caption); font-weight: var(--weight-medium); font-family: var(--mono); }
 /* Invisible flex spacer: pushes trailing links/controls to the right edge. */
 .page-home .group-title .rule,
-.page-agents .group-title .rule,
-.page-schedules .day-title .rule { flex: 1; height: 1px; background: transparent; }
+.page-agents .group-title .rule { flex: 1; height: 1px; background: transparent; }
 /* Back-to-all-agents link on the single-project view (mirrors agent-detail .back). */
 .page-agents .back {
   display: inline-block; margin-bottom: 14px;
@@ -5355,16 +4926,6 @@ a.lastrun:hover .lastrun-text { text-decoration: underline; }
 a.lastrun.running { color: var(--green); }
 a.lastrun.failed { color: var(--red); }
 a.lastrun.waiting { color: var(--cyan); }
-
-/* --- cards view: the gallery the tree becomes when presenting ------------ */
-.page-agents .agents-controls { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
-.page-agents .agents-controls .agents-filter { margin-top: 0; flex: 1 1 220px; min-width: 0; }
-/* Phones: the filter and the Tree/Cards/Graph switch cannot share one row
-   without the switch running off the right edge, so stack them full width. */
-@media (max-width: 900px) {
-  .page-agents .agents-controls { flex-wrap: wrap; gap: 10px; }
-  .page-agents .agents-controls .agents-filter { flex-basis: 100%; }
-}
 .page-agents .agent-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
 /* The project is a section of the page, not a box inside it: its identity rides
    in a plain header row and the cards below are the only raised surfaces. */
@@ -5520,7 +5081,7 @@ a.lastrun.waiting { color: var(--cyan); }
 /* CSS-drawn tree guides: fixed-width, full-row-height segments so the vertical
    connectors stay continuous and aligned across padded rows. */
 .page-agents .guide { position: relative; flex: 0 0 22px; align-self: stretch; }
-.page-agents .guide.v::before, .page-agents .guide.elbow::before {
+.page-agents .guide.v::before {
   content: ""; position: absolute; left: 11px; top: 0; bottom: 0; width: 1px; background: var(--muted-2);
 }
 .page-agents .run-btn {
@@ -5994,7 +5555,6 @@ a.lastrun.waiting { color: var(--cyan); }
     display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto;
     column-gap: 8px; row-gap: 16px;
   }
-  .page-agent-detail .hero:has(.agent-revision-history) .hero-actions,
   .page-agent-detail .hero:has(.agent-revision-history) .run-cta-row { display: contents; }
   .page-agent-detail .hero:has(.agent-revision-history) .run-spotlight-anchor { grid-column: 2; grid-row: 1; }
   .page-agent-detail .hero:has(.agent-revision-history) .run-cta-row > .run-cta-alt:not(.agent-revise-cta) { grid-column: 3; grid-row: 1; }
@@ -6076,13 +5636,11 @@ a.lastrun.waiting { color: var(--cyan); }
 .page-agent-detail .group-title::before { content: "⋮"; color: var(--cyan); transform: translateY(1px); }
 .page-agent-detail .group-title .count { color: var(--muted); font-size: var(--font-size-caption); font-family: var(--mono); }
 .page-agent-detail .group-title .rule { flex: 1; height: 1px; background: var(--line); }
-.page-agent-detail .group-title .see-all,
 .page-agent-detail .group-title .copy-btn {
   font-family: var(--sans); font-size: var(--font-size-micro); color: var(--muted); text-decoration: none;
   background: none; border: 0; cursor: pointer; padding: 2px 6px; border-radius: 6px;
   transition: color var(--motion-fast) ease, background var(--motion-fast) ease;
 }
-.page-agent-detail .group-title .see-all:hover,
 .page-agent-detail .group-title .copy-btn:hover { color: var(--cyan); background: var(--panel-hover); }
 
 /* source */
@@ -6109,7 +5667,6 @@ a.lastrun.waiting { color: var(--cyan); }
     word-break: break-all;
   }
   .page-agent-detail .group-title .rule { display: none; }
-  .page-agent-detail .group-title .see-all,
   .page-agent-detail .group-title .copy-btn,
   .page-agent-detail .group-title .source-view-btn { order: 2; }
 }
@@ -6562,13 +6119,10 @@ a.lastrun.waiting { color: var(--cyan); }
   font-family: var(--mono); font-size: var(--font-size-micro); font-weight: var(--weight-bold);
 }
 .agent-create-progress.is-error .agent-create-progress-mark { border-color: var(--red); background: transparent; color: var(--red); }
-.agent-create-progress .onboarding-session-log { margin-top: 0; }
 .agent-create-session-link { align-self: flex-end; color: var(--cyan); font-size: var(--font-size-micro); text-decoration: none; }
 .agent-create-session-link:hover { text-decoration: underline; }
 .agent-create-progress-hint { color: var(--muted); font-size: var(--font-size-micro); line-height: var(--lh-snug); }
 .agent-create-progress-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 2px; }
-.page-agents .agents-title-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-.page-agents .agents-title-row h1 { margin-bottom: 0; }
 .page-agents .new-agent-button {
   display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 36px; padding: 7px 13px;
   border: 1px solid transparent; border-radius: 8px; background: var(--primary-bg); color: var(--primary-fg);
@@ -6606,34 +6160,7 @@ a.lastrun.waiting { color: var(--cyan); }
   font-family: var(--sans); font-size: var(--font-size-supporting); font-weight: 550;
   line-height: var(--lh-snug); transition: color var(--motion-fast) ease;
 }
-.page-agent-detail .job-dot {
-  flex: none; position: relative; top: -1px; width: 7px; height: 7px; border-radius: 999px;
-  background: var(--muted-3);
-}
-.page-agent-detail .job-dot.completed { background: var(--green); }
-.page-agent-detail .job-dot.running, .page-agent-detail .job-dot.preparing { background: var(--cyan); }
-.page-agent-detail .job-dot.error, .page-agent-detail .job-dot.timeout { background: var(--red); }
-.page-agent-detail .job-dot.incomplete { background: var(--amber); }
-.page-agent-detail .job-row.live .job-dot { animation: job-dot-pulse 1.6s ease-in-out infinite; }
 @keyframes job-dot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) {
-  .page-agent-detail .job-row.live .job-dot { animation: none; }
-}
-.page-agent-detail .job-row-detail {
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-  margin: 5px 0 0 16px; max-width: 78ch; color: var(--muted);
-  font-family: var(--sans); font-size: var(--font-size-caption); line-height: var(--lh-loose);
-}
-.page-agent-detail .job-row-meta {
-  display: flex; align-items: center; gap: 6px; margin: 8px 0 0 16px;
-  color: var(--muted-2); font-family: var(--mono); font-size: var(--font-size-micro);
-}
-.page-agent-detail .job-row-status { color: var(--muted); }
-.page-agent-detail .job-row.live .job-row-status { color: var(--cyan); }
-.page-agent-detail .job-row-sep { color: var(--line-strong); }
-.page-agent-detail .job-row-open { margin-left: auto; color: var(--muted-2); opacity: 0; transition: opacity var(--motion-fast) ease; }
-.page-agent-detail .job-row:hover .job-row-open,
-.page-agent-detail .job-row:focus-within .job-row-open { opacity: 1; color: var(--cyan); }
 /* raised above the stretched link so expanding never navigates */
 .page-agent-detail .job-response { position: relative; z-index: 1; width: fit-content; margin: 8px 0 0 16px; }
 .page-agent-detail .job-response[open] { width: auto; }
@@ -6682,12 +6209,11 @@ a.lastrun.waiting { color: var(--cyan); }
   /* Column management is a desktop affordance. On narrow screens the grid keeps
      only Run (set inline via JS); everything else stays in the ⋯ menu. */
   .page-agents .agents-cols { display: none; }
-  .page-agents .tree, .page-agents .pin-list { column-gap: 10px; }
+  .page-agents .tree { column-gap: 10px; }
   /* Reclaim width for the agent name: halve the per-level indent and pull the
      thinned guide rails in to match, so deep names truncate far less. */
   .page-agents .guide { flex-basis: 12px; }
-  .page-agents .guide.v::before,
-  .page-agents .guide.elbow::before { left: 6px; }
+  .page-agents .guide.v::before { left: 6px; }
   /* Touch targets: bump the run + overflow controls toward the 44px guideline
      on small (touch) screens, where the dense desktop 26px is hard to hit. */
   .page-agents .run-btn, .page-agents .menu-btn { width: 36px; height: 36px; }
@@ -6911,13 +6437,13 @@ a.lastrun.waiting { color: var(--cyan); }
   justify-content: center;
   min-height: 36px;
   padding: 0 13px;
-  color: var(--text-muted);
+  color: var(--muted);
   background: transparent;
-  border: 1px solid var(--border);
+  border: 1px solid var(--line);
   border-radius: 7px;
   cursor: pointer;
 }
-.agent-revision-cancel:hover:not(:disabled) { color: var(--text); border-color: var(--border-strong, var(--border)); }
+.agent-revision-cancel:hover:not(:disabled) { color: var(--fg); border-color: var(--line-strong); }
 .agent-revision-cancel:disabled { opacity: 0.5; cursor: default; }
 .agent-revision-primary {
   display: inline-flex;
@@ -7159,7 +6685,7 @@ a.lastrun.waiting { color: var(--cyan); }
 .page-approval-detail .subagent-activity-tool {
   flex: none;
   font-family: var(--mono);
-  color: var(--text);
+  color: var(--fg);
   overflow-wrap: anywhere;
 }
 .page-approval-detail .subagent-activity-detail {
@@ -7487,8 +7013,6 @@ a.lastrun.waiting { color: var(--cyan); }
   .page-sessions .chip.status.running::before,
   .page-agent-detail .chip.status.running::before,
   .log-working .log-title,
-  .page-home .home-boot > *,
-  .page-home .hero-dot.on,
   .page-home .now-dot,
   .page-home .feed-dot.running,
   .page-home .feed-dot.waiting,
@@ -7496,7 +7020,6 @@ a.lastrun.waiting { color: var(--cyan); }
   .page-home .project-card-dot.on,
   .page-home .now-ticker-line,
   .page-home .now-ticker-line::after,
-  .page-agents .tree-live,
   .page-agents .lastrun-dot.running,
   .page-agents .lastrun-dot.waiting,
   .log-item.is-new,
@@ -7532,11 +7055,8 @@ a.lastrun.waiting { color: var(--cyan); }
 .page-home a.proj:focus-visible,
 .page-sessions a.row:focus-visible,
 .page-approvals a.appr:focus-visible,
-.page-agents a.tree-label:focus-visible,
-.page-agents .pin-name:focus-visible,
 .page-agent-detail .run-row:focus-visible,
 .page-agent-detail .back:focus-visible,
-.page-sessions .filter-field select:focus-visible,
 .store-table .sort-header:focus-visible {
   outline: 2px solid var(--cyan-border);
   outline-offset: 2px;
@@ -7755,13 +7275,6 @@ a.lastrun.waiting { color: var(--cyan); }
   line-height: var(--lh-loose);
   color: var(--muted-3);
   border-left: 2px solid var(--amber-border);
-}
-.page-session-context .ctx-hint {
-  margin: 0 0 10px;
-  max-width: 68ch;
-  font-size: var(--font-size-caption);
-  line-height: var(--lh-loose);
-  color: var(--muted);
 }
 /* Full width, matching the stack it sits under - a narrow measure here read as
    a stray paragraph rather than a footer to the list above it. */
@@ -8778,11 +8291,6 @@ html[data-page="draft-panel"] .app-route {
    full length. */
 .draft-steps-list .run-outcome { border: 0; padding: 0; background: none; }
 .draft-steps-list .run-outcome-body { display: none; }
-.draft-thread-link {
-  align-self: flex-start;
-  margin-top: 4px;
-  font-size: var(--font-size-caption);
-}
 
 /* A pending question occupies the same composer as a change request. The
    options can scroll independently; the send action stays within reach. */
@@ -8904,23 +8412,6 @@ html[data-page="draft-panel"] .app-route {
   padding-left: 4px;
 }
 .changeset-action-slot { display: inline-flex; }
-/* The third-weight action: readable, but never competing with Apply. */
-.draft-tertiary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 7px 11px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: none;
-  color: var(--muted);
-  font-family: inherit;
-  font-size: var(--font-size-caption);
-  font-weight: var(--weight-medium);
-  cursor: pointer;
-}
-.draft-tertiary:hover:not(:disabled) { background: var(--panel-hover); color: var(--fg); }
-.draft-tertiary:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .changeset-mode {
   padding: 2px 8px;
@@ -9318,7 +8809,6 @@ html[data-page="draft-panel"] .app-route {
 .result-new::before {
   content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan);
 }
-.page-agent-detail .job-row-results { margin: 6px 0 0 16px; }
 .page-agent-detail .job-row.unseen { box-shadow: inset 3px 0 0 var(--cyan); }
 
 /* Sessions list: a results view (a Home tile, or "not opened yet") says so. */

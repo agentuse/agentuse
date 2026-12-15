@@ -570,7 +570,7 @@ function AttentionCard(props: {
                     onDismissAll={props.onRejectGates}
                     verb="reject"
                     label={`Reject ${rows.length} older than 2 days`}
-                    consequence={`Reject ${plural(rows.length, 'ask')} older than 2 days? Each run records the rejection and ends.`}
+                    consequence={`Reject ${plural(rows.length, 'approval')} older than 2 days? Each run records the rejection and ends.`}
                   />
                 )}
               />

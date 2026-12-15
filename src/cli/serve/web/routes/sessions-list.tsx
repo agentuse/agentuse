@@ -16,7 +16,8 @@ import { useTitle } from '../hooks/use-title';
 import { Loading } from '../components/loading';
 import { PushBell } from '../components/push-bell';
 import { useIsPhone } from '../hooks/use-is-phone';
-import { AgentAvatar, Card, FilterSheet, PageHead, PageTabs, PageWell, StatusPill, type PageTab, type Tone } from '../components/page-chrome';
+import { openAgentPalette } from '../components/agent-palette';
+import { AgentAvatar, Card, CtaButton, FilterSheet, PageHead, PageTabs, PageWell, StatusPill, type PageTab, type Tone } from '../components/page-chrome';
 import { DashboardSelect, type DashboardSelectOption } from '../components/dashboard-select';
 import { AgentFilterSelect } from '../components/agent-filter-select';
 import { LogContent } from '../components/content';
@@ -595,6 +596,9 @@ export default function SessionsList() {
   const triageFilter = q.triage || '';
   const triggerFilter = q.trigger || '';
   const agentFilter = q.agent || undefined;
+  // Two projects can hold an agent of the same name, so a link to one agent's
+  // runs names its project. Picking another agent drops it.
+  const projectFilter = agentFilter ? q.project || undefined : undefined;
   const approvalFilter = q.approval || undefined;
   const mockFilter = q.mock === 'include' || q.mock === 'only' ? q.mock : '';
   const mockParam: 'include' | 'only' | undefined = mockFilter === '' ? undefined : mockFilter;
@@ -655,7 +659,7 @@ export default function SessionsList() {
     Boolean(resultsFilter),
   ].filter(Boolean).length;
 
-  const key = `sessions:${followingOn ? 'following' : 'all'}:${win}:${statusFilter}:${triageFilter}:${triggerFilter}:${mockFilter}:${agentFilter ?? ''}:${approvalFilter ?? ''}:${searchParam}:${metricFilter ?? ''}:${resultsFilter ?? ''}:${sortParam ?? ''}`;
+  const key = `sessions:${followingOn ? 'following' : 'all'}:${win}:${statusFilter}:${triageFilter}:${triggerFilter}:${mockFilter}:${agentFilter ?? ''}:${projectFilter ?? ''}:${approvalFilter ?? ''}:${searchParam}:${metricFilter ?? ''}:${resultsFilter ?? ''}:${sortParam ?? ''}`;
   const [streamData, setStreamData] = useState<SessionsPayload | null>(null);
   const [streamError, setStreamError] = useState<Error | null>(null);
   const [streamFallback, setStreamFallback] = useState(false);
@@ -678,6 +682,7 @@ export default function SessionsList() {
     triage: triageFilter || undefined,
     trigger: triggerFilter || undefined,
     agent: agentFilter,
+    project: projectFilter,
     following: followingOn ? '1' as const : undefined,
     approval: approvalFilter,
     q: searchParam || undefined,
@@ -814,14 +819,14 @@ export default function SessionsList() {
     const params = new URLSearchParams();
     const base: Record<string, string | undefined> = {
       window: q.window, status: statusFilter, triage: triageFilter, trigger: triggerFilter,
-      mock: mockFilter, agent: agentFilter, approval: approvalFilter, q: searchParam, open: openParam,
+      mock: mockFilter, agent: agentFilter, project: projectFilter, approval: approvalFilter, q: searchParam, open: openParam,
       metric: metricFilter, results: resultsFilter, sort: sortParam, who: q.who,
     };
     for (const [k, v] of Object.entries(changes)) base[k] = v;
     for (const [k, v] of Object.entries(base)) if (v) params.set(k, v);
     const qs = params.toString();
     return qs ? `/sessions?${qs}` : '/sessions';
-  }, [q.window, statusFilter, triageFilter, triggerFilter, mockFilter, agentFilter, approvalFilter, searchParam, openParam, metricFilter, resultsFilter, sortParam, q.who]);
+  }, [q.window, statusFilter, triageFilter, triggerFilter, mockFilter, agentFilter, projectFilter, approvalFilter, searchParam, openParam, metricFilter, resultsFilter, sortParam, q.who]);
 
   // Debounced URL sync for the search box.
   useEffect(() => {
@@ -835,7 +840,7 @@ export default function SessionsList() {
   const commitAgent = (value: string) => {
     const next = value.trim();
     if (next === (agentFilter ?? '')) return;
-    location.route(withParam({ agent: next }));
+    location.route(withParam({ agent: next, project: '' }));
   };
 
   // One keydown listener for the whole page. Selection lives in state (not DOM
@@ -961,9 +966,7 @@ export default function SessionsList() {
       class="sessions-tabs"
       label="Run status"
       cta={(
-        <a class="btn-cta" href="/agents" title="Pick an agent to run">
-          <Plus aria-hidden="true" strokeWidth={1.8} />New run
-        </a>
+        <CtaButton icon={<Plus aria-hidden="true" strokeWidth={2} />} title="Pick an agent to run" onClick={() => openAgentPalette()}>New run</CtaButton>
       )}
       tabs={tabsShown}
       active={statusFilter || 'all'}
