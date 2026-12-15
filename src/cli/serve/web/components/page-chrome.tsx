@@ -13,7 +13,7 @@ import { useDeveloperDebug } from '../hooks/use-developer-debug';
  * Pages keep their own content; these only give every page the same frame.
  */
 
-const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+import { IS_APPLE } from '../lib/shortcuts';
 
 export type Tone = 'running' | 'waiting' | 'failed' | 'incomplete' | 'done' | 'quiet' | 'ok' | 'neutral';
 

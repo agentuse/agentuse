@@ -25,13 +25,13 @@ import { useShellSessions } from '../hooks/use-shell-sessions';
 import { displayAgentName, formatRowTime, isRunningStatus, runTone } from '../lib/format';
 import { WORDMARK_SVG } from '../../brand';
 import { isCloudMode } from '../lib/cloud';
+import { IS_APPLE, goHint } from '../lib/shortcuts';
 import { MachineSwitcher } from './cloud-gate';
 import type { DesktopBrowserPaneState } from './debug-prompt-button';
 import { isPanelHref, onOpenInMainRequest, onSidePanelRequest, openInMain } from '../lib/side-panel';
 import { onPaneToggle, setPaneState } from '../lib/pane';
 import { PaneToggle } from './page-chrome';
 
-const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 /** Expanded (names + recent runs) is the default; the icon rail is the opt-in. */
 const SIDEBAR_PREF_KEY = 'agentuse-sidebar-expanded';
 const SIDEBAR_WIDTH_PREF_KEY = 'agentuse-sidebar-width';
@@ -405,7 +405,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
         class={`sidebar-nav-item${active ? ' active' : ''}`}
         href={navHref(page)}
         aria-current={active ? 'page' : undefined}
-        title={shortcut ? `${label} (${shortcut})` : label}
+        title={[label, [goHint(navHref(page)), shortcut].filter(Boolean).join(' · ')].filter(Boolean).join(' — ')}
         aria-keyshortcuts={shortcut ? `Meta+${shortcutIndex + 1} Control+${shortcutIndex + 1}` : undefined}
       >
         <NavIcon page={page} />

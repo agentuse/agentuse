@@ -5,6 +5,7 @@ import { AppShell } from './components/app-shell';
 import { AgentPalette } from './components/agent-palette';
 import { ApprovalToast } from './components/approval-toast';
 import { CopyLinkToast } from './components/copy-link-toast';
+import { Shortcuts } from './components/shortcuts';
 import { CloudGate } from './components/cloud-gate';
 import { isCloudMode } from './lib/cloud';
 import { NavTracker } from './hooks/use-smart-back';
@@ -158,6 +159,7 @@ export function App() {
             <AgentPalette />
             <ApprovalToast />
             <CopyLinkToast />
+            <Shortcuts />
             <RoutedApp />
           </GlobalApprovalsProvider>
         </MaybeCloudGate>
