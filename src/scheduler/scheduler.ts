@@ -116,6 +116,81 @@ function scheduleRunKey(schedule: Pick<Schedule, "projectId" | "agentPath">): st
   return `${schedule.projectId}\0${schedule.agentPath}`;
 }
 
+/** A cron expression in a few words for a table cell ("Daily 9am", "Weekdays
+ *  8am, 2pm", "Every 6h at :10"); the expression itself when no pattern fits. */
+export function cronToHuman(expression: string): string {
+  const parts = expression.split(" ");
+  if (parts.length !== 5) return expression;
+
+  const [minute, hour, dayOfMonth, month, dayOfWeek] = parts;
+
+  const dayNames: Record<string, string> = {
+    "0": "Sun",
+    "1": "Mon",
+    "2": "Tue",
+    "3": "Wed",
+    "4": "Thu",
+    "5": "Fri",
+    "6": "Sat",
+    "7": "Sun",
+  };
+
+  const formatTime = (h: string, m: string): string => {
+    const hourNum = parseInt(h, 10);
+    const minNum = parseInt(m, 10);
+    const period = hourNum >= 12 ? "pm" : "am";
+    const hour12 = hourNum === 0 ? 12 : hourNum > 12 ? hourNum - 12 : hourNum;
+    return minNum === 0 ? `${hour12}${period}` : `${hour12}:${m.padStart(2, "0")}${period}`;
+  };
+
+  const formatDays = (dow: string): string => {
+    if (dow === "*") return "";
+    if (dow === "1-5") return "Weekdays";
+    if (dow === "0,6" || dow === "6,0" || dow === "6,7") return "Weekends";
+    const days = dow.split(",").map((d) => {
+      const range = d.match(/^(\d)-(\d)$/);
+      return range ? `${dayNames[range[1]!]}–${dayNames[range[2]!]}` : dayNames[d] || d;
+    });
+    return days.join(", ");
+  };
+
+  const isNumber = (value: string): boolean => /^\d+$/.test(value);
+  const isHourList = (value: string): boolean => value.split(",").every(isNumber);
+  // Every hour a schedule fires at, not only the first: "8am, 12pm, 4pm".
+  const formatTimes = (h: string, m: string): string => h.split(",").map((one) => formatTime(one, m)).join(", ");
+  const everyDay = dayOfMonth === "*" && month === "*";
+
+  // Every N minutes pattern: */N * * * *
+  if (/^\*\/\d+$/.test(minute) && hour === "*" && everyDay && dayOfWeek === "*") {
+    return `Every ${minute.slice(2)}m`;
+  }
+
+  // Every N hours off the hour: M */N * * *
+  if (/^\*\/\d+$/.test(hour) && isNumber(minute) && minute !== "0" && everyDay && dayOfWeek === "*") {
+    return `Every ${hour.slice(2)}h at :${minute.padStart(2, "0")}`;
+  }
+
+  // Every N hours pattern: 0 */N * * *
+  if (hour.startsWith("*/") && minute === "0" && dayOfMonth === "*" && month === "*" && dayOfWeek === "*") {
+    const interval = hour.slice(2);
+    return `Every ${interval}h`;
+  }
+
+  // Daily pattern: M H * * *
+  if (everyDay && dayOfWeek === "*" && isHourList(hour) && isNumber(minute)) {
+    return `Daily ${formatTimes(hour, minute)}`;
+  }
+
+  // Specific days pattern: M H * * D,D
+  if (everyDay && dayOfWeek !== "*" && isHourList(hour) && isNumber(minute)) {
+    const days = formatDays(dayOfWeek);
+    return `${days} ${formatTimes(hour, minute)}`;
+  }
+
+  // Fallback to original expression
+  return expression;
+}
+
 /**
  * In-memory scheduler for running agents on cron schedules
  */
@@ -443,55 +518,7 @@ export class Scheduler {
    * Convert cron expression to human-readable format
    */
   private cronToHuman(expression: string): string {
-    const parts = expression.split(" ");
-    if (parts.length !== 5) return expression;
-
-    const [minute, hour, dayOfMonth, month, dayOfWeek] = parts;
-
-    const dayNames: Record<string, string> = {
-      "0": "Sun",
-      "1": "Mon",
-      "2": "Tue",
-      "3": "Wed",
-      "4": "Thu",
-      "5": "Fri",
-      "6": "Sat",
-      "7": "Sun",
-    };
-
-    const formatTime = (h: string, m: string): string => {
-      const hourNum = parseInt(h, 10);
-      const minNum = parseInt(m, 10);
-      const period = hourNum >= 12 ? "pm" : "am";
-      const hour12 = hourNum === 0 ? 12 : hourNum > 12 ? hourNum - 12 : hourNum;
-      return minNum === 0 ? `${hour12}${period}` : `${hour12}:${m.padStart(2, "0")}${period}`;
-    };
-
-    const formatDays = (dow: string): string => {
-      if (dow === "*") return "";
-      const days = dow.split(",").map((d) => dayNames[d] || d);
-      return days.join(", ");
-    };
-
-    // Every N hours pattern: 0 */N * * *
-    if (hour.startsWith("*/") && minute === "0" && dayOfMonth === "*" && month === "*" && dayOfWeek === "*") {
-      const interval = hour.slice(2);
-      return `Every ${interval}h`;
-    }
-
-    // Daily pattern: M H * * *
-    if (dayOfMonth === "*" && month === "*" && dayOfWeek === "*" && !hour.includes("*") && !minute.includes("*")) {
-      return `Daily ${formatTime(hour, minute)}`;
-    }
-
-    // Specific days pattern: M H * * D,D
-    if (dayOfMonth === "*" && month === "*" && dayOfWeek !== "*" && !hour.includes("*") && !minute.includes("*")) {
-      const days = formatDays(dayOfWeek);
-      return `${days} ${formatTime(hour, minute)}`;
-    }
-
-    // Fallback to original expression
-    return expression;
+    return cronToHuman(expression);
   }
 
   /**

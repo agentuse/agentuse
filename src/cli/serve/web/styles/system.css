@@ -57,6 +57,32 @@
   .app-shell .settings-item { height: 30px; min-height: 0; }
 }
 
+/* ---------------- collapsed side menu ---------------- */
+/* The count pill was as big as the icon and sat on top of it. In the narrow
+   rail it is a dot at the icon's corner; the number is in the item's tooltip
+   and comes back when the menu opens. */
+.app-shell[data-sidebar-collapsed="true"][data-desktop="true"] .app-sidebar .nav-badge,
+.app-shell[data-sidebar-collapsed="true"] .app-sidebar .nav-badge {
+  top: 5px;
+  right: 5px;
+  min-width: 0;
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--chrome);
+  color: transparent;
+  font-size: 0;
+}
+
+/* ---------------- phone Settings ---------------- */
+@media (max-width: 720px) {
+  .app-shell.app-shell.app-shell .settings-page .settings-group { margin-bottom: 14px; padding: 0; }
+  .app-shell.app-shell.app-shell .settings-page .settings-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .app-shell.app-shell.app-shell .settings-page .settings-row-text { flex: 0 0 auto; }
+}
+
 /* ---------------- type: the code font is for code ---------------- */
 /* Counts, clock times, ages and labels are plain text; ids, paths, cron
    strings and tool output keep the code font. */
