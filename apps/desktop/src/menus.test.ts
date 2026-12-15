@@ -72,7 +72,7 @@ describe("desktop application menus", () => {
   it("provides standard reload and sidebar shortcuts in the View menu", () => {
     const reload = mock(() => undefined);
     const toggle = mock(() => undefined);
-    const menu = createViewMenu({ reload, toggle }, browserPaneCommands());
+    const menu = createViewMenu({ reload, toggle }, browserPaneCommands(), { close: () => {} });
     const items = menu.submenu as MenuItemConstructorOptions[];
     const reloadItem = items.find((item) => item.label === "Reload");
     const sidebarItem = items.find((item) => item.label === "Toggle Sidebar");
@@ -85,7 +85,7 @@ describe("desktop application menus", () => {
     expect(toggle).toHaveBeenCalledTimes(1);
   });
 
-  it("gives the browser pane standard browser shortcuts in the View menu", () => {
+  it("gives the side pane standard browser shortcuts in the View menu", () => {
     const toggle = mock(() => undefined);
     const newTab = mock(() => undefined);
     const openLocation = mock(() => undefined);
@@ -93,6 +93,7 @@ describe("desktop application menus", () => {
     const items = createViewMenu(
       { reload: () => {}, toggle: () => {} },
       browserPaneCommands({ toggle, newTab, openLocation, closeTab, canCloseTab: () => true }),
+      { close: () => {} },
     ).submenu as MenuItemConstructorOptions[];
     const byLabel = (label: string) => items.find((item) => item.label === label)!;
 
@@ -109,9 +110,19 @@ describe("desktop application menus", () => {
     expect([toggle, newTab, openLocation, closeTab].map((command) => command.mock.calls.length)).toEqual([1, 1, 1, 1]);
   });
 
-  it("leaves Command+W alone when the browser pane has no tab to close", () => {
-    const items = createViewMenu({ reload: () => {}, toggle: () => {} }, browserPaneCommands()).submenu as MenuItemConstructorOptions[];
+  it("gives Command+W to the window when the side pane has no tab to close", () => {
+    const close = mock(() => undefined);
+    const items = createViewMenu({ reload: () => {}, toggle: () => {} }, browserPaneCommands(), { close }).submenu as MenuItemConstructorOptions[];
     expect(items.find((item) => item.label === "Close Browser Tab")?.enabled).toBe(false);
+    const holders = items.filter((item) => item.accelerator === "Command+W");
+    expect(holders.map((item) => item.label)).toEqual(["Close Window"]);
+    holders[0]?.click?.({} as never, undefined as never, {} as never);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives Command+W to the tab alone while one is open", () => {
+    const items = createViewMenu({ reload: () => {}, toggle: () => {} }, browserPaneCommands({ canCloseTab: () => true }), { close: () => {} }).submenu as MenuItemConstructorOptions[];
+    expect(items.filter((item) => item.accelerator === "Command+W").map((item) => item.label)).toEqual(["Close Browser Tab"]);
   });
 
   it("reflects navigation availability and delegates navigation", () => {

@@ -33,6 +33,10 @@ export interface BrowserPaneCommands {
   canCloseTab(): boolean;
 }
 
+export interface WindowCommands {
+  close(): void;
+}
+
 export interface TrayMenuCommands {
   showDashboard(): void;
   showSettings(): void;
@@ -75,7 +79,9 @@ export function createEditMenu(find: FindCommands, share: ShareCommands): MenuIt
   };
 }
 
-export function createViewMenu(commands: ViewCommands, browser: BrowserPaneCommands): MenuItemConstructorOptions {
+export function createViewMenu(commands: ViewCommands, browser: BrowserPaneCommands, appWindow: WindowCommands): MenuItemConstructorOptions {
+  // Command+W closes the tab in front, and the window once there is no tab. Only one item holds the key at a time.
+  const closesTab = browser.canCloseTab();
   return {
     label: "View",
     submenu: [
@@ -86,7 +92,8 @@ export function createViewMenu(commands: ViewCommands, browser: BrowserPaneComma
       { type: "separator" },
       { label: "New Browser Tab", accelerator: "Command+T", click: browser.newTab },
       { label: "Open Location…", accelerator: "Command+L", click: browser.openLocation },
-      { label: "Close Browser Tab", accelerator: "Command+W", enabled: browser.canCloseTab(), click: browser.closeTab },
+      { label: "Close Browser Tab", ...(closesTab && { accelerator: "Command+W" }), enabled: closesTab, click: browser.closeTab },
+      { label: "Close Window", ...(!closesTab && { accelerator: "Command+W" }), click: appWindow.close },
     ],
   };
 }

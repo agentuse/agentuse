@@ -2132,7 +2132,7 @@ function refreshApplicationMenu(): void {
       ],
     },
     createEditMenu(findCommands, shareCommands),
-    createViewMenu(viewCommands, browserPaneCommands),
+    createViewMenu(viewCommands, browserPaneCommands, { close: () => BaseWindow.getFocusedWindow()?.close() }),
     createNavigationMenu(navigationCommands),
   ]));
 }
