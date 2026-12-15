@@ -28,6 +28,7 @@ import {
   reusableLinkTab,
   runOfPaneScope,
   SHARED_PANE_SCOPE,
+  slideProgress,
   tabsToCleanUp,
   terminalTabTitle,
   type LinkPaneTabKind,
@@ -97,6 +98,13 @@ describe("link pane layout", () => {
     expect(easeOutCubic(0)).toBe(0);
     expect(easeOutCubic(1)).toBe(1);
     expect(easeOutCubic(0.5)).toBeGreaterThan(0.5);
+  });
+
+  it("has the pane on screen from the first frame of opening, so Command+T can type in it", () => {
+    const first = easeOutCubic(slideProgress(0, 220));
+    expect(linkPaneLayout({ width: 1280, height: 860 }, 500, first).pane).toBeDefined();
+    expect(first).toBeLessThan(0.5);
+    expect(slideProgress(220, 220)).toBe(1);
   });
 
   it("keeps only a believable saved width", () => {

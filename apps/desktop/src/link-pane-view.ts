@@ -14,6 +14,8 @@ import {
   reusableLinkTab,
   runOfPaneScope,
   SHARED_PANE_SCOPE,
+  SLIDE_FRAME_MS,
+  slideProgress,
   tabsToCleanUp,
   isTypingKey,
   LINK_PANE_PAGE_RADIUS,
@@ -30,7 +32,6 @@ const LINK_PANE_PARTITION = "persist:agentuse-links";
 const ALLOWED_PAGE_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscreen"]);
 const SLIDE_IN_MS = 220;
 const SLIDE_OUT_MS = 180;
-const FRAME_MS = 16;
 /** How long a chat's program gets to stop before the chat opens in the person's terminal anyway. */
 const PROGRAM_STOP_MS = 3_000;
 
@@ -464,7 +465,7 @@ export class LinkPane {
     const duration = (target === 1 ? SLIDE_IN_MS : SLIDE_OUT_MS) * Math.abs(target - from);
     const startedAt = Date.now();
     const step = () => {
-      const progress = Math.min(1, (Date.now() - startedAt) / duration);
+      const progress = slideProgress(Date.now() - startedAt, duration);
       this.reveal = from + (target - from) * easeOutCubic(progress);
       this.layout();
       if (progress < 1) return;
@@ -472,7 +473,7 @@ export class LinkPane {
       this.slide = undefined;
       done?.();
     };
-    this.slide = { timer: setInterval(step, FRAME_MS), done };
+    this.slide = { timer: setInterval(step, SLIDE_FRAME_MS), done };
     step();
   }
 

@@ -122,6 +122,16 @@ export function easeOutCubic(progress: number): number {
   return 1 - (1 - t) ** 3;
 }
 
+export const SLIDE_FRAME_MS = 16;
+
+/**
+ * How far a slide has come, 0 to 1. The first frame is already one step in: at 0
+ * an opening pane is not on screen yet, and a view that isn't can't take the keyboard.
+ */
+export function slideProgress(elapsedMs: number, durationMs: number): number {
+  return Math.min(1, (elapsedMs + SLIDE_FRAME_MS) / durationMs);
+}
+
 export function clampLinkPaneWidth(width: number, windowWidth: number): number {
   const widest = Math.max(MIN_LINK_PANE_WIDTH, windowWidth - MIN_DASHBOARD_WIDTH);
   return Math.round(Math.min(widest, Math.max(MIN_LINK_PANE_WIDTH, width)));
