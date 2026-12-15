@@ -354,3 +354,18 @@
 .page-tidy .tidy-card > header .lede { margin: 0; color: var(--dim); font-size: var(--font-size-supporting); line-height: var(--lh-snug); }
 .page-tidy .tidy-card .empty { margin: 0; padding: 0; font-style: normal; color: var(--dim); }
 @media (max-width: 720px) { .page-tidy .tidy-card { padding: 18px 16px; } }
+
+/* ---------------- wide: one line per run, like every other list ---------------- */
+@media (min-width: 861px) {
+  .page-agent .agent-run-cta { height: 32px; padding: 0 12px; }
+}
+@media (min-width: 721px) {
+  .page-agent .job-row { grid-template-columns: 236px 116px minmax(0, 1fr) 48px; min-height: 46px; padding: 6px 12px; align-items: center; }
+  .page-agent .job-row-when { flex-direction: row; align-items: baseline; gap: 8px; }
+  .page-agent .job-row-trigger { font-family: var(--sans); color: var(--faint); }
+  .page-agent .job-row-outcome { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
+  .page-agent .job-row-headline { flex: 1 1 0; min-width: 0; }
+  .page-agent .job-row-extra { flex: 0 0 auto; margin-top: 0; }
+  .page-agent .job-row-extra:has(details[open]) { flex-basis: 100%; margin-top: 6px; }
+  .page-agent .job-row-duration { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+}

@@ -115,6 +115,11 @@
 .page-home .now-time { flex: 0 0 auto; margin-top: 2px; color: var(--muted); font-size: var(--font-size-micro); white-space: nowrap; }
 .page-home .now-ticker-line::after { color: var(--status-running); }
 .page-home .run-chat-row .attn-dismiss { margin: 0 -8px 0 -4px; }
+@media (min-width: 721px) {
+  /* The close button rides over the row's end, so the time lines up with every other row's. */
+  .page-home .run-chat-row { position: relative; }
+  .page-home .run-chat-row .attn-dismiss { position: absolute; right: 44px; top: 50%; margin: 0; transform: translateY(-50%); }
+}
 
 /* ---------------- needs attention: bands over flat rows ---------------- */
 .page-home h3.ui-section-label { margin: 8px 0 2px; }
