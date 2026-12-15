@@ -367,5 +367,9 @@
   .page-agent .job-row-headline { flex: 1 1 0; min-width: 0; }
   .page-agent .job-row-extra { flex: 0 0 auto; margin-top: 0; }
   .page-agent .job-row-extra:has(details[open]) { flex-basis: 100%; margin-top: 6px; }
+  /* An opened response takes the row's full width on a line of its own. */
+  .page-agent .job-row:has(details[open]) { align-items: start; row-gap: 4px; }
+  .page-agent .job-row:has(details[open]) .job-row-outcome { grid-column: 1 / -1; grid-row: 2; }
+  .page-agent .job-row:has(details[open]) .job-row-duration { grid-column: 4; grid-row: 1; }
   .page-agent .job-row-duration { font-family: var(--sans); font-variant-numeric: tabular-nums; }
 }
