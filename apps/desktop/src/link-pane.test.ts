@@ -23,6 +23,7 @@ import {
   isFinishedRunStatus,
   paneScopeFor,
   isTypingKey,
+  pageFailureReason,
   parseLinkPaneCommand,
   reusableLinkTab,
   runOfPaneScope,
@@ -243,5 +244,14 @@ describe("terminal tab title", () => {
   it("falls back when the title is empty, and shortens a long one", () => {
     expect(terminalTabTitle("   ")).toBeUndefined();
     expect(terminalTabTitle("x".repeat(80))).toBe(`${"x".repeat(59)}…`);
+  });
+});
+
+describe("a page that fails to load", () => {
+  it("says why in plain words, and stays quiet when the load was only cut short", () => {
+    expect(pageFailureReason(-105, "ERR_NAME_NOT_RESOLVED")).toBe("The site's address could not be found.");
+    expect(pageFailureReason(-202, "ERR_CERT_AUTHORITY_INVALID")).toBe("The site's security certificate is not valid.");
+    expect(pageFailureReason(-310, "ERR_TOO_MANY_REDIRECTS")).toBe("The page did not load (ERR_TOO_MANY_REDIRECTS).");
+    expect(pageFailureReason(-3, "ERR_ABORTED")).toBeUndefined();
   });
 });

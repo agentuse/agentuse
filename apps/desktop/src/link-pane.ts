@@ -34,6 +34,24 @@ export interface LinkPaneTabState {
   canGoForward: boolean;
 }
 
+/** Chromium's own words for a failed load are codes; the common ones get plain ones. */
+const LOAD_FAILURE_REASONS: Record<number, string> = {
+  [-102]: "The site refused to connect.",
+  [-105]: "The site's address could not be found.",
+  [-106]: "This Mac is not connected to the internet.",
+  [-109]: "The site could not be reached.",
+  [-118]: "The site took too long to answer.",
+  [-137]: "The site's address could not be found.",
+};
+
+/** Why a page failed, or undefined for a load that was only cut short (a new address, or Stop). */
+export function pageFailureReason(code: number, description: string): string | undefined {
+  if (code === -3) return undefined;
+  if (LOAD_FAILURE_REASONS[code]) return LOAD_FAILURE_REASONS[code];
+  if (code <= -200 && code > -300) return "The site's security certificate is not valid.";
+  return description ? `The page did not load (${description}).` : "The page did not load.";
+}
+
 export interface LinkPaneState {
   tabs: LinkPaneTabState[];
   activeTabId?: number;

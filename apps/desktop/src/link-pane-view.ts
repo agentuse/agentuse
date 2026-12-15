@@ -17,6 +17,7 @@ import {
   tabsToCleanUp,
   isTypingKey,
   LINK_PANE_PAGE_RADIUS,
+  pageFailureReason,
   type LinkPaneCommand,
   type LinkPaneState,
   type LinkPaneTabKind,
@@ -32,18 +33,16 @@ const SLIDE_OUT_MS = 180;
 const FRAME_MS = 16;
 /** How long a chat's program gets to stop before the chat opens in the person's terminal anyway. */
 const PROGRAM_STOP_MS = 3_000;
-/** Chromium's code for a load that another one replaced, which is not a failure. */
-const LOAD_ABORTED = -3;
 
 /** Fills the blank page of a failed load with what went wrong and a way to try again. Values go in as text, never as HTML. */
 function loadFailureScript(url: string, reason: string): string {
   return `(() => {
     const [url, reason] = ${JSON.stringify([url, reason])};
-    document.body.style.cssText = "margin:0;padding:48px 32px;font:15px/1.5 system-ui,sans-serif;color-scheme:light dark;color:CanvasText;background:Canvas";
-    const line = (tag, text) => { const e = document.createElement(tag); e.textContent = text; e.style.overflowWrap = "anywhere"; return e; };
-    const retry = line("button", "Try again");
+    document.body.style.cssText = "margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:8px;padding:24px;box-sizing:border-box;text-align:center;font:13px/1.5 system-ui,sans-serif;color-scheme:light dark;color:CanvasText;background:Canvas";
+    const line = (tag, text, style) => { const e = document.createElement(tag); e.textContent = text; e.style.cssText = "margin:0;max-width:360px;overflow-wrap:anywhere;" + style; return e; };
+    const retry = line("button", "Try again", "margin-top:8px;padding:6px 14px;font:inherit");
     retry.onclick = () => location.replace(url);
-    document.body.replaceChildren(line("h1", "This page didn't load"), line("p", url), line("p", reason), retry);
+    document.body.replaceChildren(line("h1", "This page didn't load", "font-size:15px"), line("p", reason, ""), line("p", url, "color:GrayText"), retry);
   })()`;
 }
 /** Whether the page's focus is in something a person types into. An iframe counts, since its field cannot be seen from here. */
@@ -643,8 +642,9 @@ export class LinkPane {
       this.pushState();
     });
     contents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
-      if (!isMainFrame || code === LOAD_ABORTED) return;
-      void contents.executeJavaScript(loadFailureScript(url, description)).catch(() => {
+      const reason = isMainFrame ? pageFailureReason(code, description) : undefined;
+      if (!reason) return;
+      void contents.executeJavaScript(loadFailureScript(url, reason)).catch(() => {
         // The tab closed or moved on to another page first.
       });
     });
