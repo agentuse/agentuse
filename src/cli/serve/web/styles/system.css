@@ -95,7 +95,7 @@
 .app-shell .attn-row { position: relative; }
 .app-shell a.attn-row-open { color: inherit; text-decoration: none; }
 .app-shell a.attn-row-open::after { content: ""; position: absolute; inset: 0; }
-.app-shell .attn-row .attn-row-actions { position: relative; z-index: 1; }
+.app-shell .attn-row .attn-row-actions :is(a, button) { position: relative; z-index: 1; }
 .app-shell main :is(a.ui-row, a.attn-run, a.results-row, a.store-row):focus { outline: 0; background: var(--panel-hover); box-shadow: inset 2px 0 0 var(--spot); }
 
 dialog.shortcuts-dialog { width: min(560px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); }
