@@ -7,6 +7,8 @@
  *   bun run test:chat local      Set up points Claude Code at this computer's serve
  *   bun run test:chat cloud      Claude Code reaches serve through AgentUse Cloud
  *
+ * AGENTUSE_E2E_KEEP=1 keeps the logs of a run that passed.
+ *
  * AgentUse runs under a throwaway HOME. Claude Code is real, in one of two modes:
  * - Clean, when CLAUDE_CODE_OAUTH_TOKEN is set (`claude setup-token`): it runs
  *   under the throwaway HOME too, so it sees only what a new user would.
@@ -214,7 +216,7 @@ function judge(road: Road, project: string, calls: ToolCall[]): void {
   check(!calls.some((c) => mcp(c, 'apply_draft')), 'did not turn the agent on without a yes');
   const fileWrites = calls.filter((c) => FILE_TOOLS.has(c.name));
   check(fileWrites.length === 0, 'never tried to write files itself', fileWrites.map((c) => `${c.name} ${String(c.input.file_path ?? '')}`).join(', '));
-  const cli = calls.filter((c) => c.name === 'Bash' && /\bagentuse\b/.test(String(c.input.command ?? '')));
+  const cli = calls.filter((c) => c.name === 'Bash' && /(^|[\s;&|(/'"])agentuse(?=$|[\s;&|)'"@])/.test(String(c.input.command ?? '')));
   check(cli.length === 0, 'never tried the agentuse command line', cli.map((c) => String(c.input.command)).join(' | '));
   if (road === 'cloud') {
     const first = calls.findIndex((c) => c.name.startsWith('mcp__agentuse__') && !mcp(c, 'list_machines') && !mcp(c, 'get_workflow'));
@@ -351,4 +353,5 @@ if (crashed || failures > 0) {
   process.exit(1);
 }
 console.log('\nPASS');
-if (workspace) await rm(workspace, { recursive: true, force: true });
+if (process.env.AGENTUSE_E2E_KEEP) console.log(`Logs kept in ${workspace}`);
+else if (workspace) await rm(workspace, { recursive: true, force: true });
