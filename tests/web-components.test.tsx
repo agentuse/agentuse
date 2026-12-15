@@ -2346,6 +2346,35 @@ describe('content-html', () => {
     expect(html).toContain('<code>.env</code>');
   });
 
+  it('draws a diff fence as coloured rows and an edited line as one row with its changed words', () => {
+    const html = renderMarkdownBlock([
+      '```diff',
+      '--- current/kb.md',
+      '+++ candidate/kb.md',
+      '@@ -3,3 +3,4 @@',
+      ' # Refunds',
+      '-Updated 2026-11-01. Open for 14 days after <b>purchase</b>.',
+      '+Updated 2026-12-13. Open for 30 days after <b>purchase</b>.',
+      '+Ask what they see first.',
+      '```',
+    ].join('\n'));
+    expect(html).not.toContain('content-code');
+    expect(html).toContain('<div class="cd-file">current/kb.md → candidate/kb.md</div>');
+    expect(html).toContain('<div class="cd-hunk">Line 3</div>');
+    expect(html).toContain('<div class="cd-row is-same"><span class="cd-sign"> </span><span class="cd-text"># Refunds</span></div>');
+    expect(html).toContain('<div class="cd-row is-edit"><span class="cd-sign">±</span><span class="cd-text">Updated 2026-<del>11-01</del><ins>12-13</ins>. Open for <del>14</del><ins>30</ins> days after &lt;b&gt;purchase&lt;/b&gt;.</span></div>');
+    expect(html).toContain('<div class="cd-row is-add"><span class="cd-sign">+</span><span class="cd-text">Ask what they see first.</span></div>');
+    expect(html).not.toContain('is-remove');
+  });
+
+  it('keeps a replaced line as a removed and an added row, and a diff fence with no changes as plain code', () => {
+    const replaced = renderMarkdownBlock('```diff\n-The quick brown fox.\n+Refunds take five days.\n```');
+    expect(replaced).toContain('is-remove');
+    expect(replaced).toContain('is-add');
+    expect(replaced).not.toMatch(/<del>|<ins>|is-edit/);
+    expect(renderMarkdownBlock('```diff\njust some notes\n```')).toContain('<pre class="content-code" data-language="diff">');
+  });
+
   it('renders agentuse:chart fences as inline SVG charts', () => {
     const block = [
       'Here is the funnel:',

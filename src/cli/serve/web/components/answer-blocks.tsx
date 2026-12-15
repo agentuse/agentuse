@@ -1,5 +1,5 @@
-import type { AnswerBlock, CalloutTone } from '../../../../shared/answer-blocks';
-import { InlineMarkdown, LogContent } from './content';
+import { diffBlockPatch, type AnswerBlock, type CalloutTone } from '../../../../shared/answer-blocks';
+import { DiffContent, InlineMarkdown, LogContent } from './content';
 import { CopyButton } from './copy-button';
 
 /**
@@ -150,6 +150,14 @@ function Block({ block: b }: { block: AnswerBlock }) {
               </tbody>
             </table>
           </div>
+        </section>
+      );
+    case 'diff':
+      return (
+        <section class="ab-diff">
+          <Title text={b.title} />
+          <DiffContent patch={diffBlockPatch(b)} />
+          {b.note && <p class="ab-diff-note"><InlineMarkdown value={b.note} /></p>}
         </section>
       );
   }

@@ -30,8 +30,11 @@ describe('answer blocks', () => {
       { type: 'links', items: [{ label: 'PR', url: 'https://example.com/pr/1' }] },
       { type: 'copy', items: [{ label: 'Email', value: 'test+copy@stepcase.net' }, { value: 'bf5c183a' }] },
       { type: 'table', columns: ['a', 'b'], rows: [['1', '']] },
+      { type: 'diff', before: 'Open for 14 days.', after: 'Open for 30 days.' },
+      { type: 'diff', after: 'All new.' },
     ]);
-    expect(parsed).toHaveLength(10);
+    expect(parsed).toHaveLength(12);
+    expect(parsed?.[11]).toEqual({ type: 'diff', before: '', after: 'All new.' });
     expect(parsed?.[1]).toEqual({ type: 'stats', items: [{ value: '12', label: 'posts' }] });
   });
 
@@ -43,6 +46,8 @@ describe('answer blocks', () => {
     expect(() => parseAnswerBlocks([{ type: 'links', items: [{ label: 'x', url: 'javascript:alert(1)' }] }]))
       .toThrow('must start with http:// or https://');
     expect(() => parseAnswerBlocks([{ type: 'gallery', media: [0] }])).toThrow('blocks[0].type must be one of');
+    expect(() => parseAnswerBlocks([{ type: 'diff', before: 'Same', after: 'Same' }]))
+      .toThrow('blocks[0].before and blocks[0].after are the same');
     expect(() => parseAnswerBlocks([{ type: 'copy', items: [{ value: 'a', label: 'x'.repeat(25) }] }]))
       .toThrow('blocks[0].items[0].label is 25 characters; the limit is 24.');
   });
@@ -59,6 +64,9 @@ describe('answer blocks', () => {
     expect(markdown).toContain('> ⚠️ **X can post late**');
     expect(answerBlocksToMarkdown([{ type: 'copy', items: [{ label: 'Email', value: 'a@b.co' }, { value: 'x`y' }] }]))
       .toBe('- **Email:** `a@b.co`\n- x`y');
+    expect(answerBlocksToMarkdown([{ type: 'diff', title: 'Reply', before: 'Hi Sam,\nOpen for 14 days.', after: 'Hi Sam,\nOpen for 30 days.', note: 'Policy changed.' }]))
+      .toBe('**Reply**\n```diff\n@@ -1,2 +1,2 @@\n Hi Sam,\n-Open for 14 days.\n+Open for 30 days.\n```\nPolicy changed.');
+    expect(answerBlocksToMarkdown([{ type: 'diff', before: '', after: 'Run:\n```\nls\n```' }])).toMatch(/^````diff\n[\s\S]*\n````$/);
     const composed = withAnswerBlocksMarkdown(blocks, 'Rebuilt the plan.');
     expect(composed).toBe(`${markdown}\n\nRebuilt the plan.`);
     expect(withoutAnswerBlocksMarkdown(blocks, composed)).toBe('Rebuilt the plan.');
