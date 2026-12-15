@@ -69,10 +69,12 @@ function cardDocument(): Document {
 
 window.cardSnapshot = () => {
   const doc = cardDocument();
+  // No root element while the frame is swapping in the card: report an empty card, and the caller looks again.
+  const root = doc.documentElement as HTMLElement | null;
   const snapshot: CardSnapshot = {
     text: doc.getElementById('card')?.innerText ?? '',
     buttons: [...doc.querySelectorAll('button')].map((button) => `${button.textContent ?? ''}${button.disabled ? ' (off)' : ''}`),
-    overflows: doc.documentElement.scrollWidth > doc.documentElement.clientWidth,
+    overflows: root !== null && root.scrollWidth > root.clientWidth,
     log,
   };
   return JSON.stringify(snapshot);
