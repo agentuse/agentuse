@@ -21,7 +21,7 @@ export interface QuitWarning {
   stops: string;
 }
 
-const CLOSE_WINDOW_HINT = "To close only the window, press Command+W.";
+const CLOSE_WINDOW_HINT = "To close only the window, use the red button at the top left.";
 
 /**
  * What to ask before quitting, or undefined to just quit. The app asks when
@@ -36,7 +36,7 @@ export function quitWarning(state: { ownsServer: boolean; busyChats: string[] })
   const names = [...new Set(state.busyChats)];
   const one = names.length === 1 ? names[0] : undefined;
   const chats = count === 1 ? `A ${one} chat is` : `${count} ${one ?? "coding agent"} chats are`;
-  const chatDetail = `${chats} still working, and quitting stops ${count === 1 ? "it" : "them"} mid-task. The chat is saved, so you can pick it up again from its run. To keep it going, wait until it finishes, or move it to Terminal with the button at the top right of its tab.`;
+  const chatDetail = `${chats} still working, and quitting stops ${count === 1 ? "it" : "them"} mid-task. The chat is saved, so you can pick it up again from its run. To let it finish, keep AgentUse open. After that you can quit, or move it to Terminal with the button at the top right of its tab.`;
   const serverDetail = "This app is what runs your agents on this Mac. Scheduled runs and approvals stop until you open AgentUse again. Work in progress gets time to finish.";
   if (state.ownsServer && count > 0) {
     return withHint(`Quit AgentUse? Your agents and ${one ?? "your coding agents"} will stop.`, `${serverDetail}\n\n${chatDetail}`);

@@ -931,7 +931,7 @@ function openExternalLink(url: string): void {
 
 /** Web links from the dashboard open in the side browser unless Settings sends them to the default browser. */
 function openWebLink(url: string, options: { background?: boolean } = {}): void {
-  if (openLinksInApp && linkPane && isLinkPaneUrl(url)) linkPane.open(url, options);
+  if (openLinksInApp && linkPane && isLinkPaneUrl(url)) linkPane.open(url, { ...options, newTab: options.background === true });
   else openExternalLink(url);
 }
 
@@ -1827,6 +1827,11 @@ function broadcastBrowserPaneState(): void {
 }
 
 let runChats: RunChatStore | undefined;
+/** What the app was started with. A run chat gets this, not the keys AgentUse then loads for its own agents. */
+let environmentBeforeDefaults: NodeJS.ProcessEnv | undefined;
+
+/** A run can hold one chat per coding agent. */
+const runChatKey = (sessionId: string, agent: RunChatAgent) => `${sessionId}:${agent.id}`;
 
 /** The coding agent a run chat opens: the one chosen in Settings while it is installed, else the first one installed. */
 async function runChatAgent(): Promise<{ agent: RunChatAgent | undefined; loginPath: string }> {
@@ -1850,6 +1855,7 @@ async function openRunChat(sessionId: string): Promise<void> {
   if (!response.ok) throw new Error(`Could not read the run (${response.status}).`);
   const info = parseRunChatInfo(await response.json());
   if (!info) throw new Error("This run's project is not on this Mac.");
+  const chatDashboardUrl = dashboardUrl;
   const { agent, loginPath } = await runChatAgent();
   if (!agent) throw new Error(NO_RUN_CHAT_AGENT);
   runChats ??= new RunChatStore(join(app.getPath("userData"), "run-chats.json"));
@@ -1858,18 +1864,25 @@ async function openRunChat(sessionId: string): Promise<void> {
   const statusFile = await watchRunChat(info, agent);
   const instructions = runChatInstructions(info);
   const keyEnv: Record<string, string> = dashboardApiKey && agent.id !== "claude-code" ? { [RUN_CHAT_KEY_ENV]: dashboardApiKey } : {};
-  const args = await runChatArgs(agent, info, { chatDirectory, statusFile, instructions, dashboardUrl });
-  const env = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => typeof entry[1] === "string" && !entry[0].startsWith("ELECTRON_")));
+  // Worked out again at each launch: once a chat has started, opening it means resuming it.
+  const launchArgs = () => runChatArgs(agent, info, { chatDirectory, statusFile, instructions, dashboardUrl: chatDashboardUrl });
+  const args = await launchArgs();
+  const env = Object.fromEntries(Object.entries(environmentBeforeDefaults ?? process.env).filter((entry): entry is [string, string] => typeof entry[1] === "string" && !entry[0].startsWith("ELECTRON_")));
   linkPane.openTerminal({
-    key: sessionId,
+    key: runChatKey(sessionId, agent),
     title: agent.name,
     detail: info.projectPath.replace(homedir(), "~"),
     command: agent.path,
     args,
     cwd: info.projectPath,
     env: { ...env, ...keyEnv, PATH: loginPath, TERM: "xterm-256color", COLORTERM: "truecolor" },
-    openOutside: () => void openChatInTerminal(sessionId, info.projectPath, agent.path, args, keyEnv),
-    onExit: () => void reportRunChat(sessionId, "closed"),
+    openOutside: () => void launchArgs()
+      .then((current) => openChatInTerminal(sessionId, info.projectPath, agent.path, current, keyEnv))
+      .catch((error: unknown) => console.warn("Could not open the chat in Terminal:", error)),
+    onExit: () => {
+      const another = linkPane?.hasLiveTerminal((key) => key.startsWith(`${sessionId}:`));
+      if (!another) void reportRunChat(sessionId, "closed");
+    },
   });
 }
 
@@ -1914,7 +1927,7 @@ let runChatWatcher: FSWatcher | undefined;
 async function watchRunChat(info: RunChatInfo, agent: RunChatAgent): Promise<string> {
   const directory = join(app.getPath("userData"), "run-chats", "status");
   await mkdir(directory, { recursive: true });
-  const name = `${runChatFileName(info.sessionId)}.json`;
+  const name = `${runChatFileName(info.sessionId)}.${agent.id}.json`;
   const statusFile = join(directory, name);
   await rm(statusFile, { force: true });
   watchedRunChats.set(name, { info, agent });
@@ -1932,7 +1945,7 @@ async function readRunChatStatus(statusFile: string, name: string): Promise<void
   watched.last = report;
   const { sessionId, agentName } = watched.info;
   if (report.chatId && watched.agent.id === "codex") void runChats?.set(`codex:${sessionId}`, report.chatId);
-  linkPane?.setTerminalChat(sessionId, report.state);
+  linkPane?.setTerminalChat(runChatKey(sessionId, watched.agent), report.state);
   void reportRunChat(sessionId, report.state, report.message, watched.agent.name);
   if (report.state === "working" || BaseWindow.getFocusedWindow() || !dashboardUrl) return;
   const project = watched.info.project ? `?project=${encodeURIComponent(watched.info.project)}` : "";
@@ -2197,6 +2210,7 @@ if (!app.requestSingleInstanceLock()) {
     // Finder-launched apps do not inherit shell setup. Load the same AgentUse
     // global .env and config.json env block as the CLI before any provider
     // status check, server authentication, or child-process construction.
+    environmentBeforeDefaults = { ...process.env };
     initializeDesktopGlobalDefaults();
     app.setAboutPanelOptions({ applicationName: APP_NAME });
     registerDesktopIpc();

@@ -10,7 +10,7 @@ interface TerminalBridge {
   setTitle(title: string): void;
   openLink(url: string): void;
   onOutput(listener: (data: string) => void): void;
-  onExit(listener: (code: number) => void): void;
+  onExit(listener: (program: string) => void): void;
 }
 
 declare global {
@@ -126,7 +126,8 @@ async function start(): Promise<void> {
   });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => term.setThemeColors(null));
   bridge.onOutput((data) => term.write(data));
-  bridge.onExit(() => {
+  bridge.onExit((program) => {
+    ended.textContent = `${program} stopped. Close this tab, then open ${program} again from the run to pick the chat back up.`;
     ended.hidden = false;
   });
   bridge.start(term.cols, term.rows);

@@ -1,4 +1,4 @@
-import { clipboard, ipcMain, Menu, nativeTheme, session, systemPreferences, WebContentsView, type BaseWindow, type ContextMenuParams, type IpcMainEvent, type MenuItemConstructorOptions, type Session, type WebContents, type WebPreferences } from "electron";
+import { clipboard, dialog, ipcMain, Menu, nativeTheme, session, systemPreferences, WebContentsView, type BaseWindow, type ContextMenuParams, type IpcMainEvent, type MenuItemConstructorOptions, type Session, type WebContents, type WebPreferences } from "electron";
 import { join } from "node:path";
 import { spawn as spawnPty, type IPty } from "node-pty";
 import {
@@ -30,6 +30,22 @@ const ALLOWED_PAGE_PERMISSIONS = new Set(["clipboard-sanitized-write", "fullscre
 const SLIDE_IN_MS = 220;
 const SLIDE_OUT_MS = 180;
 const FRAME_MS = 16;
+/** How long a chat's program gets to stop before the chat opens in the person's terminal anyway. */
+const PROGRAM_STOP_MS = 3_000;
+/** Chromium's code for a load that another one replaced, which is not a failure. */
+const LOAD_ABORTED = -3;
+
+/** Fills the blank page of a failed load with what went wrong and a way to try again. Values go in as text, never as HTML. */
+function loadFailureScript(url: string, reason: string): string {
+  return `(() => {
+    const [url, reason] = ${JSON.stringify([url, reason])};
+    document.body.style.cssText = "margin:0;padding:48px 32px;font:15px/1.5 system-ui,sans-serif;color-scheme:light dark;color:CanvasText;background:Canvas";
+    const line = (tag, text) => { const e = document.createElement(tag); e.textContent = text; e.style.overflowWrap = "anywhere"; return e; };
+    const retry = line("button", "Try again");
+    retry.onclick = () => location.replace(url);
+    document.body.replaceChildren(line("h1", "This page didn't load"), line("p", url), line("p", reason), retry);
+  })()`;
+}
 /** Whether the page's focus is in something a person types into. An iframe counts, since its field cannot be seen from here. */
 const FOCUSED_FIELD_CHECK = `(() => { const e = document.activeElement; return Boolean(e && (e.isContentEditable || /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(e.tagName))); })()`;
 
@@ -243,10 +259,20 @@ export class LinkPane {
   }
 
   /** Opens a link in the current tab set. Links share one tab, so Back walks
-   *  them; a pinned tab or a page with typing is never replaced. */
-  open(url: string, options: { background?: boolean } = {}): Tab | undefined {
+   *  them; a pinned tab or a page with typing is never replaced. With newTab
+   *  (Cmd+click, Open Link in New Tab) it always gets a tab of its own. */
+  open(url: string, options: { background?: boolean; newTab?: boolean } = {}): Tab | undefined {
     if (!isLinkPaneUrl(url)) return undefined;
     const tabs = this.scopeTabs();
+    if (options.newTab) {
+      // Asked for by name, so no later link replaces it.
+      const tab = this.createTab();
+      tab.pinned = true;
+      this.load(tab, url);
+      if (!options.background || this.activeTabId === undefined) this.activate(tab.id);
+      this.show();
+      return tab;
+    }
     const existing = tabs.find((tab) => tab.kind === "web" && tab.view.webContents.getURL() === url);
     let tab: Tab;
     if (existing) {
@@ -317,6 +343,11 @@ export class LinkPane {
   /** The coding agents of chats in the middle of a task, in every tab set, so quitting can ask first. */
   busyChats(): string[] {
     return this.tabs.flatMap((tab) => tab.terminal && !tab.terminal.exited && (tab.terminal.chat === "working" || tab.terminal.chat === "needs-you") ? [tab.terminal.spec.title] : []);
+  }
+
+  /** True while a program of this kind of key still runs in some tab. */
+  hasLiveTerminal(matches: (key: string) => boolean): boolean {
+    return this.tabs.some((tab) => tab.terminal && !tab.terminal.exited && matches(tab.terminal.spec.key));
   }
 
   /** Shows where a run's coding agent chat stands on its tab, in whichever tab set it is. */
@@ -466,6 +497,27 @@ export class LinkPane {
     if (!this.chrome.webContents.isDestroyed()) this.chrome.webContents.close();
   }
 
+  /** Hands the chat to the person's own terminal app. Its program here stops first, so the chat is never open twice. */
+  private async moveTerminalOutside(tab: Tab, terminal: TerminalProcess): Promise<void> {
+    if (terminal.chat === "working" && !terminal.exited) {
+      const { response } = await dialog.showMessageBox(this.options.window, {
+        type: "warning",
+        message: `${terminal.spec.title} is still working.`,
+        detail: "Moving the chat to your terminal stops what it is doing now. The chat itself comes along.",
+        buttons: ["Keep Working Here", "Move Anyway"],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      });
+      if (response !== 1 || !this.tabs.includes(tab)) return;
+    }
+    const { pty } = terminal;
+    const stopped = pty && !terminal.exited ? new Promise<void>((resolve) => { pty.onExit(() => resolve()); }) : undefined;
+    this.closeTab(tab.id);
+    if (stopped) await Promise.race([stopped, new Promise((resolve) => setTimeout(resolve, PROGRAM_STOP_MS))]);
+    terminal.spec.openOutside();
+  }
+
   private activeTab(): Tab | undefined {
     return this.scopeTabs().find((tab) => tab.id === this.activeTabId);
   }
@@ -493,16 +545,16 @@ export class LinkPane {
     } catch (error) {
       terminal.exited = true;
       send("agentuse:terminal:output", `Could not start ${spec.command}: ${error instanceof Error ? error.message : String(error)}\r\n`);
-      send("agentuse:terminal:exit", 1);
+      send("agentuse:terminal:exit", spec.title);
       this.pushState();
       return;
     }
     terminal.pty.onData((data) => send("agentuse:terminal:output", data));
-    terminal.pty.onExit(({ exitCode }) => {
+    terminal.pty.onExit(() => {
       terminal.exited = true;
       delete terminal.chat;
       spec.onExit?.();
-      send("agentuse:terminal:exit", exitCode);
+      send("agentuse:terminal:exit", spec.title);
       this.pushState();
     });
   }
@@ -518,7 +570,7 @@ export class LinkPane {
     const tab: Tab = { id: this.nextTabId++, kind: "web", scope: this.scope, pinned: false, typed: false, view, hasPage: false };
     const contents = view.webContents;
     contents.setWindowOpenHandler(({ url, disposition }) => {
-      if (isLinkPaneUrl(url)) this.open(url, { background: disposition === "background-tab" });
+      if (isLinkPaneUrl(url)) this.open(url, disposition === "background-tab" ? { background: true, newTab: true } : {});
       else this.options.openExternal(url);
       return { action: "deny" };
     });
@@ -589,6 +641,12 @@ export class LinkPane {
     contents.on("did-navigate", () => {
       tab.favicon = undefined;
       this.pushState();
+    });
+    contents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
+      if (!isMainFrame || code === LOAD_ABORTED) return;
+      void contents.executeJavaScript(loadFailureScript(url, description)).catch(() => {
+        // The tab closed or moved on to another page first.
+      });
     });
     for (const event of ["page-title-updated", "did-navigate-in-page", "did-start-loading", "did-stop-loading", "did-fail-load"] as const) {
       contents.on(event as "did-start-loading", () => this.pushState());
@@ -686,7 +744,7 @@ export class LinkPane {
       case "openExternal": {
         const terminal = this.activeTab()?.terminal;
         if (terminal) {
-          terminal.spec.openOutside();
+          void this.moveTerminalOutside(this.activeTab()!, terminal);
           break;
         }
         const url = active?.getURL();
@@ -743,7 +801,7 @@ export class LinkPane {
     if (params.linkURL && isLinkPaneUrl(params.linkURL)) {
       const link = params.linkURL;
       items.push(
-        { label: "Open Link in New Tab", click: () => this.open(link) },
+        { label: "Open Link in New Tab", click: () => this.open(link, { newTab: true }) },
         { label: "Open Link in Browser", click: () => this.options.openExternal(link) },
         { label: "Copy Link", click: () => clipboard.writeText(link) },
         { type: "separator" },
