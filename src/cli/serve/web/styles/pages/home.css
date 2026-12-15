@@ -11,6 +11,7 @@
 .page-home .ui-card .loading { padding: 14px 12px; }
 .page-home .ui-card-meta { min-width: 0; }
 .page-home .ui-card a { border-bottom: 0; text-decoration: none; }
+@media (min-width: 721px) { .page-home .no-agents { padding-left: 12px; padding-right: 12px; } }
 .page-home .home-card-foot {
   display: flex;
   align-items: center;
