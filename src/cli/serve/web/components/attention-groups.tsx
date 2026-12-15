@@ -170,7 +170,7 @@ export function BrokenAgentRow(props: { agent: BrokenAgent; actions?: ComponentC
   const latestAt = agent.latest ? agent.latest.updatedAt || agent.latest.createdAt : agent.autoPause?.at;
   const message = agent.autoPause ? agent.autoPause.reason : errorText(agent.latest?.errorMessage);
   const source = agent.latest?.errorCauseSource;
-  const runsHref = `/sessions?${new URLSearchParams({ agent: agent.name, status: 'error', who: 'all' }).toString()}`;
+  const runsHref = `/sessions?${new URLSearchParams({ agent: agent.name, project: agent.project, status: 'error', who: 'all' }).toString()}`;
   const meta = agent.autoPause
     ? `schedule paused itself${latestAt !== undefined ? ` ${formatRelativeTime(latestAt)}` : ''}`
     : `${plural(agent.rows.length, 'run')} failed${latestAt !== undefined ? ` · last ${formatRelativeTime(latestAt)}` : ''}`;
@@ -222,7 +222,7 @@ export function BrokenAgentRow(props: { agent: BrokenAgent; actions?: ComponentC
 export function QuietAgentRow(props: { agent: DeliveryPaceAgent; now: number }) {
   const { agent, now } = props;
   const { pace } = agent;
-  const href = `/sessions?${new URLSearchParams({ agent: agent.name, who: 'all' }).toString()}`;
+  const href = `/sessions?${new URLSearchParams({ agent: agent.name, project: agent.project, who: 'all' }).toString()}`;
   return (
     <div class="attn-row quiet-row">
       <AgentAvatar name={agent.name} />

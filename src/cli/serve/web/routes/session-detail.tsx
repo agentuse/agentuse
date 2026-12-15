@@ -1161,7 +1161,7 @@ export default function SessionDetail() {
   const [requestFailure, setRequestFailure] = useState<ApprovalActionFailure | null>(null);
   // The last decision sent on the current gate, kept until the gate changes so
   // a failed attempt can be retried or its comment reopened without retyping.
-  const [lastDecision, setLastDecision] = useState<{ action: ApprovalDecisionAction; resumeToken: string; comment?: string | undefined; text?: string | undefined } | null>(null);
+  const [lastDecision, setLastDecision] = useState<{ action: ApprovalDecisionAction; resumeToken: string; comment?: string | undefined; text?: string | undefined; agentVersion?: 'latest' | undefined } | null>(null);
   const [nudge, setNudge] = useState(0);
   // Project artifacts this run produced, from the artifact manifest. Refetched as
   // the log grows so newly written artifacts appear without a page reload.
@@ -1969,7 +1969,7 @@ export default function SessionDetail() {
     if (submittingDecision || !currentResumeTokenRef.current) return;
     setSubmittingDecision(action);
     setRequestFailure(null);
-    setLastDecision({ action, resumeToken: currentResumeTokenRef.current, comment, text });
+    setLastDecision({ action, resumeToken: currentResumeTokenRef.current, comment, text, agentVersion });
     setResult({ text: '⋮ submitting decision…', error: false });
     try {
       const decidedResumeToken = currentResumeTokenRef.current;
@@ -2022,7 +2022,7 @@ export default function SessionDetail() {
           return;
         }
       }
-      void submitDecision(lastDecision.action, lastDecision.comment, undefined, lastDecision.text);
+      void submitDecision(lastDecision.action, lastDecision.comment, undefined, lastDecision.text, lastDecision.agentVersion);
     }
     : undefined;
   const agentUpdate = approval?.agentUpdate;

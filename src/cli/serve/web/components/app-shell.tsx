@@ -28,7 +28,7 @@ import { isCloudMode } from '../lib/cloud';
 import { IS_APPLE, goHint } from '../lib/shortcuts';
 import { MachineSwitcher } from './cloud-gate';
 import type { DesktopBrowserPaneState } from './debug-prompt-button';
-import { closeSidePanel, isPanelHref, onCloseSidePanelRequest, onOpenInMainRequest, onSidePanelRequest, openInMain } from '../lib/side-panel';
+import { closeSidePanel, isFixHref, isPanelHref, onCloseSidePanelRequest, onOpenInMainRequest, onSidePanelRequest, openInMain } from '../lib/side-panel';
 import { onPaneToggle, paneAvailable, setPaneState, togglePane } from '../lib/pane';
 import { PaneToggle } from './page-chrome';
 
@@ -173,8 +173,11 @@ export function AppShell({ children }: { children: ComponentChildren }) {
   // A page shown inside the side panel (the Mac pane's tab, or the browser
   // drawer's frame) renders bare, and sends the pages it links to back here.
   const inPanel = location.query.panel === '1';
-  const [sidePanelHref, setSidePanelHref] = useState<string | null>(null);
-  const lastSidePanelHref = useRef<string | null>(null);
+  // Closing the drawer only hides it, so what was typed in it is still there
+  // when it opens again.
+  const [sidePanel, setSidePanel] = useState<{ href: string; load: number } | null>(null);
+  const [sidePanelOpen, setSidePanelOpen] = useState(false);
+  const sidePanelFrame = useRef<HTMLIFrameElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
@@ -300,27 +303,28 @@ export function AppShell({ children }: { children: ComponentChildren }) {
   useEffect(() => {
     if (inPanel) return;
     const unsubscribers = [
-      onSidePanelRequest((href) => setSidePanelHref(href)),
+      onSidePanelRequest((href) => {
+        const shown = sidePanelFrame.current?.contentWindow?.location;
+        const alreadyShown = shown ? `${shown.pathname}${shown.search}` === href : false;
+        setSidePanel((current) => (current && alreadyShown && !isFixHref(href) ? current : { href, load: (current?.load ?? 0) + 1 }));
+        setSidePanelOpen(true);
+      }),
       onOpenInMainRequest((href) => location.route(href)),
       window.agentuseDesktop?.onOpenInDashboard?.((href) => location.route(href)),
     ];
     return () => { for (const unsubscribe of unsubscribers) unsubscribe?.(); };
   }, [inPanel]);
 
-  useEffect(() => {
-    if (sidePanelHref) lastSidePanelHref.current = sidePanelHref;
-  }, [sidePanelHref]);
-
   // The page header's pane toggle: the Mac app's browser pane, or the
-  // reviser drawer in a browser (reopening the last thing it showed).
+  // reviser drawer in a browser.
   useEffect(() => {
     if (inPanel) return;
     if (isDesktop) {
       setPaneState({ available: browserPane.available, open: browserPane.visible });
     } else {
-      setPaneState({ available: Boolean(sidePanelHref ?? lastSidePanelHref.current), open: Boolean(sidePanelHref) });
+      setPaneState({ available: sidePanel !== null, open: sidePanelOpen });
     }
-  }, [inPanel, isDesktop, browserPane.available, browserPane.visible, sidePanelHref]);
+  }, [inPanel, isDesktop, browserPane.available, browserPane.visible, sidePanel, sidePanelOpen]);
 
   useEffect(() => {
     if (inPanel) return;
@@ -329,34 +333,35 @@ export function AppShell({ children }: { children: ComponentChildren }) {
         void window.agentuseDesktop?.toggleBrowserPane?.();
         return;
       }
-      setSidePanelHref((current) => (current ? null : lastSidePanelHref.current));
+      setSidePanelOpen((open) => !open);
     });
   }, [inPanel, isDesktop]);
 
   useEffect(() => {
-    if (!sidePanelHref) return;
+    if (!sidePanelOpen) return;
+    const hide = () => {
+      setSidePanelOpen(false);
+      window.focus();
+    };
     // Read before the menu on top closes itself, so one Esc never closes both.
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !escapeIsTaken(event)) setSidePanelHref(null); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !escapeIsTaken(event)) hide(); };
     window.addEventListener('keydown', onKey, true);
-    const unsubscribe = onCloseSidePanelRequest(() => setSidePanelHref(null));
+    const unsubscribe = onCloseSidePanelRequest(hide);
     return () => {
       window.removeEventListener('keydown', onKey, true);
       unsubscribe();
     };
-  }, [sidePanelHref]);
+  }, [sidePanelOpen]);
 
   useEffect(() => {
     if (!inPanel || isDesktop) return;
     const onKey = (event: KeyboardEvent) => {
-      // A run's own page uses Esc for Reject, and only the first reviser
-      // screen keeps what was typed, so Esc while typing closes just that one.
-      if (event.key !== 'Escape' || onRunPage || escapeIsTaken(event)) return;
-      const typing = event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement;
-      if (!typing || pathname === '/revise') closeSidePanel();
+      // A run's own page uses Esc for Reject.
+      if (event.key === 'Escape' && !onRunPage && !escapeIsTaken(event)) closeSidePanel();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [inPanel, isDesktop, onRunPage, pathname]);
+  }, [inPanel, isDesktop, onRunPage]);
 
   useEffect(() => {
     if (!inPanel) return;
@@ -486,7 +491,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
       data-tabbar={isMobile && !onRunPage ? 'on' : 'off'}
       data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'}
       data-drawer-open={drawerOpen ? 'true' : 'false'}
-      data-pane-open={sidePanelHref ? 'true' : 'false'}
+      data-pane-open={sidePanelOpen ? 'true' : 'false'}
       data-native-pane-open={isDesktop && browserPane.visible ? 'true' : 'false'}
       style={{ '--app-sidebar-width': `${sidebarWidth}px` }}
     >
@@ -628,13 +633,13 @@ export function AppShell({ children }: { children: ComponentChildren }) {
         </nav>
       )}
 
-      {sidePanelHref && (
-        <aside class="side-panel" aria-label="Side pane">
+      {sidePanel && (
+        <aside class="side-panel" aria-label="Side pane" hidden={!sidePanelOpen}>
           <div class="side-panel-head">
             <span class="side-panel-tab is-active"><span class="side-panel-tab-dot" aria-hidden="true" />Revise</span>
-            <button type="button" class="toolbar-button" aria-label="Close reviser" title="Close (Esc)" onClick={() => setSidePanelHref(null)}>×</button>
+            <button type="button" class="toolbar-button" aria-label="Close reviser" title="Close (Esc)" onClick={() => setSidePanelOpen(false)}>×</button>
           </div>
-          <iframe class="side-panel-frame" src={sidePanelHref} title="Reviser" />
+          <iframe key={sidePanel.load} ref={sidePanelFrame} class="side-panel-frame" src={sidePanel.href} title="Reviser" />
         </aside>
       )}
     </div>

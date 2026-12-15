@@ -101,6 +101,8 @@
 .session-page .session-well { grid-template-columns: minmax(0, 1fr) minmax(260px, 300px); gap: 24px; }
 .session-page .session-main { max-width: 860px; width: 100%; margin: 0 auto; }
 .session-page .session-main > * { margin: 0; }
+/* A row that opens another screen keeps its own shape, not the page's button shape. */
+.session-page.page-approval-detail .link-row { min-height: 52px; padding: 8px 12px; border: 0; }
 .session-page .session-aside { position: sticky; top: calc(var(--topbar-h, 0px) + 58px); }
 
 /* ---------------- the report card ---------------- */

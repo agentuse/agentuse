@@ -1147,10 +1147,15 @@ export default function Home() {
     ...(approvalsError ? [['approvals', approvalsError.message] as [string, string]] : []),
     ...(liveHome.error ? [['sessions', liveHome.error.message] as [string, string]] : []),
     ...(agentHealth.error ? [['agent health', agentHealth.error.message] as [string, string]] : []),
+    ...(undismissedFailures.error ? [['failed sessions', undismissedFailures.error.message] as [string, string]] : []),
+    ...(schedules.error ? [['schedules', schedules.error.message] as [string, string]] : []),
+    ...(changesetReviews.error ? [['change reviews', changesetReviews.error.message] as [string, string]] : []),
     ...((changesetReviews.data?.errors.length ?? 0) > 0 ? [['some change reviews', changesetReviews.data!.errors.join('; ')] as [string, string]] : []),
   ];
+  const attentionLoaded = primaryReady && agentHealth.data !== null && undismissedFailures.data !== null && schedules.data !== null
+    && (changesetProjectIds.length === 0 || changesetReviews.data !== null);
   const check: HomeCheck = failures.length > 0 ? 'failed'
-    : !primaryReady || agentHealth.data === null ? 'checking'
+    : !attentionLoaded ? 'checking'
       : 'ready';
 
   const runs24h = operationalSessions.length;

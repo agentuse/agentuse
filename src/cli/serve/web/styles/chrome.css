@@ -424,6 +424,7 @@ main[tabindex="-1"]:focus,
   box-shadow: 0 1px 2px rgba(26, 26, 24, 0.04), 0 12px 32px rgba(26, 26, 24, 0.06);
   animation: side-panel-in 180ms ease-out both;
 }
+.side-panel[hidden] { display: none; }
 .side-panel-head {
   display: flex;
   align-items: center;

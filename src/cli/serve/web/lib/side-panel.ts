@@ -63,6 +63,11 @@ export function revisePanelHref(request: ReviseRequest): string {
   return `/revise?${query.toString()}`;
 }
 
+/** A fix starts the reviser by itself, so it always opens fresh. */
+export function isFixHref(href: string): boolean {
+  return new URL(href, 'https://agentuse.local').searchParams.get('fix') === '1';
+}
+
 export function openSidePanel(href: string): void {
   const target = withPanelQuery(href);
   const desktop = window.agentuseDesktop;
