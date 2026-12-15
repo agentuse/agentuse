@@ -203,8 +203,15 @@ function browser(args: string[]): Promise<string> {
   });
 }
 
+/** What the card shows now. `open` can return before the host script has run, so a page just opened gets a moment. */
 async function snapshot(): Promise<CardSnapshot> {
-  return JSON.parse(JSON.parse(await browser(['eval', 'window.cardSnapshot()'])) as string) as CardSnapshot;
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const seen = JSON.parse(await browser(['eval', "window.cardSnapshot ? window.cardSnapshot() : ''"])) as string;
+    if (seen) return JSON.parse(seen) as CardSnapshot;
+    if (Date.now() > deadline) throw new Error('The card host page did not start within 10 seconds');
+    await Bun.sleep(150);
+  }
 }
 
 /** Waits for the card to meet the expectation, since it redraws after each answer from the app. */
