@@ -87,7 +87,7 @@
 
 /* ---------------- keyboard ---------------- */
 /* j and k focus the link a row opens with; the whole row shows it. */
-.app-shell :is(.agents-row, .sched-row, .pending-agent-group):has(> a.pending-row:focus, :is(a.agents-row-id, a.sched-agent-name):focus) { background: var(--panel-hover); box-shadow: inset 2px 0 0 var(--spot); }
+.app-shell :is(.agents-row, .sched-row, .pending-agent-group, .attn-row):has(> a.pending-row:focus, :is(a.agents-row-id, a.sched-agent-name, a.attn-row-link):focus) { background: var(--panel-hover); box-shadow: inset 2px 0 0 var(--spot); }
 .app-shell main :is(a.agents-row-id, a.sched-agent-name, a.pending-row):focus { outline: 0; }
 .app-shell main :is(a.ui-row, a.attn-run, a.results-row, a.store-row):focus { outline: 0; background: var(--panel-hover); box-shadow: inset 2px 0 0 var(--spot); }
 
