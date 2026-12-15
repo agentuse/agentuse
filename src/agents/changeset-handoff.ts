@@ -24,9 +24,15 @@ export function changesetNeedsCodingAgent(record: Pick<ChangesetRecord, 'status'
   return record.status === 'discarded' && proposal.files.length === 0;
 }
 
+/** A path as one shell argument: plain when it can be, quoted when a space or quote would split it. */
+function shellPath(value: string): string {
+  return /^[\w@%+=:,./-]+$/.test(value) ? value : `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
 export function changesetHandoffPrompt(record: HandoffRecord): string {
   const proposal = record.proposals.at(-1);
   const agentPath = record.target?.path ?? 'the agent';
+  const agentArg = record.target ? shellPath(record.target.path) : '<agent file>';
   const lines = [
     `An AgentUse agent needs a fix that the AgentUse reviser could not make, because the cause is outside the agent's own files.`,
     '',
@@ -43,8 +49,8 @@ export function changesetHandoffPrompt(record: HandoffRecord): string {
     'Please:',
     '1. Confirm the cause from the evidence before changing anything.',
     '2. Fix it with the narrowest change that works, in the project code where it belongs.',
-    `3. Before editing any .agentuse file, load the authoring rules with \`agentuse skills get core --full\` and \`agentuse skills get creator --full\`, and check the file afterwards with \`agentuse doctor ${agentPath}\`.`,
-    `4. Run the agent again to check the fix: agentuse run ${agentPath}`,
+    `3. Before editing any .agentuse file, load the authoring rules with \`agentuse skills get core --full\` and \`agentuse skills get creator --full\`, and check the file afterwards with \`agentuse doctor ${agentArg}\`.`,
+    `4. Run the agent again to check the fix: agentuse run ${agentArg}`,
   );
   return lines.join('\n');
 }

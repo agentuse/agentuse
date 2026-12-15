@@ -248,7 +248,8 @@ export function createReportOutcomeTool(
           ...(rejectionOnly !== undefined && { rejectionOnly }),
           blocker: { kind: blocker.kind, subject: blocker.subject.trim() },
         };
-        return 'Recorded: this run will end marked incomplete. Finish only required bookkeeping and concise non-duplicative context, then stop without another outcome call.';
+        return 'Recorded: this run will end marked incomplete. Finish only required bookkeeping and concise non-duplicative context, then stop without another outcome call.'
+          + (Array.isArray(rawBlocks) && rawBlocks.length > 0 ? ' The blocks were left out: an incomplete run does not show them. Say anything in them the reader still needs in your closing message.' : '');
       }
       if (status === 'idle' && artifacts.length > 0) {
         throw new Error(
