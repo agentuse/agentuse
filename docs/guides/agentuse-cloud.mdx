@@ -70,7 +70,7 @@ Steps that are already done show a ✓ and are skipped.
 ✓  Signed in  you@example.com · MacBook Pro
 ✓  AI  OpenAI (ChatGPT OAuth)
 ✓  Project  ~/.agentuse/projects/my-agents
-✓  Background  starts when you log in
+✓  Background  running now, and starts when you log in
 └  You're set.
 ```
 
@@ -124,7 +124,7 @@ supports MCP. Common places:
 - **Claude** (claude.ai, Desktop, mobile): **Settings → Connectors → Add custom
   connector**.
 - **ChatGPT:** add it as a connector in developer mode.
-- **Claude Code:** `claude mcp add --transport http agentuse https://cloud.agentuse.io/mcp`
+- **Claude Code:** `claude mcp add --scope user --transport http agentuse https://cloud.agentuse.io/mcp`
 - **Cursor, VS Code, and other MCP apps:** add a remote (HTTP) MCP server with
   that address.
 

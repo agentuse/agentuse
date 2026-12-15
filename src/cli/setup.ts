@@ -169,7 +169,7 @@ async function chatGptLogin(browser: boolean): Promise<void> {
     p.log.message(['Sign in to ChatGPT in your browser.', '', chalk.cyan(flow.authorizationUrl)].join('\n'));
     await openBrowser(flow.authorizationUrl);
     const spin = p.spinner();
-    spin.start('Waiting for you to sign in');
+    spin.start(`Waiting for you to sign in ${chalk.dim('(Ctrl-C to stop)')}`);
     try {
       await listener.done;
       spin.stop('Signed in to ChatGPT');
@@ -346,7 +346,7 @@ async function keepRunning(options: SetupOptions): Promise<string | undefined> {
       await new Promise((resolve) => setTimeout(resolve, 500));
       server = findServerForProject();
     }
-    spin.stop(`Background  ${chalk.dim('starts when you log in')}`);
+    spin.stop(`Background  ${chalk.dim('running now, and starts when you log in')}`);
     return server ? serverBaseUrl(server) : undefined;
   } catch (error) {
     spin.stop('Could not start AgentUse in the background', 1);
@@ -380,8 +380,12 @@ export function readyText(
     chalk.bold('You\'re set.'),
     '',
     `Dashboard     ${chalk.cyan(base)}`,
-    `Claude Code   ${chalk.cyan(`claude mcp add --transport http agentuse ${base}/mcp`)}`,
+    '',
+    'Now add it to your AI assistant. Run the line for the one you use:',
+    `Claude Code   ${chalk.cyan(`claude mcp add --scope user --transport http agentuse ${base}/mcp`)}`,
     `Codex         ${chalk.cyan(`codex mcp add agentuse --url ${base}/mcp`)}`,
+    '',
+    'Then go back to a chat where it did a job for you and say: "Use AgentUse to automate this."',
     ...(offerCloud ? ['', chalk.dim(`Use it from Claude or ChatGPT later: ${command} connect`)] : []),
   ].join('\n');
 }
