@@ -46,6 +46,7 @@ describe("run chat", () => {
 
   it("quotes paths in the terminal script", () => {
     const script = terminalLaunchScript("/Users/a/it's here", "/bin/claude", claudeLaunchArgs("c1", "Run's notes", true, "/m.json", "/s.json"));
+    expect(script.split("\n")[1]).toBe('rm -f "$0"');
     expect(script).toContain("cd '/Users/a/it'\\''s here'");
     expect(script).toContain("exec '/bin/claude' '--resume' 'c1' '--mcp-config' '/m.json' '--settings' '/s.json' '--append-system-prompt' 'Run'\\''s notes'");
   });

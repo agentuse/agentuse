@@ -97,13 +97,13 @@ describe("desktop application menus", () => {
     const byLabel = (label: string) => items.find((item) => item.label === label)!;
 
     expect([
-      byLabel("Toggle Browser Pane").accelerator,
+      byLabel("Toggle Side Pane").accelerator,
       byLabel("New Browser Tab").accelerator,
       byLabel("Open Location…").accelerator,
       byLabel("Close Browser Tab").accelerator,
     ]).toEqual(["Command+Shift+B", "Command+T", "Command+L", "Command+W"]);
     expect(byLabel("Close Browser Tab").enabled).toBe(true);
-    for (const label of ["Toggle Browser Pane", "New Browser Tab", "Open Location…", "Close Browser Tab"]) {
+    for (const label of ["Toggle Side Pane", "New Browser Tab", "Open Location…", "Close Browser Tab"]) {
       byLabel(label).click?.({} as never, undefined as never, {} as never);
     }
     expect([toggle, newTab, openLocation, closeTab].map((command) => command.mock.calls.length)).toEqual([1, 1, 1, 1]);

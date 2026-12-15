@@ -82,7 +82,7 @@ export function createViewMenu(commands: ViewCommands, browser: BrowserPaneComma
       { label: "Reload", accelerator: "Command+R", click: commands.reload },
       { type: "separator" },
       { label: "Toggle Sidebar", accelerator: "Command+B", click: commands.toggle },
-      { label: "Toggle Browser Pane", accelerator: "Command+Shift+B", click: browser.toggle },
+      { label: "Toggle Side Pane", accelerator: "Command+Shift+B", click: browser.toggle },
       { type: "separator" },
       { label: "New Browser Tab", accelerator: "Command+T", click: browser.newTab },
       { label: "Open Location…", accelerator: "Command+L", click: browser.openLocation },

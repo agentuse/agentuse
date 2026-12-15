@@ -106,7 +106,7 @@ export function findRunChatAgent(pathValue: string, saved: string | undefined, e
   return installed.find((agent) => agent.id === saved) ?? installed[0];
 }
 
-/** Codex and Pi read the dashboard's key from here, so it never shows in a process list or a file. */
+/** Codex and Pi read the dashboard's key from here, so it never shows in a process list. */
 export const RUN_CHAT_KEY_ENV = "AGENTUSE_RUN_KEY";
 
 /** Moves a file into place in one step, so the app never reads half of it. */
@@ -242,10 +242,12 @@ export function claudeLaunchArgs(chatId: string, instructions: string, resume: b
   return [resume ? "--resume" : "--session-id", chatId, "--mcp-config", mcpConfigFile, "--settings", settingsFile, "--append-system-prompt", instructions];
 }
 
-/** The same chat in the person's own terminal app, with the same tools and instructions. */
+/** The same chat in the person's own terminal app, with the same tools and instructions.
+ *  It can hold the dashboard's key, so the script deletes itself as it starts. */
 export function terminalLaunchScript(cwd: string, programPath: string, args: string[], env: Record<string, string> = {}): string {
   return [
     "#!/bin/sh",
+    'rm -f "$0"',
     `cd ${shellQuote(cwd)} || exit 1`,
     ...Object.entries(env).map(([name, value]) => `export ${name}=${shellQuote(value)}`),
     `exec ${[programPath, ...args].map(shellQuote).join(" ")}`,
