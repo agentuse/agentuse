@@ -145,7 +145,7 @@ export function cronToHuman(expression: string): string {
 
   const formatDays = (dow: string): string => {
     if (dow === "*") return "";
-    if (dow === "1-5") return "Weekdays";
+    if (dow === "1-5" || dow === "1,2,3,4,5") return "Weekdays";
     if (dow === "0,6" || dow === "6,0" || dow === "6,7") return "Weekends";
     const days = dow.split(",").map((d) => {
       const range = d.match(/^(\d)-(\d)$/);

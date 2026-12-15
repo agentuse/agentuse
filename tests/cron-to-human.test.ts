@@ -10,6 +10,7 @@ describe('A schedule in a few words', () => {
 
   it('reads day ranges and lists as days', () => {
     expect(cronToHuman('0 8 * * 1-5')).toBe('Weekdays 8am');
+    expect(cronToHuman('0 8,14 * * 1,2,3,4,5')).toBe('Weekdays 8am, 2pm');
     expect(cronToHuman('0 8 * * 1,3')).toBe('Mon, Wed 8am');
     expect(cronToHuman('0 8 * * 2-4')).toBe('Tue–Thu 8am');
     expect(cronToHuman('0 10 * * 0,6')).toBe('Weekends 10am');
