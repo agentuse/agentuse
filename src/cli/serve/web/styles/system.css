@@ -37,10 +37,10 @@
   }
 
   /* A filter over a list: the same pill as a page's tabs, one size down. */
-  .app-shell .stores-page .store-segs { gap: 6px; margin: 0; }
+  .app-shell .stores-page .store-segs { gap: 4px; margin: 0; }
   .app-shell .stores-page .store-seg {
     height: 26px;
-    padding: 0 10px;
+    padding: 0 8px;
     border: 1px solid var(--line);
     border-radius: 999px;
     background: transparent;
@@ -89,7 +89,7 @@
   .app-shell .page-schedules .sched-agent-text > :first-child { flex: 0 1 auto; }
   .app-shell .page-schedules .sched-agent-text > :not(:first-child) { flex: 1 1 0; }
   .app-shell .page-schedules .sched-expr { display: none; }
-  .app-shell .page-schedules .sched-note { margin-top: -6px; padding: 0 12px 8px 0; border-radius: 0; background: transparent; font-size: 13px; }
+  .app-shell .page-schedules .sched-note { margin-top: -8px; margin-bottom: 6px; padding: 0; border-radius: 0; background: transparent; font-size: 13px; }
   .app-shell .page-schedules .sched-actions .ui-btn { opacity: 0; }
   .app-shell .page-schedules .sched-row:hover .sched-actions .ui-btn,
   .app-shell .page-schedules .sched-row:focus-within .sched-actions .ui-btn { opacity: 1; }
@@ -105,7 +105,7 @@
   /* ---------------- Settings ---------------- */
   /* Flat groups under a grey band, like every list page. */
   .app-shell .settings-page .settings-nav { padding: 0; border: 0; background: transparent; box-shadow: none; }
-  .app-shell .settings-page .settings-nav-item { height: 32px; font-size: var(--font-size-caption); }
+  .app-shell .settings-page .settings-nav-item { height: 32px; min-height: 0; padding-top: 0; padding-bottom: 0; font-size: var(--font-size-caption); }
   .app-shell .settings-page .settings-panel { gap: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
   .app-shell .settings-page .settings-group { margin: 0 0 22px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
   .app-shell .settings-page .settings-group-title {
@@ -124,6 +124,11 @@
   .app-shell .settings-page .settings-row { min-height: 46px; padding-top: 8px; padding-bottom: 8px; }
   .app-shell .settings-page :is(.settings-row-label, .settings-check) { font-size: var(--font-size-caption); }
   .app-shell .settings-page .settings-checks { gap: 6px; }
+}
+@media (min-width: 1101px) {
+  /* Room for the time with its countdown, and for a whole agent name. */
+  .app-shell .sched-table { --sched-columns: 136px minmax(240px, 2fr) minmax(150px, 1fr) 126px minmax(170px, 1fr) 150px; }
+  .app-shell .page-schedules .sched-note { margin-left: calc(12px + 136px + 18px); }
 }
 @media (min-width: 721px) and (hover: none) {
   .app-shell .page-schedules .sched-actions .ui-btn { opacity: 1; }
