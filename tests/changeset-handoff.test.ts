@@ -38,4 +38,9 @@ describe('reviser escape hatch', () => {
     expect(prompt).toContain('agentuse run agents/mail.agentuse');
     expect(prompt).not.toContain('Failed run:');
   });
+
+  it('quotes a path the shell would split', () => {
+    const prompt = changesetHandoffPrompt({ ...record('no-change', 'project'), target: { path: "my agents/leon's mail.agentuse", name: 'mail' } });
+    expect(prompt).toContain("agentuse run 'my agents/leon'\\''s mail.agentuse'");
+  });
 });

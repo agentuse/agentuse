@@ -347,7 +347,7 @@ export const MCP_TOOL_CATALOG = [
   {
     "name": "message_run",
     "title": "Message run",
-    "description": "Send a message to one run, then wait up to two minutes for what it does next. On a run waiting for review it works like Comment: the run redoes the work and asks the person again on the same page. On a finished or failed run it is a follow-up, unless the run already did a step the person approved: then it refuses, because a redo could send that step twice, so suggest a change to the agent for the next run instead. A run that is still working refuses it: wait, then send again. It cannot approve, reject or pick an option; only the person can, on the run page. The run sees it as your message, not the person's.",
+    "description": "Send a message to one run, then wait a short while for what it does next. If the run is still working by then, the message has arrived: do not send it again, check with get_session. On a run waiting for review it works like Comment: the run redoes the work and asks the person again on the same page. On a finished or failed run it is a follow-up, unless the run already did a step the person approved: then it refuses, because a redo could send that step twice, so suggest a change to the agent for the next run instead. A run that is still working refuses it: wait, then send again. It cannot approve, reject or pick an option; only the person can, on the run page. The run sees it as your message, not the person's.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -505,7 +505,7 @@ export const MCP_TOOL_CATALOG = [
   {
     "name": "test_draft",
     "title": "Test draft",
-    "description": "Practice run of a draft or proposed fix: the agent really reasons through its steps, but every tool call (commands, files, MCP, stores) is faked by a mock model and approvals are auto-approved, so nothing on the computer changes. Returns at once; call get_session with the session_id until it finishes, then fix what went wrong and call draft_agent or propose_fix again. A pass means the steps hold together, not that real output will be good. Drafts that start a local MCP server or send keys to one are refused: the user must test those on the review page.",
+    "description": "Test run of a draft or proposed fix: the agent really reasons through its steps, but every tool call (commands, files, MCP, stores) is faked by a mock model and approvals are auto-approved, so nothing on the computer changes. Returns at once; call get_session with the session_id until it finishes, then fix what went wrong and call draft_agent or propose_fix again. A pass means the steps hold together, not that real output will be good. Drafts that start a local MCP server or send keys to one are refused: the user must test those on the review page.",
     "inputSchema": {
       "type": "object",
       "properties": {

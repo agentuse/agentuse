@@ -51,7 +51,7 @@ const FIELD_LABELS: Record<string, string> = {
   skills: 'skills',
   model: 'model',
   mcpServers: 'connected apps',
-  subagents: 'helper agents',
+  subagents: 'subagents',
   learning: 'learning settings',
   store: 'store',
   schedule: 'schedule',

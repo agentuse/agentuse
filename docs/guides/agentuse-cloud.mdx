@@ -134,7 +134,7 @@ which names the app and what it may do:
 | Permission | Lets the app |
 | --- | --- |
 | See your agents and their runs | List projects, agents, and runs, read agent files, and find failed runs. |
-| Draft new agents and fixes, and turn on simple ones when you say yes | Save drafts and fixes, practice-run them with every tool faked, and turn on low-risk ones after you say yes in the chat. |
+| Draft new agents and fixes, and turn on simple ones when you say yes | Save drafts and fixes, test them with every tool faked, and turn on low-risk ones after you say yes in the chat. |
 | Start runs you ask for | Run an existing agent now. Steps that need approval still wait for you. |
 | Read files in your AgentUse projects | Read one text file at a time, with secrets left out. |
 
@@ -155,7 +155,7 @@ connector's prompts.
    their logins, skills, and the models you can run. It reads only the files
    the task needs.
 2. It writes the agent and saves it as a **draft**.
-3. It practice-runs the draft. Every tool is faked by a mock model, so nothing
+3. It does a test run of the draft. Every tool is faked by a mock model, so nothing
    on your computer changes. It then fixes what went wrong.
 4. It sums up what the agent does, when it runs, and what it can touch, and asks
    whether to turn it on.
@@ -188,7 +188,7 @@ review page. No tool approves or rejects a step, or deletes anything. This keeps
 a chat that read a hostile web page from planting an agent that runs commands
 on your computer.
 
-Practice runs are refused when a draft would start a local MCP server, or send
+Test runs are refused when a draft would start a local MCP server, or send
 headers or keys to a remote one, because connecting happens before any tool
 call can be faked. Test those yourself with **Test run** on the review page.
 

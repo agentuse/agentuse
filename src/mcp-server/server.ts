@@ -770,7 +770,7 @@ export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: {
 
   server.registerTool('test_draft', {
     title: 'Test draft',
-    description: 'Practice run of a draft or proposed fix: the agent really reasons through its steps, but every tool call '
+    description: 'Test run of a draft or proposed fix: the agent really reasons through its steps, but every tool call '
       + '(commands, files, MCP, stores) is faked by a mock model and approvals are auto-approved, so nothing on the computer changes. '
       + 'Returns at once; call get_session with the session_id until it finishes, then fix what went wrong and call draft_agent '
       + 'or propose_fix again. A pass means the steps hold together, not that real output will be good. '
@@ -790,7 +790,7 @@ export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: {
     ]);
     const url = sessionLink(testRun.sessionId, roots.get(project));
     return ok(
-      `Practice run started: ${testRun.sessionId}. Check it with get_session.${url ? `\n${url}` : ''}`,
+      `Test run started: ${testRun.sessionId}. Check it with get_session.${url ? `\n${url}` : ''}`,
       { session_id: testRun.sessionId, project, mock: true, url },
     );
   }));

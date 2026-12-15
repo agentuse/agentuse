@@ -172,7 +172,7 @@ item whose feature is absent from the described workflow.
   only place custom keys survive parsing; the agent list shows them as chips
   and exposes them under `.metadata` for filtering. Metadata is an
   annotation, not runtime input (it is not injected into the prompt).
-- Validated before real use: a config check, then a practice run and a review
+- Validated before real use: a config check, then a test run and a review
   of its session log.
 
 ## Goals for Judgment Agents, Procedures for Compliance Agents
@@ -564,7 +564,7 @@ names like `data` instead of `values`):
   opening `---` - a `#` heading OR an HTML `<!-- -->` comment - makes the parser
   (`gray-matter`) miss the frontmatter and fail with `Invalid agent
   configuration: model: Required`. The config check catches this in about a
-  second for free; run it before any token-heavy practice run.
+  second for free; run it before any token-heavy test run.
 
 - **The body IS the prompt; nothing strips comments.** `matter()` splits off
   only the frontmatter; everything after becomes the agent's `instructions`

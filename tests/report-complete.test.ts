@@ -507,3 +507,11 @@ describe('formatOutcomeLine', () => {
     expect(formatOutcomeLine('report_complete', {})).toBeUndefined();
   });
 });
+
+it('tells an incomplete run that its blocks are not shown', async () => {
+  const report = (extra: object) => (createReportOutcomeTool({}) as any).execute({
+    status: 'incomplete', headline: 'Login expired', artifacts: [], blocker: { kind: 'no_access', subject: 'quora.com' }, ...extra,
+  });
+  expect(await report({ blocks: [{ type: 'text', body: 'Three posts are ready' }] })).toContain('blocks were left out');
+  expect(await report({})).not.toContain('blocks were left out');
+});

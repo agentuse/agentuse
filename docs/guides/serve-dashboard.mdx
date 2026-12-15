@@ -16,22 +16,21 @@ your served projects:
 agentuse serve
 ```
 
-Open `http://127.0.0.1:12233`. The Home page streams:
+Open `http://127.0.0.1:12233`. Home is one short list of what needs you:
 
-- agents running now, with recent output tickers
-- sessions waiting for approval
-- failed or verification-failed runs that need review
-- recent outcomes and upcoming schedules
-- deterministic metrics written through `record_metric`
+- approvals waiting on you
+- **Broken**: agents whose newest session failed, or whose schedule paused itself
+- **Gone quiet**: scheduled agents that have not delivered for more than three
+  times their usual gap
 
-Pending approvals show one row per agent, with the newest gate on top. Older
-asks from the same agent sit under **N older asks**, and a red **blocking N runs**
-tag shows how many runs are held up. Gates more than two days old get a
-**reject N older** action.
+Today's sessions follow, grouped by department. Settings can turn on more
+sections, such as coming up and recent activity.
 
-Failed runs from the last 30 days that you have not dismissed are grouped by
-blocker and subject. Each group shows its run count, the newest run's own words,
-and how the blocker was established.
+Waiting approvals show one row per agent, with the newest on top. Older ones
+from the same agent sit under **N older approvals**.
+
+**Fix** on a broken agent opens the reviser, already told what failed. When the
+problem is outside the agent file, it offers to continue in a coding agent.
 
 When the cached npm `latest` version is newer than the installed version, Home
 also shows a dismissible update banner. Its copy action uses the package manager
@@ -46,9 +45,10 @@ the sessions list can show them on request.
 
 ## Review results
 
-Home's **Results** section groups the metrics recorded by each agent over the
-selected time window. Opening an agent row leads to the recent jobs behind
-those metrics. Each agent page also has a **Results** tab with that agent's own
+The **Results** page shows what your agents got done: one line per agent with the
+numbers it recorded through `record_metric`, a bar for each day, and the change
+against the span before. Pick today, 7, 14, or 30 days. Opening a row leads to
+that agent's results. Each agent page also has a **Results** tab with that agent's own
 metric tiles; opening a tile shows the matching records in the metrics store.
 
 Recent jobs and the Sessions page mark finished runs whose result has not been
@@ -56,12 +56,27 @@ opened yet. Opening the run clears that state. Completed, incomplete, and
 failed runs remain distinct, so partial work is not presented as a successful
 report.
 
-Sessions, Agents, Approvals, Schedules, Stores, and Dashboard preferences remain directly
+Sessions, Agents, Results, Approvals, Schedules, Stores, and Dashboard preferences remain directly
 addressable routes. A session page is the durable record for one run: its
 activity, approval gate, tool output, result, metrics, verification verdict,
 and follow-up controls stay together.
 
-Press <kbd>Command</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> on macOS or
+## Ask for a change
+
+A session waiting on you has a box under its work: **What should change?** Type
+the change and press Enter, and the agent redoes the work and asks you again.
+When it comes back, choose whether to keep the change every time. If you do, you
+see the exact rule first, and saving adds it to the agent file.
+
+A finished session has the same box. If a step you approved already ran, the box
+never runs it again: it saves your change for the next session instead.
+
+A session keeps the agent file it started with. If you edit the agent while the
+session waits, its page says what changed, and **Use new version** sends the
+work back to be redone with the new file. A session waiting on a tool approval,
+or on one of its subagents, finishes on the version it started with.
+
+Press <kbd>?</kbd> for every keyboard shortcut. Press <kbd>Command</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> on macOS or
 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> elsewhere to copy a shareable link
 to the current dashboard route. A confirmation appears after the URL is copied.
 
@@ -95,8 +110,7 @@ Dashboard preferences are local to the current Dashboard. In a browser they are
 saved in that browser only; in AgentUse for Mac they are saved in the Dashboard
 on that Mac. They do not change agents or server configuration.
 
-- Home sections and metric tiles can be hidden and reordered
-- Results can use 1, 7, 14, or 30-day windows
+- Home sections can be shown, hidden and reordered
 - Metric tiles can render as a number, bars, or line chart
 - Agents can use cards, tables, metadata columns, grouping, and filters
 - Sessions can use list or feed views and combine status, agent, trigger,

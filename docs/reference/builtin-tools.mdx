@@ -537,6 +537,7 @@ The `report_outcome` tool is always available, no configuration needed. Every ag
 | `status` | `"complete" \| "idle" \| "incomplete"` | Required | How the run ended, judged against the requested objective |
 | `headline` | `string` | Required | One line. Complete: what the run achieved. Idle: what it checked and why nothing was due. Incomplete: the blocker and what a human must fix |
 | `details` | `string` | Optional | Markdown body, only when the headline cannot carry the substance |
+| `blocks` | `Block[]` | Optional | Complete or idle only. Pieces the dashboard draws above the text: `text`, `stats`, `bars`, `items`, `facts`, `timeline`, `callout`, `links`, `copy`, `table`, `diff`. Other places, such as the terminal and Slack, get them as Markdown |
 | `artifacts` | `string[]` | Required | Paths or URLs of substantive deliverables produced or changed in this run. Excludes routine bookkeeping and pre-existing outputs. `[]` for idle runs |
 | `rejectionOnly` | `boolean` | Optional | Incomplete only. `true` when a human rejection is the sole blocker |
 | `blocker` | `{ kind, subject }` | Required when `incomplete` | Why the run stopped. `kind` is one of `missing_tool`, `missing_package`, `bad_input`, `no_access`, `service_down`, `waiting_on_human`, `rejected_by_human`, `other`. `subject` is the one stuck thing as a short exact name (`birdc`, `boto3`, `quora.com`), not a sentence |

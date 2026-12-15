@@ -260,7 +260,7 @@ async function pickAi(interactive: boolean, yes: boolean | undefined, browser: b
   }
   if (!interactive || yes) {
     p.log.warn(step.kind === 'save-env'
-      ? `${step.envVar} is only set in this shell, so the background service won't see it. Run \`${cliCommand()} provider login\`.`
+      ? `${step.envVar} is only set in this shell, so the daemon won't see it. Run \`${cliCommand()} provider login\`.`
       : `No AI is set up to run agents yet. ${addAiLater()}`);
     return;
   }
@@ -334,7 +334,7 @@ async function keepRunning(options: SetupOptions): Promise<string | undefined> {
   if (!resolved.ok) {
     p.log.warn(resolved.reason === 'npx'
       ? 'To keep AgentUse running in the background, install it first with `npm i -g agentuse`, then run `agentuse setup` again.'
-      : `A background service isn't available here. Run \`${cliCommand()} serve\` and leave it open.`);
+      : `AgentUse can't run in the background here. Run \`${cliCommand()} serve\` and leave it open.`);
     return runningUrl;
   }
   const spin = p.spinner();
@@ -349,7 +349,7 @@ async function keepRunning(options: SetupOptions): Promise<string | undefined> {
     spin.stop(`Background  ${chalk.dim('starts when you log in')}`);
     return server ? serverBaseUrl(server) : undefined;
   } catch (error) {
-    spin.stop('Could not start the background service', 1);
+    spin.stop('Could not start AgentUse in the background', 1);
     p.log.warn(`${(error as Error).message}\nRun \`${cliCommand()} serve\` instead. Logs: ${serviceLogPath()}`);
     return runningUrl;
   }
@@ -444,7 +444,7 @@ export function createSetupCommand(): Command {
     .addOption(new Option('--computer-name <name>', 'How this computer is shown in your account').hideHelp(hideCloud))
     .addOption(new Option('--url <url>', 'AgentUse Cloud address').hideHelp(hideCloud))
     .option('-y, --yes', 'Use the defaults without asking')
-    .option('--no-service', 'Do not install the background service')
+    .option('--no-service', 'Do not keep AgentUse running in the background')
     .option('--no-browser', 'Print links instead of opening a browser')
     .option('--web', 'Continue setup in the browser dashboard instead')
     .option('--terminal', 'Set up in the terminal (the default)')

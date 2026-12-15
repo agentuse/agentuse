@@ -7,7 +7,7 @@ line, they are:
 | --- | --- |
 | Current model catalog | `agentuse models` |
 | Config check | `agentuse doctor <file>` |
-| Practice run | `agentuse test <file>` (`--mock` fakes every tool); `agentuse skills get tester` has the workflow |
+| Test run | `agentuse test <file>` (`--mock` fakes every tool); `agentuse skills get tester` has the workflow |
 | Agent list, with metadata chips | `agentuse agents` (`--json` for `.metadata`) |
 | Install a published skill | `agentuse add` |
 | Schedules run | while `agentuse serve` is running |

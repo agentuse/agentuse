@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpToolError, type DaemonClient } from '../src/mcp-server/daemon';
-import { createAgentUseMcpServer } from '../src/mcp-server/server';
+import { createAgentUseMcpServer, MESSAGE_WAIT_MS } from '../src/mcp-server/server';
+import { LOCAL_MCP_TIMEOUT_MS } from '../src/cloud/tunnel';
 import { AUTHORING_RULES_URI, getWorkflowResult, getWorkflowTool, promptsList } from '../src/mcp-server/workflow-text';
 
 // A fake daemon answering the same /api routes `agentuse serve` does, so the
@@ -580,4 +581,8 @@ describe('agentuse MCP server', () => {
     expect(result.isError).toBe(true);
     expect(result.structuredContent?.error).toEqual({ code: 'NO_SERVER', message: 'AgentUse is not running on this computer.' });
   });
+});
+
+it('message_run answers before Cloud gives up on the call, so nobody sends the message twice', () => {
+  expect(MESSAGE_WAIT_MS).toBeLessThanOrEqual(LOCAL_MCP_TIMEOUT_MS - 10_000);
 });

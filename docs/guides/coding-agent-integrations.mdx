@@ -29,9 +29,27 @@ If an app doesn't pick that up, Claude Code has a menu: type `/agentuse`, then
 pick `automate` or `triage` from the menu that opens.
 
 The app checks what your project already has, writes the agent, saves it as a
-draft, and practice-runs it with every tool faked. It gives you a review link.
+draft, and does a test run with every tool faked. It gives you a review link.
 Open it and select **Apply** to turn the agent on, with its schedule if it has
 one. A chat can never turn an agent on by itself.
+
+## Ask a session to change its work
+
+When an agent is waiting for your approval, or has finished, your coding agent
+can ask it for a change with the `message_run` tool. Say what you want, for
+example "tell the digest run to make the subject line shorter".
+
+- A session waiting for you redoes its work and asks you again.
+- A finished session takes the message as a follow-up. If a step you approved
+  already ran, the message is refused, so nothing goes out twice.
+- The tool can never approve, reject, or pick an option. The session page shows
+  who sent the message.
+
+A redo can take longer than the tool waits. The coding agent is then told the
+message arrived and to check back, not to send it again.
+
+In AgentUse for Mac you can start this from the session: see
+[Talk a session over](/guides/macos-desktop#links-and-coding-agent-chats).
 
 ## Work on agent files directly
 
