@@ -218,3 +218,10 @@ dialog.shortcuts-dialog .dialog-head .title::before { content: none; }
 @media (max-width: 640px) {
   .app-shell .page-schedules .sched-note { margin-top: 4px; margin-bottom: 10px; }
 }
+
+/* Pages underline their links, and that line replaced the bottom edge of a
+   button or tab that is a link. */
+.app-shell .page-tabs a.page-tab { border-bottom: 1px solid var(--line); }
+.app-shell .page-tabs a.page-tab.is-active { border-bottom-color: var(--panel-hover); }
+.app-shell a.ui-btn { border-bottom: 1px solid var(--line-strong); }
+.app-shell a.ui-btn:is(.is-spot, .is-ghost) { border-bottom-color: transparent; }
