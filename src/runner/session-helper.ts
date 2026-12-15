@@ -78,7 +78,7 @@ export async function createSessionAndMessage(params: CreateSessionParams): Prom
   // Extract agent ID from file path (relative to stateRoot, the agent's own
   // project) so the ID is stable regardless of which cwd ran the agent.
   const agentId = computeAgentId(agentFilePath, projectContext.stateRoot, agent.name);
-  const snapshot = !isSubAgent && agentFilePath ? agentSnapshotOf(agent) : undefined;
+  const snapshot = agentFilePath ? agentSnapshotOf(agent) : undefined;
 
   const sessionID = await sessionManager.createSession({
     ...(sessionId ? { id: sessionId } : {}),

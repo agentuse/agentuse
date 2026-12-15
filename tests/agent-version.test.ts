@@ -33,7 +33,7 @@ afterEach(async () => {
   while (cleanups.length) await cleanups.pop()!();
 });
 
-async function startedRun() {
+async function startedRun(isSubAgent = false) {
   const root = await mkdtemp(join(tmpdir(), 'agentuse-agent-version-'));
   const oldXdg = process.env.XDG_DATA_HOME;
   process.env.XDG_DATA_HOME = join(root, 'state');
@@ -55,6 +55,7 @@ async function startedRun() {
     task: agent.instructions,
     projectContext: { projectRoot: root, stateRoot: root, cwd: root },
     version: 'test',
+    ...(isSubAgent && { isSubAgent }),
   });
   const found = await manager.findSession(sessionID);
   return { root, path, manager, sessionID, session: found!.session };
@@ -65,6 +66,12 @@ describe('agent version a resumed run uses', () => {
     const { session } = await startedRun();
     expect(session.agent.snapshot?.content).toBe(V1);
     expect(session.agent.snapshot?.hash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('saves it for a subagent too, since it pauses and resumes the same way', async () => {
+    const { path, session } = await startedRun(true);
+    await writeFile(path, V2);
+    expect((await loadAgentForSession(session)).agent.instructions).toBe('Write the weekly newsletter.');
   });
 
   it('keeps the saved copy for everything by default, judge rules included', async () => {
