@@ -748,10 +748,10 @@ main[tabindex="-1"]:focus,
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 36px;
+  min-height: 38px;
   padding: 4px 12px;
   border-radius: var(--radius);
-  background: var(--panel);
+  background: var(--panel-hover);
 }
 .ui-card-title {
   display: inline-flex;
@@ -784,9 +784,10 @@ a.ui-row:hover, button.ui-row:hover, .ui-row.is-clickable:hover { background: va
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 38px;
   padding: 8px 12px;
   border-radius: var(--radius);
-  background: var(--panel);
+  background: var(--panel-hover);
   color: var(--ink);
   font-size: var(--font-size-caption);
   font-weight: var(--weight-medium);

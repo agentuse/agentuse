@@ -71,7 +71,15 @@ export function formatRelativeTime(value?: number, now: number = Date.now()): st
   if (hr < 24) return `${hr}h ago`;
   const day = Math.round(hr / 24);
   if (day < 7) return `${day}d ago`;
-  return new Date(value).toLocaleDateString();
+  const date = new Date(value);
+  const sameYear = date.getFullYear() === new Date(now).getFullYear();
+  return date.toLocaleDateString([], { month: 'short', day: 'numeric', ...(!sameYear && { year: 'numeric' }) });
+}
+
+/** The time column of a list row: the relative time without "ago" ("8h", "4d",
+ *  "Dec 7"), so every row on every page reads the same. Sentences keep "ago". */
+export function formatRowTime(value?: number, now: number = Date.now()): string {
+  return formatRelativeTime(value, now).replace(' ago', '').replace('just now', 'now');
 }
 
 /**

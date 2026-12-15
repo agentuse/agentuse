@@ -5,7 +5,7 @@ import type { AgentRow, ApprovalRow, SessionRow } from '../lib/api';
 import { fetchAgents, fetchSessions } from '../lib/api';
 import { useGlobalApprovals } from '../hooks/use-global-approvals';
 import { useTheme } from '../hooks/use-theme';
-import { displayAgentName, formatRelativeTime, isRunningStatus } from '../lib/format';
+import { displayAgentName, formatRowTime, isRunningStatus } from '../lib/format';
 import { Loading } from './loading';
 import { agentDetailHref } from '../lib/links';
 
@@ -169,7 +169,7 @@ function sessionItem(row: SessionRow, group: 'Recent' | 'Sessions'): PaletteItem
     group,
     title: name,
     desc: row.status,
-    meta: isRunningStatus(row.status) ? 'now' : formatRelativeTime(row.updatedAt).replace(' ago', ''),
+    meta: isRunningStatus(row.status) ? 'now' : formatRowTime(row.updatedAt),
     search: `${row.sessionId} ${row.status} ${name}`,
     href: sessionHref(row),
   };

@@ -207,7 +207,14 @@ a, button, select, summary, label, input, textarea,
   flex-direction: column;
   align-items: flex-end;
   gap: 10px;
+  padding: 12px 0 12px 16px;
+  opacity: 0;
+  transition: opacity 140ms ease;
 }
+/* The ticks sat on top of each row's menu button and read as stray marks, so
+   the rail waits at the edge until the pointer or the keyboard reaches it. */
+.group-rail:hover,
+.group-rail:focus-within { opacity: 1; }
 .group-rail-item {
   display: flex;
   align-items: center;

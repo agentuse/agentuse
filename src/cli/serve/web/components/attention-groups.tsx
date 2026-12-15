@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import type { AgentHealth, ApprovalRow, AutoPausedSchedule, DeliveryPaceAgent, SessionRow } from '../lib/api';
 import { blockerGroupKey, isBlockerKind, isHumanBlocker, BLOCKER_LABELS } from '../../../../session/blocker';
 import { failureLabel } from '../../../../session/failure-label';
-import { displayAgentName, errorText, formatApprovalTime, formatRelativeTime, plural } from '../lib/format';
+import { displayAgentName, errorText, formatApprovalTime, formatRelativeTime, formatRowTime, plural } from '../lib/format';
 import { sessionDestinationHref } from '../lib/links';
 import { PendingApprovalRow, waitingSince, type AgentGroup } from './pending-approval-card';
 import { openRevisePanel } from '../lib/side-panel';
@@ -181,7 +181,7 @@ export function BrokenAgentRow(props: { agent: BrokenAgent; actions?: ComponentC
         <div class="attn-row-head">
           <span class="attn-row-name">{agent.name}</span>
           <StatusPill tone="failed">{agent.autoPause ? 'Paused' : 'Failing'}</StatusPill>
-          {latestAt !== undefined && <span class="attn-row-time" title={formatApprovalTime(latestAt)}>{formatRelativeTime(latestAt)}</span>}
+          {latestAt !== undefined && <span class="attn-row-time" title={formatApprovalTime(latestAt)}>{formatRowTime(latestAt)}</span>}
         </div>
         <div class="attn-row-meta">{meta}{agent.label && <> · {agent.label}</>}</div>
         {message && (
@@ -229,7 +229,7 @@ export function QuietAgentRow(props: { agent: DeliveryPaceAgent; now: number }) 
         <div class="attn-row-head">
           <span class="attn-row-name">{agent.name}</span>
           <StatusPill tone="quiet">Gone quiet</StatusPill>
-          <span class="attn-row-time" title={formatApprovalTime(pace.lastDeliveredAt)}>{formatRelativeTime(pace.lastDeliveredAt, now)}</span>
+          <span class="attn-row-time" title={formatApprovalTime(pace.lastDeliveredAt)}>{formatRowTime(pace.lastDeliveredAt, now)}</span>
         </div>
         <div class="attn-row-meta">usually every {formatGap(pace.usualGapMs)} · last delivered {formatRelativeTime(pace.lastDeliveredAt, now)}</div>
         <div class="attn-row-text">

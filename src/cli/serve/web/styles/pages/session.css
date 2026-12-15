@@ -48,6 +48,9 @@
 .session-page .page-head .session-bar-action,
 .session-page .session-tabs-pinned .session-bar-action { height: 30px; min-height: 0; padding: 0 10px; border-radius: var(--radius); font-size: var(--font-size-caption); box-shadow: none; }
 /* Inside the approvals inbox the list beside it is the way back and the queue. */
+/* Flush with the bottom edge: a gap under the pinned bar let the text behind
+   it show through as a stray word. */
+.session-page .log-actions { bottom: 0; }
 .session-page.is-panel .page-head-back,
 .session-page.is-panel .session-band-queue { display: none; }
 .page-approval-detail.session-page .session-revise {

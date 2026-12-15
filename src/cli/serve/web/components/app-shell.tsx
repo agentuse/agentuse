@@ -22,7 +22,7 @@ import { useGlobalApprovals } from '../hooks/use-global-approvals';
 import { useMediaQuery } from '../hooks/use-media-query';
 import { PHONE_QUERY } from '../hooks/use-is-phone';
 import { useShellSessions } from '../hooks/use-shell-sessions';
-import { displayAgentName, formatRelativeTime, isRunningStatus, runTone } from '../lib/format';
+import { displayAgentName, formatRowTime, isRunningStatus, runTone } from '../lib/format';
 import { WORDMARK_SVG } from '../../brand';
 import { isCloudMode } from '../lib/cloud';
 import { MachineSwitcher } from './cloud-gate';
@@ -538,7 +538,7 @@ export function AppShell({ children }: { children: ComponentChildren }) {
               >
                 <span class={`sidebar-recent-dot tone-${runTone(session.status)}`} aria-hidden="true" />
                 <span class="sidebar-recent-name">{displayAgentName(session.agent.name, session.agent.filePath, session.agent.id)}</span>
-                <span class="sidebar-recent-time">{isRunningStatus(session.status) ? 'now' : formatRelativeTime(session.updatedAt).replace(' ago', '')}</span>
+                <span class="sidebar-recent-time">{isRunningStatus(session.status) ? 'now' : formatRowTime(session.updatedAt)}</span>
               </a>
             ))}
           </nav>

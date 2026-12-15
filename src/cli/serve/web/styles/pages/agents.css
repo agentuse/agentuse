@@ -223,6 +223,9 @@
 /* The folder band above a row already says where its file lives. */
 .agents-page:not([data-size="narrow"]) .agents-list .agents-row { min-height: 38px; padding-top: 2px; padding-bottom: 2px; }
 .agents-page:not([data-size="narrow"]) .agents-list .agents-folder-group .agents-row-path { display: none; }
+.agents-page:not([data-size="narrow"]) .agents-list .agents-row-text { flex-direction: row; align-items: baseline; gap: 10px; }
+.agents-page:not([data-size="narrow"]) .agents-list .agents-row-name { flex: 0 1 auto; }
+.agents-page:not([data-size="narrow"]) .agents-list .agents-row-path { flex: 1 1 0; }
 .agents-page .agents-row-when-icon { display: none; }
 .agents-page .agents-row-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .agents-page .agents-row-name { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--ink); font-size: var(--font-size-caption); font-weight: var(--weight-medium); line-height: 20px; }

@@ -22,7 +22,7 @@ import { approvalHref, groupPendingByAgent, PendingChangesetRow, pendingNewestFi
 import { ApprovalAgentGroup, BrokenAgentRow, brokenAgentsNow, QuietAgentRow, quietAgentsNow, waitingRunsByAgent, type BrokenAgent } from '../components/attention-groups';
 import { openAgentPalette } from '../components/agent-palette';
 import { AgentAvatar, Card, CtaButton, LinkRow, ListLabel, PageHead, PageTabs, PageWell, RowList, StatusPill, ToneIcon, type PageTab, type Tone } from '../components/page-chrome';
-import { displayAgentName, errorText, formatApprovalTime, formatRelativeTime, displayStatusLabel, plural, runTone, type RunTone } from '../lib/format';
+import { displayAgentName, errorText, formatApprovalTime, formatRelativeTime, formatRowTime, displayStatusLabel, plural, runTone, type RunTone } from '../lib/format';
 import { pageTitle } from '../lib/brand';
 import { term, termTitle } from '../lib/terms';
 import { isIncompleteOutcome } from '../../../../session/status';
@@ -162,7 +162,7 @@ export function CodingAgents(props: { chats: RunChatSummary[]; agents: CodingAge
                 : <div class="now-desc" title={`${row.item.client} last did: ${row.item.action}`}>{row.item.client}: {row.item.action}</div>
             )}
           </div>
-          <span class="now-time" title={formatApprovalTime(row.at)}>{formatRelativeTime(row.at)}</span>
+          <span class="now-time" title={formatApprovalTime(row.at)}>{formatRowTime(row.at)}</span>
           {row.kind === 'activity' && (
             <button
               type="button"
