@@ -472,7 +472,7 @@ export function buildSessionFixtures(): SessionFixture[] {
         currentResumeToken: RESUME_TOKEN,
         expiresAt: Date.now() + 3 * 60 * MINUTE,
         suspendedAt: Date.now() - 12 * MINUTE,
-        agentUpdate: { changes: ['the instructions', 'judge rules'] },
+        agentUpdate: { changes: ['the instructions', 'judge rules'], version: 'fixture' },
       }),
       logs: [
         ...warmup(25 * MINUTE),
@@ -489,7 +489,7 @@ export function buildSessionFixtures(): SessionFixture[] {
         // A file path makes the ended run continuable, which is where the
         // notice sits. The learnings panel's fetch for it fails quietly.
         agent: { ...agent('weekly-digest', 'Weekly Digest', 'Collects the week\'s notable changes and drafts one digest post.'), filePath: '/fixtures/agents/weekly-digest.agentuse' },
-        agentUpdate: { changes: ['the instructions'] },
+        agentUpdate: { changes: ['the instructions'], version: 'fixture' },
         timing: { running: false, calculatedAt: Date.now(), wallMs: 4 * MINUTE, activeMs: 4 * MINUTE, approvalMs: 0, approvalCount: 0 },
       }),
       logs: [

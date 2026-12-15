@@ -542,7 +542,7 @@ describe('every-time rule route', () => {
       }), { method: 'POST', path: '/sessions/session-1/agent-rule', body: { instruction: 'Shorter subject lines.' } });
 
       expect(result.response.status).toBe(200);
-      expect(result.json).toEqual({ success: true, changed: true });
+      expect(result.json).toEqual({ success: true, changed: true, version: expect.stringMatching(/^[0-9a-f]{64}$/) });
       const source = readFileSync(filePath, 'utf-8');
       expect(source.startsWith('---\nmodel: anthropic:claude-sonnet-5\n---\n\nWrite the digest.')).toBe(true);
       expect(source).toContain('- [tip] Shorter subject lines.');

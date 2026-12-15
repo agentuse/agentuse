@@ -7,6 +7,7 @@ import { SessionManager } from '../src/session';
 import { parseAgent, type ParsedAgent } from '../src/parser';
 import { createSessionAndMessage } from '../src/runner/session-helper';
 import {
+  agentSourceHash,
   agentUpdateFor,
   describeAgentChange,
   loadAgentForSession,
@@ -94,7 +95,7 @@ describe('agent version a resumed run uses', () => {
   it('tells the card what changed since the run started', async () => {
     const { path, session } = await startedRun();
     await writeFile(path, V2);
-    expect(await agentUpdateFor(session.agent)).toEqual({ changes: ['the instructions', 'judge rules'] });
+    expect(await agentUpdateFor(session.agent)).toEqual({ changes: ['the instructions', 'judge rules'], version: agentSourceHash(V2) });
   });
 
   it('reads the live file for older runs that saved no copy', async () => {

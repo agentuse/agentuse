@@ -2026,12 +2026,16 @@ export default function SessionDetail() {
     }
     : undefined;
   const agentUpdate = approval?.agentUpdate;
-  const agentUpdateKey = agentUpdate ? agentUpdate.changes.join('|') : null;
-  const showAgentUpdate = Boolean(agentUpdate && agentUpdateKey !== keptAgentVersion);
+  const showAgentUpdate = Boolean(agentUpdate && agentUpdate.version !== keptAgentVersion);
+  // Only an ordinary gate of this run can be answered "redo it with the new
+  // version": a tool approval takes no comment, and a helper agent's gate is
+  // answered by the helper, not by the run whose file changed.
+  const canSwitchVersion = approval?.approvalKind !== 'tool_approval' && !approval?.originAgent;
   const agentUpdateNotice = (mode: 'waiting' | 'ended') => agentUpdate && showAgentUpdate ? (
     <AgentUpdateNotice
       changes={agentUpdate.changes}
       mode={mode}
+      canSwitch={canSwitchVersion}
       followUpVersion={followUpVersion}
       busy={mode === 'waiting' ? submittingDecision !== null : submittingContinue}
       onUseNew={() => {
@@ -2040,7 +2044,7 @@ export default function SessionDetail() {
       }}
       onKeepOld={() => {
         setFollowUpVersion('saved');
-        if (mode === 'waiting') setKeptAgentVersion(agentUpdateKey);
+        if (mode === 'waiting') setKeptAgentVersion(agentUpdate.version);
       }}
     />
   ) : null;
@@ -2060,7 +2064,9 @@ export default function SessionDetail() {
   };
   const saveRule = async (rule: string) => {
     const project = projectId ?? approval?.project;
-    await addSessionAgentRule(sessionId, token, { instruction: rule, ...(project && { project }) });
+    const { version } = await addSessionAgentRule(sessionId, token, { instruction: rule, ...(project && { project }) });
+    // The person just made this edit, so the page does not announce it to them.
+    if (!agentUpdate) setKeptAgentVersion(version);
   };
   // After a person's change lands, ask whether the agent should do it every
   // time. A coding agent's message, the judge and the runtime never count.
@@ -2108,7 +2114,7 @@ export default function SessionDetail() {
     // token: the /continue endpoint is authorized by the view token (absent on
     // local daemons) and a completed session never carries a currentResumeToken.
     // Gating on it here made "Resume session" silently no-op on local daemons.
-    if (submittingContinue || !continueActionable) return;
+    if (submittingContinue || !continueActionable) return false;
     setSubmittingContinue(true);
     setResult({ text: '⋮ continuing session…', error: false });
     try {
@@ -2124,9 +2130,11 @@ export default function SessionDetail() {
       if (resolvedProject) {
         globalApprovals.restoreAttentionSession({ project: resolvedProject, sessionId });
       }
+      return true;
     } catch (err) {
       setResult({ text: (err as Error).message || String(err), error: true });
       setSubmittingContinue(false);
+      return false;
     }
   }, [sessionId, token, projectId, approval?.project, submittingContinue, continueActionable, globalApprovals, followUpVersion]);
 
@@ -2764,7 +2772,7 @@ export default function SessionDetail() {
         {(approval?.chat || approval?.codingAgents?.length) && !(actionable && gateTakesChanges) && !continueActionable && (
           <div class="run-chat-standalone"><RunCodingAgents chat={approval.chat} agents={approval.codingAgents} onOpen={openChat} /></div>
         )}
-        {continueActionable && <div class="agent-update-standalone">{agentUpdateNotice('ended')}</div>}
+        {continueActionable && !alreadyActed && <div class="agent-update-standalone">{agentUpdateNotice('ended')}</div>}
         {continueActionable && (
           <div class="run-change">
             {sentFollowUp && canRememberLearning && !nextRunChange && (
@@ -2800,8 +2808,10 @@ export default function SessionDetail() {
                     setNextRunChange(text);
                     return;
                   }
-                  setSentFollowUp(text);
-                  void submitContinue(text);
+                  return submitContinue(text).then((landed) => {
+                    if (landed) setSentFollowUp(text);
+                    return landed;
+                  });
                 }}
               />
             )}

@@ -90,12 +90,14 @@ async function readLiveSource(filePath: string): Promise<string | undefined> {
  */
 export async function agentUpdateFor(
   agent: Pick<SessionInfo['agent'], 'filePath' | 'snapshot'>,
-): Promise<{ changes: string[] } | undefined> {
+): Promise<{ changes: string[]; version: string } | undefined> {
   if (!agent.snapshot || !agent.filePath) return undefined;
   const live = await readLiveSource(agent.filePath);
-  if (live === undefined || agentSourceHash(live) === agent.snapshot.hash) return undefined;
+  if (live === undefined) return undefined;
+  const version = agentSourceHash(live);
+  if (version === agent.snapshot.hash) return undefined;
   const changes = describeAgentChange(agent.snapshot.content, live);
-  return { changes: changes.length > 0 ? changes : ['formatting'] };
+  return { changes: changes.length > 0 ? changes : ['formatting'], version };
 }
 
 /**

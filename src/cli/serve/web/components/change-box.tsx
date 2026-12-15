@@ -4,6 +4,11 @@ import { noAutofill } from '../lib/form';
 import type { CodingAgentActivity, RunChatStatus } from '../../types';
 import { RunChatButton, RunCodingAgents, runChatClient, useRunChatAgentName } from './run-chat-status';
 
+function fitHeight(field: HTMLTextAreaElement): void {
+  field.style.height = '';
+  if (field.value) field.style.height = `${field.scrollHeight}px`;
+}
+
 /** The one box on a run's card: "What should change?". Enter sends, Shift+Enter
  *  adds a line. What a message does depends on the card, so the parent decides. */
 export function ChangeBox(props: {
@@ -12,7 +17,8 @@ export function ChangeBox(props: {
   disabled?: boolean;
   busy?: boolean;
   inputRef?: Ref<HTMLTextAreaElement>;
-  onSend: (text: string) => void;
+  /** A send that can fail resolves false, and the words go back in the box. */
+  onSend: (text: string) => void | Promise<boolean>;
   /** Offered beside the box, for talking the change over before sending it.
    *  A failure shows under the button, where the person is looking. */
   onOpenChat?: (() => Promise<void>) | undefined;
@@ -32,9 +38,14 @@ export function ChangeBox(props: {
       field.focus();
       return;
     }
-    props.onSend(text);
+    const sent = props.onSend(text);
     field.value = '';
-    field.style.height = '';
+    fitHeight(field);
+    void sent?.then((landed) => {
+      if (landed || field.value) return;
+      field.value = text;
+      fitHeight(field);
+    });
   };
   const box = (
     <form
@@ -53,9 +64,7 @@ export function ChangeBox(props: {
         disabled={props.disabled}
         {...noAutofill}
         onInput={(event) => {
-          const field = event.currentTarget;
-          field.style.height = '';
-          field.style.height = `${field.scrollHeight}px`;
+          fitHeight(event.currentTarget);
         }}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;

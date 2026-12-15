@@ -480,7 +480,7 @@ export function addSessionLearning(sessionId: string, token: string | undefined,
 export function addSessionAgentRule(sessionId: string, token: string | undefined, body: {
   instruction: string;
   project?: string;
-}): Promise<{ success: true; changed: boolean }> {
+}): Promise<{ success: true; changed: boolean; version: string }> {
   return postJson(withToken(`/sessions/${encodeURIComponent(sessionId)}/agent-rule`, token), body);
 }
 

@@ -1,6 +1,7 @@
 import { LearningStore, addPermanentRule, effectiveCap, saveManualLearning } from "../../../learning";
 import type { LearningConfig } from "../../../learning";
 import { parseAgent } from "../../../parser";
+import { agentSourceHash } from "../../../runner/agent-version";
 import { toErrorMessage } from "../../../utils/error-message.js";
 import { resolveProjectContext } from "../../../utils/project";
 import { isOperatorRequest } from "../auth";
@@ -9,6 +10,7 @@ import { learningListPayload, sessionTidyTarget } from "../learnings-payload";
 import type { Project } from "../project";
 import { buildRunTranscript, sessionLearningTargetAgent } from "../session-lists";
 import { WorkerApprovalInfoResult } from "../session-types";
+import { readFile } from "fs/promises";
 import { dirname } from "path";
 import type { ServeContext, ServeRequest } from "../context";
 
@@ -186,7 +188,8 @@ export async function sessionLearningRoutes(ctx: ServeContext, rq: ServeRequest)
           return;
         }
         const { changed } = await addPermanentRule(targetAgent.filePath, instruction);
-        sendJSON(res, 200, { success: true, changed });
+        const version = agentSourceHash(await readFile(targetAgent.filePath, 'utf-8'));
+        sendJSON(res, 200, { success: true, changed, version });
       } catch (err) {
         if (sendRequestParseError(res, err)) return;
         sendError(res, 400, "INVALID_REQUEST", toErrorMessage(err));

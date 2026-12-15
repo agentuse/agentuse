@@ -490,7 +490,11 @@ export interface ApprovalPageInfo {
   /** The agent file changed after this run saved its copy. Computed on every
    *  read, outside the approval-info cache, since the file can change while the
    *  session does not. */
-  agentUpdate?: { changes: string[] };
+  agentUpdate?: {
+    changes: string[];
+    /** Hash of the file as it is now, so a later edit reads as a new change. */
+    version: string;
+  };
   summary?: string;
   draft?: string;
   changes?: ApprovalChange[];
