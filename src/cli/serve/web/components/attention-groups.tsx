@@ -179,7 +179,8 @@ export function BrokenAgentRow(props: { agent: BrokenAgent; actions?: ComponentC
       <AgentAvatar name={agent.name} />
       <div class="attn-row-body">
         <div class="attn-row-head">
-          <span class="attn-row-name">{agent.name}</span>
+          {/* The name is the row's link: it stretches over the row, under its buttons. */}
+          <a class="attn-row-name attn-row-open" href={agent.latest ? sessionDestinationHref(agent.latest) : runsHref}>{agent.name}</a>
           <StatusPill tone="failed">{agent.autoPause ? 'Paused' : 'Failing'}</StatusPill>
           {latestAt !== undefined && <span class="attn-row-time" title={formatApprovalTime(latestAt)}>{formatRowTime(latestAt)}</span>}
         </div>
@@ -227,7 +228,7 @@ export function QuietAgentRow(props: { agent: DeliveryPaceAgent; now: number }) 
       <AgentAvatar name={agent.name} />
       <div class="attn-row-body">
         <div class="attn-row-head">
-          <span class="attn-row-name">{agent.name}</span>
+          <a class="attn-row-name attn-row-open" href={href}>{agent.name}</a>
           <StatusPill tone="quiet">Gone quiet</StatusPill>
           <span class="attn-row-time" title={formatApprovalTime(pace.lastDeliveredAt)}>{formatRowTime(pace.lastDeliveredAt, now)}</span>
         </div>

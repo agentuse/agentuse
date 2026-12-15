@@ -87,8 +87,15 @@
 
 /* ---------------- keyboard ---------------- */
 /* j and k focus the link a row opens with; the whole row shows it. */
-.app-shell :is(.agents-row, .sched-row, .pending-agent-group, .attn-row):has(> a.pending-row:focus, :is(a.agents-row-id, a.sched-agent-name, a.attn-row-link):focus) { background: var(--panel-hover); box-shadow: inset 2px 0 0 var(--spot); }
-.app-shell main :is(a.agents-row-id, a.sched-agent-name, a.pending-row):focus { outline: 0; }
+.app-shell :is(.agents-row, .sched-row, .pending-agent-group, .attn-row):has(> a.pending-row:focus, :is(a.agents-row-id, a.sched-agent-name, a.attn-row-open):focus) { background: var(--panel-hover); box-shadow: inset 2px 0 0 var(--spot); }
+.app-shell main :is(a.agents-row-id, a.sched-agent-name, a.pending-row, a.attn-row-open):focus { outline: 0; }
+
+/* A Broken or Gone quiet row opens from anywhere on it: the name's link
+   stretches over the row, and the row's own buttons sit above it. */
+.app-shell .attn-row { position: relative; }
+.app-shell a.attn-row-open { color: inherit; text-decoration: none; }
+.app-shell a.attn-row-open::after { content: ""; position: absolute; inset: 0; }
+.app-shell .attn-row .attn-row-actions { position: relative; z-index: 1; }
 .app-shell main :is(a.ui-row, a.attn-run, a.results-row, a.store-row):focus { outline: 0; background: var(--panel-hover); box-shadow: inset 2px 0 0 var(--spot); }
 
 dialog.shortcuts-dialog { width: min(560px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); }

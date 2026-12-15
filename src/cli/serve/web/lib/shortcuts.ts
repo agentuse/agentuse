@@ -41,7 +41,7 @@ export const LIST_ROW_SELECTOR = [
   'main a.pending-row',
   'main a.ui-row',
   'main a.attn-run',
-  'main .attn-row-actions > a.attn-row-link:first-of-type',
+  'main a.attn-row-open',
   'main a.agents-row-id',
   'main a.sched-agent-name',
   'main a.results-row',
