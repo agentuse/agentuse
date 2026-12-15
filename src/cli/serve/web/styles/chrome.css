@@ -818,8 +818,6 @@ a.ui-row:hover, button.ui-row:hover, .ui-row.is-clickable:hover { background: va
 .ui-btn svg { width: 16px; height: 16px; }
 .ui-btn.is-spot { border-color: transparent; background: var(--spot); color: var(--spot-ink); }
 .ui-btn.is-spot:hover { background: var(--spot-hover); }
-.ui-btn.is-ink { border-color: transparent; background: var(--cta-bg); color: var(--cta-fg); }
-.ui-btn.is-ink:hover { filter: brightness(1.25); }
 .ui-btn.is-ghost { border-color: transparent; background: transparent; color: var(--dim); }
 .ui-btn.is-ghost:hover { background: var(--well); color: var(--ink); }
 .ui-btn.is-small { height: 30px; padding: 0 10px; font-size: var(--font-size-caption); }

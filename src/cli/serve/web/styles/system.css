@@ -1,0 +1,130 @@
+/* One system for every page: the same controls, the same type, the same flat
+   rows. Pages used to style their own switches, filter tabs and toolbar
+   buttons, so the same control came in three looks, and Schedules, Stores and
+   Settings kept boxed cards and two-line rows. Loaded last, so these win over a
+   page's older rules. */
+@media (min-width: 721px) {
+  /* A switch between views of the same thing. */
+  .app-shell :is(.seg-switch, .results-window, .agents-views) {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--panel-hover);
+  }
+  .app-shell :is(.seg-switch, .results-window, .agents-views) > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    min-height: 0;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--dim);
+    font-size: 13px;
+    font-weight: var(--weight-medium);
+    box-shadow: none;
+  }
+  .app-shell :is(.seg-switch, .results-window, .agents-views) > button:hover:not(:disabled) { color: var(--ink); }
+  .app-shell :is(.seg-switch, .results-window, .agents-views) > button:is([aria-pressed="true"], [aria-selected="true"], .on, .is-on, .active) {
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: var(--weight-medium);
+    box-shadow: 0 1px 2px rgba(26, 26, 24, 0.1);
+  }
+
+  /* A filter over a list: the same pill as a page's tabs, one size down. */
+  .app-shell .stores-page .store-segs { gap: 6px; margin: 0; }
+  .app-shell .stores-page .store-seg {
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: var(--weight-normal);
+  }
+  .app-shell .stores-page .store-seg:hover { background: var(--panel); color: var(--ink); }
+  .app-shell .stores-page .store-seg.is-active { background: var(--panel-hover); border-color: var(--panel-hover); color: var(--ink); font-weight: var(--weight-medium); }
+  .app-shell .stores-page .store-seg-count { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+
+  /* Toolbar buttons, selects and inputs share one height. */
+  .app-shell .stores-page :is(.store-copy, .store-select) { height: 30px; min-height: 0; font-size: 13px; font-weight: var(--weight-normal); }
+  .app-shell .settings-item { height: 30px; min-height: 0; }
+}
+
+/* ---------------- type: the code font is for code ---------------- */
+/* Counts, clock times, ages and labels are plain text; ids, paths, cron
+   strings and tool output keep the code font. */
+.app-shell :is(
+  .now-elapsed, .pending-row-age, .agents-folder-count, .out-label,
+  .sessions-reader-meta, .sessions-reader-meta span,
+  .sched-timeline-now span, .sched-timeline-tick span, .sched-time, .sched-result-never,
+  .ui-section-note, .ui-card-meta, .agent-jobs-window,
+  .store-card-name, .store-card-meta, .store-card-meta span, .pipe-col-count
+) { font-family: var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+
+@media (min-width: 721px) {
+  /* ---------------- Schedules ---------------- */
+  /* The timeline is dots on an hour line; a dot's name shows when pointed at.
+     Names drawn above the line ran into each other. */
+  .app-shell .sched-timeline-label,
+  .app-shell .sched-timeline-leader,
+  .app-shell .sched-timeline-now span { display: none; }
+  .app-shell .sched-timeline-track { height: 40px !important; --axis-top: 10px !important; }
+  .app-shell .sched-timeline-body { padding: 14px 20px 4px; }
+  /* One line per schedule, a hairline between, actions when pointed at. */
+  .app-shell .page-schedules .sched-row { border-radius: 0; }
+  .app-shell .page-schedules .sched-row + .sched-row { border-top: 1px solid var(--line); }
+  .app-shell .page-schedules .sched-main { min-height: 46px; padding: 4px 12px; }
+  .app-shell .page-schedules .sched-when { display: flex; align-items: baseline; gap: 8px; }
+  .app-shell .page-schedules .sched-until { margin-top: 0; }
+  .app-shell .page-schedules .sched-agent .agent-avatar { width: 20px; height: 20px; border-radius: var(--radius-xs); font-size: 9px; }
+  .app-shell .page-schedules .sched-agent-text { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .app-shell .page-schedules .sched-agent-text > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app-shell .page-schedules .sched-agent-text > :first-child { flex: 0 1 auto; }
+  .app-shell .page-schedules .sched-agent-text > :not(:first-child) { flex: 1 1 0; }
+  .app-shell .page-schedules .sched-expr { display: none; }
+  .app-shell .page-schedules .sched-note { margin-top: -6px; padding: 0 12px 8px 0; border-radius: 0; background: transparent; font-size: 13px; }
+  .app-shell .page-schedules .sched-actions .ui-btn { opacity: 0; }
+  .app-shell .page-schedules .sched-row:hover .sched-actions .ui-btn,
+  .app-shell .page-schedules .sched-row:focus-within .sched-actions .ui-btn { opacity: 1; }
+
+  /* ---------------- Stores ---------------- */
+  /* Pipeline items are flat tiles, not outlined boxes. */
+  .app-shell .stores-page .store-card-name { font-size: var(--font-size-supporting); font-weight: var(--weight-bold); }
+  .app-shell .stores-page .pipe-card { border-color: transparent; background: var(--panel); }
+  .app-shell .stores-page .pipe-card:hover { border-color: transparent; background: var(--panel-hover); }
+  .app-shell .stores-page .pipe-col.tone-waiting .pipe-card { border-color: transparent; background: var(--status-waiting-bg); }
+  .app-shell .stores-page .pipe-col.tone-failed .pipe-card { border-color: transparent; background: var(--status-failed-bg); }
+
+  /* ---------------- Settings ---------------- */
+  /* Flat groups under a grey band, like every list page. */
+  .app-shell .settings-page .settings-nav { padding: 0; border: 0; background: transparent; box-shadow: none; }
+  .app-shell .settings-page .settings-nav-item { height: 32px; font-size: var(--font-size-caption); }
+  .app-shell .settings-page .settings-panel { gap: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+  .app-shell .settings-page .settings-group { margin: 0 0 22px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .app-shell .settings-page .settings-group-title {
+    display: flex;
+    align-items: center;
+    min-height: 38px;
+    margin: 0 0 6px;
+    padding: 0 12px;
+    border-radius: var(--radius);
+    background: var(--panel-hover);
+    font-size: var(--font-size-caption);
+    font-weight: var(--weight-medium);
+  }
+  .app-shell .settings-page :is(.settings-group-hint, .settings-row, .settings-checks) { padding-left: 12px; padding-right: 12px; }
+  .app-shell .settings-page .settings-group-hint { margin: 8px 0; }
+  .app-shell .settings-page .settings-row { min-height: 46px; padding-top: 8px; padding-bottom: 8px; }
+  .app-shell .settings-page :is(.settings-row-label, .settings-check) { font-size: var(--font-size-caption); }
+  .app-shell .settings-page .settings-checks { gap: 6px; }
+}
+@media (min-width: 721px) and (hover: none) {
+  .app-shell .page-schedules .sched-actions .ui-btn { opacity: 1; }
+}

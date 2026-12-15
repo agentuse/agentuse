@@ -568,7 +568,7 @@ export function SessionReader(props: {
             onClick={() => void discard()}
           />
         )}
-        <a class="ui-btn is-ink sessions-open" href={sessionHref(row)}>{props.compact ? 'Session' : 'Full session'}</a>
+        <a class="ui-btn is-spot sessions-open" href={sessionHref(row)}>{props.compact ? 'Session' : 'Full session'}</a>
       </footer>
       <nav class="prevnext" aria-label="Neighbouring runs">
         {/* Buttons, not links: the SPA router routes every same-origin anchor

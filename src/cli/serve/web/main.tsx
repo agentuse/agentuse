@@ -15,6 +15,7 @@ import './styles/pages/stores.css';
 import './styles/pages/results.css';
 import './styles/pages/settings.css';
 import './styles/phone.css';
+import './styles/system.css';
 
 initPushNavigation();
 initSystemThemeSync();
