@@ -103,6 +103,7 @@ describe('serve tunnel', () => {
     frames.length = 0;
     // A stand-in for this daemon's own /mcp.
     local = Bun.serve({
+      hostname: '127.0.0.1',
       port: 0,
       fetch: async (request) => new Response(JSON.stringify({
         echoed: await request.text(),
@@ -114,6 +115,7 @@ describe('serve tunnel', () => {
     });
     // A stand-in for the relay's /connect/ws.
     cloud = Bun.serve({
+      hostname: '127.0.0.1',
       port: 0,
       fetch(request, server) {
         seenAuthorization = request.headers.get('authorization');

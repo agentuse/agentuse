@@ -88,6 +88,7 @@ describe('tunnel dashboard frames', () => {
     frames.length = 0;
     streamCancelled = false;
     local = Bun.serve({
+      hostname: '127.0.0.1',
       port: 0,
       fetch: async (request) => {
         const url = new URL(request.url);
@@ -114,6 +115,7 @@ describe('tunnel dashboard frames', () => {
       },
     });
     cloud = Bun.serve({
+      hostname: '127.0.0.1',
       port: 0,
       fetch(request, server) {
         return server.upgrade(request) ? undefined : new Response('no', { status: 400 });
