@@ -75,7 +75,8 @@ export interface CloudTunnelOptions {
 const PING_MS = 25_000;
 const PONG_DEADLINE_MS = 60_000;
 const MAX_BACKOFF_MS = 60_000;
-const LOCAL_MCP_TIMEOUT_MS = 55_000;
+/** How long one tool call may take through Cloud. A tool that waits on purpose must answer well inside it. */
+export const LOCAL_MCP_TIMEOUT_MS = 55_000;
 /** Cloud drops any frame longer than this (agentuse-cloud src/hub.ts), so the call would only time out there. */
 export const MAX_MCP_FRAME_CHARS = 1_000_000;
 /** How long a replayed dashboard request may take to start answering. Streams then run until either side ends them. */

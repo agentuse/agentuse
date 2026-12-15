@@ -90,8 +90,9 @@ const STEP_MESSAGE_CHARS = 280;
 const STEP_OUTPUT_CHARS = 100_000;
 const STEP_BUDGET_CHARS = 300_000;
 const MAX_STEPS_PER_CALL = 200;
-/** message_run waits this long for the run to redo its work before handing back. */
-const MESSAGE_WAIT_MS = 120_000;
+/** message_run waits this long for the run to redo its work before handing back. Cloud gives up on a call
+ *  after LOCAL_MCP_TIMEOUT_MS, and a chat that sees an error sends the message again. */
+export const MESSAGE_WAIT_MS = 40_000;
 const MESSAGE_POLL_MS = 2_000;
 const BUSY_RUN_STATUSES = new Set(['resuming', 'continuing', 'running']);
 
@@ -627,7 +628,7 @@ export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: {
 
   server.registerTool('message_run', {
     title: 'Message run',
-    description: 'Send a message to one run, then wait up to two minutes for what it does next. '
+    description: 'Send a message to one run, then wait a short while for what it does next. If the run is still working by then, the message has arrived: do not send it again, check with get_session. '
       + 'On a run waiting for review it works like Comment: the run redoes the work and asks the person again on the same page. '
       + 'On a finished or failed run it is a follow-up, unless the run already did a step the person approved: then it refuses, because a redo could send that step twice, so suggest a change to the agent for the next run instead. '
       + 'A run that is still working refuses it: wait, then send again. '
@@ -656,7 +657,7 @@ export function createAgentUseMcpServer(rawDaemon: DaemonClient, options: {
     const url = sessionLink(session_id, (await projectRoots()).get(session.project));
     const latest = clip((session.logs ?? []).filter((entry) => entry.type === 'text').at(-1)?.message, FINAL_RESPONSE_PREVIEW_CHARS);
     const next = BUSY_RUN_STATUSES.has(status)
-      ? 'It is still working. Call get_session later to see what it did.'
+      ? 'The run has it and is still working. Do not send it again; call get_session later to see what it did.'
       : status === 'waiting'
         ? 'It is waiting for the person again. Only they can approve, on the run page.'
         : `It is ${status}.`;
