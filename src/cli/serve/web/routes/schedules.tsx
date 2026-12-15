@@ -289,7 +289,11 @@ function ScheduleRow(props: {
 }) {
   const { schedule, runs, multiProject, now } = props;
   const last = runs[0];
-  const paused = schedule.enabled === false || !schedule.nextRun;
+  const serverPaused = schedule.enabled === false || !schedule.nextRun;
+  // Pause and Resume show at once; the daemon's answer, or its refusal, wins.
+  const [pendingPaused, setPendingPaused] = useState<boolean | null>(null);
+  useEffect(() => { setPendingPaused(null); }, [serverPaused]);
+  const paused = pendingPaused ?? serverPaused;
   const autoPause = paused ? props.autoPause : undefined;
   const held = paused ? undefined : props.held;
   const { run, busy: runBusy, error: runError } = useRunAgent(schedule.agentPath, schedule.projectId);
@@ -298,12 +302,15 @@ function ScheduleRow(props: {
 
   const togglePause = async () => {
     if (pauseBusy) return;
+    const target = !paused;
     setPauseBusy(true);
     setPauseError(null);
+    setPendingPaused(target);
     try {
-      await setAgentSchedulePaused(schedule.projectId, schedule.agentPath, !paused);
+      await setAgentSchedulePaused(schedule.projectId, schedule.agentPath, target);
       props.onToggled();
     } catch (error) {
+      setPendingPaused(null);
       setPauseError((error as Error).message);
     } finally {
       setPauseBusy(false);
@@ -333,8 +340,8 @@ function ScheduleRow(props: {
     <div class={`sched-row${paused ? ' is-paused' : ''}${failed ? ' is-failed' : ''}${running ? ' is-running' : ''}`}>
       <div class="sched-main">
         <div class="sched-when">
-          {paused
-            ? <><div class="sched-time is-dim">—</div><div class={`sched-until${autoPause ? ' is-auto' : ''}`}>{autoPause ? 'paused itself' : 'paused'}</div></>
+          {paused || Number.isNaN(next)
+            ? <><div class="sched-time is-dim">—</div><div class={`sched-until${autoPause ? ' is-auto' : ''}`}>{!paused ? 'resuming' : autoPause ? 'paused itself' : 'paused'}</div></>
             : <>
               <div class="sched-time">{clockLabel(next)}</div>
               <div class={`sched-until${next - now < HOUR_MS ? ' is-soon' : ''}`}>{formatUntil(next, now)}</div>
@@ -356,7 +363,7 @@ function ScheduleRow(props: {
         <div class="sched-actions">
           {main === 'resume' && (
             <button type="button" class="ui-btn is-small" disabled={pauseBusy} aria-pressed={true} onClick={() => void togglePause()} title={pauseError ?? 'Paused · resume this schedule'}>
-              <PlayIcon />{pauseBusy ? 'Resuming…' : 'Resume'}
+              <PlayIcon />Resume
             </button>
           )}
           {main === 'approvals' && <a class="ui-btn is-small" href="/approvals">Review approvals</a>}
@@ -536,7 +543,7 @@ export default function Schedules() {
             : (
               <Card>
                 {loading && !data
-                  ? <Loading label="Loading schedules…" />
+                  ? <Loading label="Loading schedules…" rows={8} />
                   : <p class="sched-empty">No schedules yet. <a class="ui-link" href="/agents">Open an agent to add one</a></p>}
               </Card>
             )}

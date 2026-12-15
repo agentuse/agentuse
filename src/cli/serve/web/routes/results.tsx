@@ -117,7 +117,7 @@ export default function Results() {
       <PageWell class="results-well">
         {isPhone && windowSwitch}
         {error && <InlineError>Failed to load results: {error.message}</InlineError>}
-        {loading && <Loading label="Loading results…" />}
+        {loading && <Loading label="Loading results…" rows={5} />}
         {!loading && !error && groups.length === 0 && (
           <div class="results-empty">
             <strong>No results in the {windowPhrase(days)}.</strong>

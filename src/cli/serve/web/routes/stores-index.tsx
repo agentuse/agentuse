@@ -148,7 +148,7 @@ function StoreList(props: {
         </div>
       )}
       <div class="stores-list-body" ref={scroller} onScroll={(event) => { listScrollTop = (event.currentTarget as HTMLDivElement).scrollTop; }}>
-        {props.loading && !data && <Loading label="Loading stores…" />}
+        {props.loading && !data && <Loading label="Loading stores…" rows={8} />}
         {data && stores.length === 0 && <p class="stores-empty">No stores yet. Agents create them the first time they save data.</p>}
         {data && stores.length > 0 && visible.length === 0 && collapsed.length === 0 && <p class="stores-empty">Nothing matches this filter.</p>}
         {groups.filter((group) => group.list.length > 0).map((group) => (

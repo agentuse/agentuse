@@ -307,7 +307,7 @@ export function StoreItemsPanel(props: {
       )}
 
       <div class="store-card-body">
-        {loading && !data && <Loading label="Loading items…" />}
+        {loading && !data && <Loading label="Loading items…" rows={6} />}
         {data && allRows.length === 0 && <p class="stores-empty">No items in this store yet.</p>}
         {data && allRows.length > 0 && rows.length === 0 && <p class="stores-empty">Nothing matches this filter.</p>}
         {data && rows.length > 0 && display === 'pipeline' && (

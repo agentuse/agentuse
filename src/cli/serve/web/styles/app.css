@@ -56,6 +56,10 @@
 
   /* One easing curve for UI motion: quick out, soft settle. */
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* The two speeds of the dashboard: fast for hover and press, base for
+     things that move or appear. */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
 
   /* Corners: tighter than before (Leon asked for less rounding). Cards 12,
      rows and inner boxes 10, controls 8, tags 6, code chips 3. */
@@ -209,7 +213,7 @@ a, button, select, summary, label, input, textarea,
   gap: 10px;
   padding: 12px 0 12px 16px;
   opacity: 0;
-  transition: opacity 140ms ease;
+  transition: opacity var(--motion-fast) ease;
 }
 /* The ticks sat on top of each row's menu button and read as stray marks, so
    the rail waits at the edge until the pointer or the keyboard reaches it. */
@@ -233,7 +237,7 @@ a, button, select, summary, label, input, textarea,
   height: 2px;
   border-radius: 1px;
   background: var(--line-strong);
-  transition: background 120ms ease, width 120ms ease, height 120ms ease, border-radius 120ms ease, box-shadow 120ms ease;
+  transition: background var(--motion-fast) ease, width var(--motion-fast) ease, height var(--motion-fast) ease, border-radius var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 .group-rail-label {
   overflow: hidden;
@@ -244,7 +248,7 @@ a, button, select, summary, label, input, textarea,
   font-family: var(--sans);
   font-size: var(--font-size-micro);
   color: var(--muted);
-  transition: max-width 160ms ease, opacity 120ms ease, color 120ms ease;
+  transition: max-width var(--motion-base) ease, opacity var(--motion-fast) ease, color var(--motion-fast) ease;
 }
 .group-rail-item:hover .group-rail-label,
 .group-rail-item.active .group-rail-label { max-width: 180px; opacity: 1; }
@@ -324,7 +328,7 @@ a, button, select, summary, label, input, textarea,
      read; the active tab keeps its --fg + underline for state contrast. */
   color: var(--muted);
   text-decoration: none;
-  transition: color 120ms ease, background 120ms ease;
+  transition: color var(--motion-fast) ease, background var(--motion-fast) ease;
 }
 .topbar .nav a.nav-item:hover { opacity: 1; color: var(--muted-3); background: var(--panel-hover); }
 .topbar .nav-item.active {
@@ -387,7 +391,7 @@ a, button, select, summary, label, input, textarea,
   color: var(--muted-2);
   cursor: pointer;
   text-decoration: none;
-  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+  transition: color var(--motion-fast) ease, border-color var(--motion-fast) ease, background var(--motion-fast) ease;
 }
 .icon-btn:hover { color: var(--muted-3); border-color: var(--line-strong); background: var(--panel-hover); }
 .icon-btn svg { width: 15px; height: 15px; display: block; }
@@ -405,9 +409,9 @@ a, button, select, summary, label, input, textarea,
   position: absolute; left: 4px; top: 4px; bottom: 4px;
   width: calc((100% - 8px - (var(--tab-count, 4) - 1) * 4px) / var(--tab-count, 4)); border-radius: 7px;
   background: var(--bg); box-shadow: inset 0 0 0 1px var(--line-strong);
-  transition: transform 220ms var(--ease-out);
+  transition: transform var(--motion-base) var(--ease-out);
 }
-.settings-tabs button { position: relative; z-index: 1; min-width: 0; min-height: 34px; padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--muted-2); font: inherit; font-size: var(--font-size-supporting); cursor: pointer; transition: color 160ms ease; }
+.settings-tabs button { position: relative; z-index: 1; min-width: 0; min-height: 34px; padding: 6px 8px; border: 0; border-radius: 7px; background: transparent; color: var(--muted-2); font: inherit; font-size: var(--font-size-supporting); cursor: pointer; transition: color var(--motion-base) ease; }
 .settings-tabs button:hover { color: var(--fg); }
 .settings-tabs button[aria-selected="true"] { color: var(--fg); }
 .settings-tabs button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
@@ -570,7 +574,7 @@ a.pending-row {
   display: grid; grid-template-columns: 150px minmax(0, 1fr) auto auto;
   align-items: center; gap: 14px; padding: 9px 16px; min-height: 38px;
   color: inherit; text-decoration: none; border-bottom: 1px solid var(--line);
-  transition: background 120ms ease;
+  transition: background var(--motion-fast) ease;
 }
 a.pending-row:last-of-type { border-bottom: 0; }
 a.pending-row:hover { background: var(--panel-hover); }
@@ -724,7 +728,7 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
   border-bottom: 1px solid var(--line);
   opacity: 0;
   visibility: hidden;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--motion-base) ease;
 }
 .page-approval-detail .session-sticky.is-scrolled .session-sticky-bar {
   opacity: 1;
@@ -871,7 +875,7 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
   border-radius: 8px;
   background: transparent;
   color: var(--muted-3);
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 .page-approval-detail .session-log-search.is-idle { border-color: transparent; }
 .page-approval-detail .session-log-search.is-idle:hover { border-color: var(--line); }
@@ -955,7 +959,7 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+  transition: opacity var(--motion-base) ease, color var(--motion-base) ease, background var(--motion-base) ease, transform var(--motion-base) ease;
 }
 .page-approval-detail .session-sticky.is-scrolled .session-bar-top {
   opacity: 1;
@@ -969,7 +973,7 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
 .page-approval-detail .session-bar-top:active { transform: translateY(0); }
 .page-approval-detail .session-bar-top:focus-visible { outline: 2px solid var(--cyan-border); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
-  .page-approval-detail .session-bar-top { transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease; transform: none; }
+  .page-approval-detail .session-bar-top { transition: opacity var(--motion-base) ease, color var(--motion-base) ease, background var(--motion-base) ease; transform: none; }
   .page-approval-detail .session-bar-top:hover { transform: none; }
 }
 /* Run actions that stay reachable in the header and its sticky counterpart.
@@ -988,7 +992,7 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
   line-height: 1.2;
   cursor: pointer;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-  transition: background 0.15s ease, border-color 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
+  transition: background var(--motion-base) ease, border-color var(--motion-base) ease, filter var(--motion-base) ease, box-shadow var(--motion-base) ease;
 }
 .page-approval-detail .session-bar-action:hover { filter: brightness(1.08); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18); }
 .page-approval-detail .session-bar-action:active { filter: brightness(0.94); box-shadow: none; }
@@ -1023,7 +1027,7 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
   border-radius: 6px;
   color: var(--muted-2);
   text-decoration: none;
-  transition: color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+  transition: color var(--motion-base) ease, background var(--motion-base) ease, transform var(--motion-base) ease;
 }
 .page-approval-detail a.session-bar-back:hover {
   color: var(--fg);
@@ -1209,7 +1213,7 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
   font-size: var(--font-size-micro);
   line-height: 1;
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition: opacity var(--motion-fast) ease;
 }
 .page-approval-detail .session-id-copy.is-copied .session-id-copy-status { opacity: 1; }
 .page-approval-detail .session-id-copy:focus-visible {
@@ -1362,7 +1366,7 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
   font-family: var(--sans);
   font-size: var(--font-size-caption); font-weight: var(--weight-medium);
   cursor: pointer;
-  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  transition: border-color var(--motion-base) ease, color var(--motion-base) ease, background var(--motion-base) ease;
 }
 .debug-prompt-button svg, .session-action-button svg { color: var(--cyan); flex: none; }
 .debug-prompt-button:hover, .session-action-button:hover { border-color: var(--cyan-border); color: var(--fg); background: var(--cyan-soft); }
@@ -1770,7 +1774,7 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
   display: inline-flex;
   margin-left: auto;
   color: var(--muted-2);
-  transition: transform 0.15s ease;
+  transition: transform var(--motion-base) ease;
 }
 .log-head-meta + .log-chevron { margin-left: 0; }
 .log-item.expanded > .log-head .log-chevron { transform: rotate(90deg); }
@@ -3125,7 +3129,7 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
   min-height: 40px;
   padding: 0 16px;
   cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease, transform 80ms ease;
+  transition: background var(--motion-fast) ease, border-color var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
 .page-approval-detail button:not(.log-expand-toggle):hover { background: var(--panel-hover); border-color: var(--line-strong); }
 .page-approval-detail button:not(.log-expand-toggle):active { transform: translateY(1px); }
@@ -3167,7 +3171,7 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
    the entry's copy stays visible, dimmed. */
 .approval-change-head .approval-copy {
   opacity: 0;
-  transition: opacity 0.12s ease;
+  transition: opacity var(--motion-fast) ease;
 }
 .approval-change:hover .approval-change-head .approval-copy,
 .approval-change:focus-within .approval-change-head .approval-copy { opacity: 1; }
@@ -3315,7 +3319,7 @@ dialog#decision-dialog form { margin: 0; padding: 0; }
   border-radius: 9px;
   text-decoration: none;
   color: inherit;
-  transition: background 120ms ease;
+  transition: background var(--motion-fast) ease;
 }
 .approval-toast-link:hover { background: var(--cyan-soft); }
 .approval-toast-dot {
@@ -3489,7 +3493,7 @@ textarea {
   font-size: var(--field-font-size);
   color: var(--fg);
   outline: none;
-  transition: border-color 120ms ease;
+  transition: border-color var(--motion-fast) ease;
 }
 textarea:focus { border-color: var(--cyan-border); }
 textarea::placeholder { color: var(--muted); }
@@ -3730,7 +3734,7 @@ details.judge-panel > summary:focus-visible,
   min-height: 40px;
   padding: 0 16px;
   cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease, transform 80ms ease;
+  transition: background var(--motion-fast) ease, border-color var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
 .learnings-add button:hover { background: var(--panel-hover); border-color: var(--line-strong); }
 .learnings-add button:active { transform: translateY(1px); }
@@ -4017,7 +4021,7 @@ html[data-route-loading] body::after {
   appearance: none; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   border: 0; background: transparent; color: var(--muted-2);
-  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+  transition: color var(--motion-fast) ease, background var(--motion-fast) ease, border-color var(--motion-fast) ease;
 }
 .copy-btn svg { width: 13px; height: 13px; flex: 0 0 auto; }
 .copy-btn.icon { width: 22px; height: 22px; padding: 0; border-radius: 6px; }
@@ -4046,7 +4050,7 @@ html[data-route-loading] body::after {
 .page-stores-index .store-row {
   display: grid; grid-template-columns: var(--store-columns); gap: 16px; align-items: center;
   padding: 12px 18px; border-bottom: 1px solid var(--line);
-  cursor: pointer; transition: background 120ms ease;
+  cursor: pointer; transition: background var(--motion-fast) ease;
 }
 .page-stores-index .group:last-child .store-row:last-child { border-bottom: 0; }
 .page-stores-index .store-row:hover { background: var(--panel-hover); }
@@ -4090,7 +4094,7 @@ html[data-route-loading] body::after {
 th[aria-sort="ascending"] .sort-indicator::before { content: "↑"; }
 th[aria-sort="descending"] .sort-indicator::before { content: "↓"; }
 .store-table tr:last-child td { border-bottom: 0; }
-.store-table tbody tr { transition: background 160ms ease, box-shadow 160ms ease; }
+.store-table tbody tr { transition: background var(--motion-base) ease, box-shadow var(--motion-base) ease; }
 .store-table tbody tr:hover { background: var(--panel-hover); }
 .store-table tbody tr.clickable { cursor: pointer; }
 .store-table tbody tr.clickable:focus-within { outline: 2px solid var(--cyan-border); outline-offset: -2px; }
@@ -4280,7 +4284,7 @@ th[aria-sort="descending"] .sort-indicator::before { content: "↓"; }
   border-radius: 10px;
   background: var(--surface);
   box-shadow: var(--surface-shadow);
-  transition: border-color 120ms ease;
+  transition: border-color var(--motion-fast) ease;
 }
 .page-agents .agents-filter:focus-within,
 .page-stores .list-filter:focus-within { border-color: var(--cyan-border); }
@@ -4311,7 +4315,7 @@ th[aria-sort="descending"] .sort-indicator::before { content: "↓"; }
   line-height: 1;
   cursor: pointer;
   padding: 0 2px;
-  transition: color 120ms ease;
+  transition: color var(--motion-fast) ease;
 }
 .page-agents .agents-filter-clear:hover,
 .page-stores .list-filter-clear:hover { color: var(--fg); }
@@ -4463,7 +4467,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   font: var(--weight-bold) var(--font-size-supporting)/1 var(--sans);
   text-decoration: none;
   cursor: pointer;
-  transition: background 120ms ease, transform 120ms ease, opacity 120ms ease;
+  transition: background var(--motion-fast) ease, transform var(--motion-fast) ease, opacity var(--motion-fast) ease;
 }
 .page-home a.onboarding-primary,
 .page-agents a.onboarding-primary,
@@ -4542,7 +4546,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
 .project-choice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 28px; }
 .project-choice-card {
   appearance: none; min-width: 0; min-height: 170px; padding: 20px; text-align: left; border: 1px solid var(--line-strong);
-  border-radius: 11px; background: var(--panel); color: var(--fg); cursor: pointer; transition: border-color 120ms ease, background 120ms ease, transform 120ms ease;
+  border-radius: 11px; background: var(--panel); color: var(--fg); cursor: pointer; transition: border-color var(--motion-fast) ease, background var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
 .project-choice-card:hover { border-color: var(--cyan); background: var(--surface-hover); transform: translateY(-1px); }
 .project-choice-card:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
@@ -4675,7 +4679,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   background: var(--surface);
   box-shadow: var(--surface-shadow);
   text-decoration: none;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition: background var(--motion-fast) ease, border-color var(--motion-fast) ease;
 }
 .metric-tile:hover { background: var(--panel-hover); border-color: var(--line-strong); }
 .metric-num {
@@ -4784,7 +4788,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   padding: 11px 18px;
   border-bottom: 1px solid var(--line);
   text-decoration: none;
-  transition: background 120ms ease;
+  transition: background var(--motion-fast) ease;
 }
 .page-home a.attn-run:last-child { border-bottom: 0; }
 .page-home a.attn-run:hover { background: var(--panel-hover); }
@@ -4807,7 +4811,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   background: none; color: var(--muted-2);
   cursor: pointer;
   opacity: 0;
-  transition: opacity 120ms ease, color 120ms ease, border-color 120ms ease, background 120ms ease;
+  transition: opacity var(--motion-fast) ease, color var(--motion-fast) ease, border-color var(--motion-fast) ease, background var(--motion-fast) ease;
 }
 .page-home a.attn-run:hover .attn-dismiss,
 .page-home a.attn-run:focus-within .attn-dismiss,
@@ -4846,7 +4850,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   font-family: inherit; font-size: var(--font-size-caption); color: var(--muted);
 }
 .pending-agent-toggle:hover { color: var(--fg); }
-.pending-agent-toggle svg { transition: transform 120ms ease; }
+.pending-agent-toggle svg { transition: transform var(--motion-fast) ease; }
 .pending-agent-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
 /* Inside an agent's approvals the bulk reject sits right after the toggle. */
 .page-home .pending-agent-meta .attn-bulk { margin-left: 0; }
@@ -4881,7 +4885,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   border: 1px solid var(--line); border-radius: 12px;
   background: var(--surface); box-shadow: var(--surface-shadow);
   color: var(--fg); text-decoration: none;
-  transition: border-color 120ms ease;
+  transition: border-color var(--motion-fast) ease;
 }
 .attn-tile:hover { border-color: var(--line-strong); color: var(--fg); }
 .attn-tile:focus-visible { outline: 2px solid var(--cyan-border); outline-offset: 2px; }
@@ -4958,7 +4962,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   min-height: 28px; padding: 0 10px;
   border: 1px solid var(--line-strong); border-radius: 999px; background: none;
   font: inherit; color: var(--muted-3); cursor: pointer; white-space: nowrap;
-  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+  transition: color var(--motion-fast) ease, border-color var(--motion-fast) ease, background var(--motion-fast) ease;
 }
 .page-home .attn-bulk-btn svg { flex: none; opacity: 0.7; }
 .page-home .attn-bulk-btn:hover { color: var(--red); border-color: var(--red-border); background: var(--red-soft); }
@@ -5003,7 +5007,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   border-bottom: 1px solid var(--line);
   text-decoration: none;
   color: inherit;
-  transition: background 120ms ease;
+  transition: background var(--motion-fast) ease;
 }
 .page-home a.up-row:last-child { border-bottom: 0; }
 .page-home a.up-row:hover { background: var(--panel-hover); }
@@ -5052,7 +5056,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   padding: 18px; overflow: hidden;
   color: inherit; text-decoration: none; border: 1px solid var(--line); border-radius: var(--radius-lg);
   background: var(--surface); box-shadow: var(--surface-shadow);
-  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  transition: transform var(--motion-fast) ease, border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 .page-home a.project-card::before {
   content: ""; position: absolute; inset: 0 0 auto; height: 3px;
@@ -5070,7 +5074,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   min-width: 0; font-size: var(--font-size-body); font-weight: var(--weight-bold); color: var(--fg);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.page-home .project-card-arrow { margin-left: auto; flex-shrink: 0; color: var(--muted-2); transition: color 120ms ease, transform 120ms ease; }
+.page-home .project-card-arrow { margin-left: auto; flex-shrink: 0; color: var(--muted-2); transition: color var(--motion-fast) ease, transform var(--motion-fast) ease; }
 .page-home a.project-card:hover .project-card-arrow { color: var(--cyan); transform: translateX(2px); }
 .page-home .proj-default {
   flex-shrink: 0; font-family: var(--mono); font-size: var(--font-size-micro); letter-spacing: var(--tracking-caps);
@@ -5197,7 +5201,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   padding: 14px 18px;
   border-bottom: 1px solid var(--line);
   text-decoration: none;
-  transition: background 120ms ease;
+  transition: background var(--motion-fast) ease;
 }
 .page-home a.now-row:last-child { border-bottom: 0; }
 .page-home a.now-row:hover { background: var(--panel-hover); }
@@ -5231,7 +5235,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
   border-bottom: 1px solid var(--line);
   text-decoration: none;
   color: inherit;
-  transition: background 120ms ease;
+  transition: background var(--motion-fast) ease;
 }
 .page-home a.feed-row:last-child { border-bottom: 0; }
 .page-home a.feed-row:hover { background: var(--panel-hover); }
@@ -5288,7 +5292,7 @@ html[data-agentuse-desktop-mac] .onboarding-route-exit {
 .page-agents .back {
   display: inline-block; margin-bottom: 14px;
   font-family: var(--sans); font-size: var(--font-size-caption); color: var(--muted); text-decoration: none;
-  transition: color 120ms ease;
+  transition: color var(--motion-fast) ease;
 }
 .page-agents .back:hover { color: var(--cyan); }
 
@@ -5372,7 +5376,7 @@ a.lastrun.waiting { color: var(--cyan); }
 .page-agents .project-collection-open {
   display: inline-flex; align-items: center; gap: 5px;
   font-size: var(--font-size-caption); color: var(--cyan); text-decoration: none; border-bottom: 0;
-  transition: color 120ms ease;
+  transition: color var(--motion-fast) ease;
 }
 .page-agents .project-collection-open:hover { text-decoration: underline; text-underline-offset: 3px; }
 .page-agents .project-collection > .agent-cards,
@@ -5408,7 +5412,7 @@ a.lastrun.waiting { color: var(--cyan); }
 .page-agents .agent-directory h3 {
   margin: 0; max-width: min(60vw, 520px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-family: var(--sans); font-size: var(--font-size-micro); line-height: var(--lh-tight); font-weight: var(--weight-medium); color: var(--muted-3);
-  transition: color 120ms ease;
+  transition: color var(--motion-fast) ease;
 }
 .page-agents .agent-directory-desc {
   font-size: var(--font-size-micro); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -5418,7 +5422,7 @@ a.lastrun.waiting { color: var(--cyan); }
 .page-agents .agent-directory-rule { flex: 1; height: 1px; background: var(--line); }
 .page-agents .agent-directory-chevron {
   width: 14px; height: 14px; flex: 0 0 auto; color: var(--muted);
-  transition: transform 160ms ease, color 120ms ease;
+  transition: transform var(--motion-base) ease, color var(--motion-fast) ease;
 }
 .page-agents .agent-directory > summary:hover .agent-directory-chevron { color: var(--muted-3); }
 .page-agents .agent-directory:not([open]) .agent-directory-chevron { transform: rotate(-90deg); }
@@ -5428,7 +5432,7 @@ a.lastrun.waiting { color: var(--cyan); }
   padding: 15px 16px 13px;
   border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface);
   box-shadow: var(--surface-shadow);
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 .page-agents .agent-card:hover { border-color: var(--line-strong); }
 /* Running cards tint the opaque surface rather than swapping it for a
@@ -5499,7 +5503,7 @@ a.lastrun.waiting { color: var(--cyan); }
   border-radius: 999px;
   background: transparent;
   color: var(--muted-3);
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition: background var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease;
 }
 .page-agents .run-btn svg { width: 12px; height: 12px; margin-left: 1px; }
 .page-agents .run-btn:hover:not(:disabled) { background: var(--cyan-soft); color: var(--cyan); border-color: var(--cyan-border); }
@@ -5611,7 +5615,7 @@ a.lastrun.waiting { color: var(--cyan); }
 }
 .page-agents .agent-graph-canvas { position: relative; }
 .page-agents .agent-graph-edges { position: absolute; inset: 0; color: var(--muted-2); }
-.page-agents .agent-graph-edge path { stroke: currentColor; stroke-width: 1.3; transition: opacity 120ms ease; }
+.page-agents .agent-graph-edge path { stroke: currentColor; stroke-width: 1.3; transition: opacity var(--motion-fast) ease; }
 .page-agents .agent-graph-edge.dependency path { stroke-dasharray: 5 4; }
 .page-agents .agent-graph-edge.hi { color: var(--cyan); }
 .page-agents .agent-graph-edge-label {
@@ -5627,7 +5631,7 @@ a.lastrun.waiting { color: var(--cyan); }
   padding: 8px 12px; box-sizing: border-box;
   border: 1px solid var(--line); border-radius: 10px;
   background: var(--bg); color: var(--fg); text-decoration: none;
-  transition: opacity 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+  transition: opacity var(--motion-fast) ease, border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 .page-agents a.agent-graph-node:hover {
   border-color: var(--cyan-border); background: var(--panel-hover);
@@ -5670,7 +5674,7 @@ a.lastrun.waiting { color: var(--cyan); }
 /* Run affordance: hidden until the node is hovered or focused. */
 .page-agents .agent-graph-run {
   position: absolute; right: 6px; bottom: 6px;
-  opacity: 0; transition: opacity 120ms ease;
+  opacity: 0; transition: opacity var(--motion-fast) ease;
 }
 .page-agents .agent-graph-node:hover .agent-graph-run,
 .page-agents .agent-graph-run:focus-visible { opacity: 1; }
@@ -5709,7 +5713,7 @@ a.lastrun.waiting { color: var(--cyan); }
   border-radius: 999px;
   background: transparent;
   color: var(--muted-2);
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition: background var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease;
 }
 .page-agents .menu-btn svg { width: 16px; height: 16px; }
 .page-agents .menu-btn:hover, .page-agents .menu-btn.open {
@@ -5809,7 +5813,7 @@ a.lastrun.waiting { color: var(--cyan); }
   width: 100%; min-height: 38px; padding: 0 10px;
   border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg);
   font-family: var(--sans); font-size: var(--field-font-size); font-weight: var(--weight-normal);
-  transition: border-color 120ms ease;
+  transition: border-color var(--motion-fast) ease;
 }
 .run-dialog .run-custom-select:focus { border-color: var(--cyan-border); }
 .run-dialog .run-custom-select:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -5819,7 +5823,7 @@ a.lastrun.waiting { color: var(--cyan); }
   font-family: var(--sans); font-size: var(--font-size-supporting); font-weight: var(--weight-medium); letter-spacing: normal;
   border: 1px solid var(--line-strong); background: transparent; color: var(--fg);
   border-radius: 8px; min-height: 36px; padding: 0 16px; cursor: pointer;
-  transition: background 120ms ease, border-color 120ms ease;
+  transition: background var(--motion-fast) ease, border-color var(--motion-fast) ease;
 }
 .page-agents .run-dialog .dialog-foot button:hover,
 .page-agent-detail .run-dialog .dialog-foot button:hover { background: var(--panel-hover); }
@@ -5835,7 +5839,7 @@ a.lastrun.waiting { color: var(--cyan); }
 .page-agent-detail .back {
   display: inline-block; margin-bottom: 20px;
   font-family: var(--sans); font-size: var(--font-size-caption); color: var(--muted); text-decoration: none;
-  transition: color 120ms ease;
+  transition: color var(--motion-fast) ease;
 }
 .page-agent-detail .back:hover { color: var(--cyan); }
 /* .panel/.empty come from the shared page-shell groups. */
@@ -5853,7 +5857,7 @@ a.lastrun.waiting { color: var(--cyan); }
   font-family: var(--sans); font-size: var(--font-size-supporting); font-weight: var(--weight-bold); letter-spacing: normal;
   padding: 9px 18px; border-radius: 8px; cursor: pointer;
   background: var(--primary-bg); border: 1px solid var(--primary-bg); color: var(--primary-fg);
-  transition: background 120ms ease, border-color 120ms ease;
+  transition: background var(--motion-fast) ease, border-color var(--motion-fast) ease;
 }
 .page-agent-detail .run-cta:hover { background: var(--primary-bg-hover); border-color: var(--primary-bg-hover); }
 .page-agent-detail .run-cta:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -5939,7 +5943,7 @@ a.lastrun.waiting { color: var(--cyan); }
   padding: 9px 14px; border-radius: 8px; cursor: pointer;
   background: transparent; border: 1px solid var(--line-strong); color: var(--muted-3);
   white-space: nowrap;
-  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+  transition: color var(--motion-fast) ease, border-color var(--motion-fast) ease, background var(--motion-fast) ease;
 }
 .page-agent-detail .run-cta-alt:hover { color: var(--cyan); border-color: var(--cyan-border); background: var(--cyan-soft); }
 .page-agent-detail .run-cta-alt:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -5986,7 +5990,7 @@ a.lastrun.waiting { color: var(--cyan); }
   background: var(--panel); color: var(--muted-3); font: var(--weight-bold) var(--font-size-micro) var(--sans); cursor: pointer;
 }
 .page-agent-detail .schedule-switch > span { position: relative; width: 24px; height: 14px; border-radius: 999px; background: var(--muted); }
-.page-agent-detail .schedule-switch > span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); transition: transform 120ms ease; }
+.page-agent-detail .schedule-switch > span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--bg); transition: transform var(--motion-fast) ease; }
 .page-agent-detail .schedule-switch.is-on { color: var(--green); border-color: var(--green-border); background: var(--green-soft); }
 .page-agent-detail .schedule-switch.is-on > span { background: var(--green); }
 .page-agent-detail .schedule-switch.is-on > span::after { transform: translateX(10px); }
@@ -6020,7 +6024,7 @@ a.lastrun.waiting { color: var(--cyan); }
 .mcp-btn {
   font-family: var(--sans); font-size: var(--font-size-caption); padding: 5px 11px; border-radius: 8px; cursor: pointer;
   background: transparent; border: 1px solid var(--line-strong); color: var(--muted-3); white-space: nowrap;
-  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+  transition: color var(--motion-fast) ease, border-color var(--motion-fast) ease, background var(--motion-fast) ease;
 }
 .mcp-btn:hover { color: var(--cyan); border-color: var(--cyan-border); background: var(--cyan-soft); }
 .mcp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -6043,7 +6047,7 @@ a.lastrun.waiting { color: var(--cyan); }
 .page-agent-detail .group-title .copy-btn {
   font-family: var(--sans); font-size: var(--font-size-micro); color: var(--muted); text-decoration: none;
   background: none; border: 0; cursor: pointer; padding: 2px 6px; border-radius: 6px;
-  transition: color 120ms ease, background 120ms ease;
+  transition: color var(--motion-fast) ease, background var(--motion-fast) ease;
 }
 .page-agent-detail .group-title .see-all:hover,
 .page-agent-detail .group-title .copy-btn:hover { color: var(--cyan); background: var(--panel-hover); }
@@ -6053,7 +6057,7 @@ a.lastrun.waiting { color: var(--cyan); }
   font-family: var(--sans); font-size: var(--font-size-micro); color: var(--muted);
   background: transparent; border: 1px solid var(--line-strong); cursor: pointer;
   padding: 3px 10px; border-radius: 6px;
-  transition: color 120ms ease, border-color 120ms ease;
+  transition: color var(--motion-fast) ease, border-color var(--motion-fast) ease;
 }
 .page-agent-detail .group-title .source-view-btn:hover { color: var(--fg); border-color: var(--fg); }
 
@@ -6148,7 +6152,7 @@ a.lastrun.waiting { color: var(--cyan); }
   font-family: var(--sans); font-size: var(--font-size-caption); font-weight: var(--weight-medium);
   padding: 8px 14px; border-radius: 8px; cursor: pointer;
   background: var(--fg); border: 1px solid var(--fg); color: var(--bg);
-  transition: opacity 120ms ease;
+  transition: opacity var(--motion-fast) ease;
 }
 .cca-copy:hover { opacity: 0.85; }
 .cca-copy svg { width: 14px; height: 14px; }
@@ -6212,7 +6216,7 @@ a.lastrun.waiting { color: var(--cyan); }
 .dashboard-select-chevron {
   flex: none; width: 7px; height: 7px; margin: -3px 2px 0 0;
   border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
-  transform: rotate(45deg); transition: transform 120ms ease;
+  transform: rotate(45deg); transition: transform var(--motion-fast) ease;
 }
 .dashboard-select.is-open .dashboard-select-chevron { margin-top: 3px; transform: rotate(225deg); }
 .dashboard-select-menu {
@@ -6359,7 +6363,7 @@ a.lastrun.waiting { color: var(--cyan); }
   border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
   color: var(--muted); font-family: var(--sans); font-size: var(--font-size-micro);
   letter-spacing: normal; white-space: nowrap;
-  transition: border-color 200ms ease, background 200ms ease, color 200ms ease;
+  transition: border-color var(--motion-base) ease, background var(--motion-base) ease, color var(--motion-base) ease;
 }
 .provider-status i { width: 6px; height: 6px; border-radius: 999px; background: currentColor; opacity: 0.9; }
 .provider-status.is-ready { border-color: var(--green-border); background: var(--green-soft); color: var(--green); }
@@ -6378,7 +6382,7 @@ a.lastrun.waiting { color: var(--cyan); }
   display: grid; grid-template-columns: 30px minmax(0, 1fr) auto 18px; align-items: center; gap: 12px;
   width: 100%; margin: 0; padding: 10px 6px 10px 0;
   border: 0; border-radius: 8px; background: transparent; color: inherit;
-  font: inherit; text-align: left; cursor: pointer; transition: background 120ms ease;
+  font: inherit; text-align: left; cursor: pointer; transition: background var(--motion-fast) ease;
 }
 .provider-row-head:hover { background: var(--panel-hover); }
 .provider-row-head:hover .provider-chevron { color: var(--fg); }
@@ -6391,16 +6395,16 @@ a.lastrun.waiting { color: var(--cyan); }
 .provider-row-copy { display: grid; min-width: 0; }
 .provider-row-name { font-size: var(--font-size-supporting); line-height: var(--lh-snug); color: var(--fg); }
 .provider-row-sub { margin-top: 1px; font-size: var(--font-size-caption); line-height: var(--lh-snug); color: var(--muted-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.provider-chevron { display: flex; color: var(--muted-2); transition: transform 200ms var(--ease-out), color 120ms ease; }
+.provider-chevron { display: flex; color: var(--muted-2); transition: transform var(--motion-base) var(--ease-out), color var(--motion-fast) ease; }
 .provider-chevron svg { width: 16px; height: 16px; }
 .provider-row.is-open .provider-chevron { transform: rotate(180deg); color: var(--fg); }
-.provider-details { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 220ms var(--ease-out); }
+.provider-details { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--motion-base) var(--ease-out); }
 .provider-row.is-open .provider-details { grid-template-rows: 1fr; }
 .provider-details-in { min-height: 0; overflow: hidden; }
 .provider-details-body {
   display: grid; gap: 12px; padding: 4px 0 14px 46px;
   opacity: 0; transform: translateY(-4px);
-  transition: opacity 160ms ease, transform 200ms var(--ease-out);
+  transition: opacity var(--motion-base) ease, transform var(--motion-base) var(--ease-out);
 }
 .provider-row.is-open .provider-details-body { opacity: 1; transform: none; transition-delay: 60ms; }
 .provider-health-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--font-size-caption); line-height: var(--lh-snug); color: var(--muted-3); }
@@ -6420,7 +6424,7 @@ a.lastrun.waiting { color: var(--cyan); }
   flex: none; min-height: 30px; padding: 6px 10px;
   border: 1px solid transparent; border-radius: 8px; background: transparent;
   color: var(--muted-3); font: inherit; font-size: var(--font-size-caption); cursor: pointer;
-  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+  transition: border-color var(--motion-fast) ease, color var(--motion-fast) ease, background var(--motion-fast) ease;
 }
 .provider-quiet-btn:hover:not(:disabled) { border-color: var(--line); color: var(--fg); }
 .provider-quiet-btn.is-danger { color: var(--red); }
@@ -6551,7 +6555,7 @@ a.lastrun.waiting { color: var(--cyan); }
 .page-agent-detail .job-list { display: flex; flex-direction: column; }
 .page-agent-detail .job-row {
   position: relative; padding: 13px 16px 12px; border-bottom: 1px solid var(--line);
-  background: var(--surface); transition: background 120ms ease;
+  background: var(--surface); transition: background var(--motion-fast) ease;
 }
 .page-agent-detail .job-row:last-child { border-bottom: 0; }
 .page-agent-detail .job-row:hover { background: var(--panel-hover); }
@@ -6567,7 +6571,7 @@ a.lastrun.waiting { color: var(--cyan); }
 .page-agent-detail .job-row-link:focus-visible .job-row-headline { text-decoration: underline; }
 .page-agent-detail .job-row-headline {
   font-family: var(--sans); font-size: var(--font-size-supporting); font-weight: 550;
-  line-height: var(--lh-snug); transition: color 120ms ease;
+  line-height: var(--lh-snug); transition: color var(--motion-fast) ease;
 }
 .page-agent-detail .job-dot {
   flex: none; position: relative; top: -1px; width: 7px; height: 7px; border-radius: 999px;
@@ -6594,7 +6598,7 @@ a.lastrun.waiting { color: var(--cyan); }
 .page-agent-detail .job-row-status { color: var(--muted); }
 .page-agent-detail .job-row.live .job-row-status { color: var(--cyan); }
 .page-agent-detail .job-row-sep { color: var(--line-strong); }
-.page-agent-detail .job-row-open { margin-left: auto; color: var(--muted-2); opacity: 0; transition: opacity 120ms ease; }
+.page-agent-detail .job-row-open { margin-left: auto; color: var(--muted-2); opacity: 0; transition: opacity var(--motion-fast) ease; }
 .page-agent-detail .job-row:hover .job-row-open,
 .page-agent-detail .job-row:focus-within .job-row-open { opacity: 1; color: var(--cyan); }
 /* raised above the stretched link so expanding never navigates */
@@ -6680,7 +6684,7 @@ a.lastrun.waiting { color: var(--cyan); }
   appearance: none; border: 0; cursor: pointer;
   display: inline-flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 11px; border-radius: 999px;
   background: transparent; color: var(--muted); font-family: var(--sans); font-size: var(--font-size-caption);
-  transition: color 120ms ease, background 120ms ease;
+  transition: color var(--motion-fast) ease, background var(--motion-fast) ease;
 }
 .page-stores .segment:hover { color: var(--muted-3); }
 .page-stores .segment.active { background: var(--panel-hover); color: var(--fg); font-weight: var(--weight-medium); }
@@ -7614,7 +7618,7 @@ a.lastrun.waiting { color: var(--cyan); }
   color: var(--muted);
   font-family: var(--sans); font-size: var(--font-size-supporting);
   cursor: pointer;
-  transition: border-color 120ms ease, color 120ms ease;
+  transition: border-color var(--motion-fast) ease, color var(--motion-fast) ease;
 }
 .palette-trigger:hover { border-color: var(--line-strong); color: var(--fg); }
 .palette-trigger > svg { width: 14px; height: 14px; flex-shrink: 0; }
@@ -7661,7 +7665,7 @@ a.lastrun.waiting { color: var(--cyan); }
   font-size: var(--font-size-supporting);
   font-weight: var(--weight-medium);
   text-decoration: none;
-  transition: transform 120ms ease;
+  transition: transform var(--motion-fast) ease;
 }
 .skip-link:focus,
 .skip-link:focus-visible {
@@ -7683,7 +7687,7 @@ a.lastrun.waiting { color: var(--cyan); }
 }
 .subagent-open-cue {
   color: var(--muted);
-  transition: color 120ms ease, transform 120ms ease;
+  transition: color var(--motion-fast) ease, transform var(--motion-fast) ease;
 }
 .page-approval-detail a.subagent-event:hover .subagent-open-cue {
   color: var(--fg);
@@ -7936,7 +7940,7 @@ button.ctx-layer-head:hover, .ctx-tool-head:hover { background: var(--panel-hove
   align-items: center;
   justify-content: flex-end;
   color: var(--muted-2);
-  transition: transform 140ms ease, color 140ms ease;
+  transition: transform var(--motion-fast) ease, color var(--motion-fast) ease;
 }
 button.ctx-layer-head:hover .ctx-chevron { color: var(--fg); }
 button.ctx-layer-head[aria-expanded="true"] .ctx-chevron { transform: rotate(180deg); }
@@ -8183,7 +8187,7 @@ button.ctx-result[aria-expanded="true"] .ctx-chevron { transform: rotate(180deg)
   border-radius: 6px;
   color: var(--muted-2);
   text-decoration: none;
-  transition: color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+  transition: color var(--motion-base) ease, background var(--motion-base) ease, transform var(--motion-base) ease;
 }
 .page-draft a.draft-back:hover {
   color: var(--fg);
@@ -8446,7 +8450,7 @@ button.ctx-result[aria-expanded="true"] .ctx-chevron { transform: rotate(180deg)
   font-family: inherit;
   font-size: var(--font-size-body);
   resize: vertical;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--motion-base) ease, box-shadow var(--motion-base) ease;
 }
 .draft-composer textarea::placeholder { color: var(--muted-2); }
 .draft-composer textarea:hover:not(:disabled) { border-color: var(--muted-2); }

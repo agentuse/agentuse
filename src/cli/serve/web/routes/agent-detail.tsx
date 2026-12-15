@@ -380,7 +380,7 @@ function RecentJobs(props: {
         </>
       }
     >
-      {loading && !data && <Loading label="Loading jobs…" />}
+      {loading && !data && <Loading label="Loading jobs…" rows={5} />}
       {error && <div class="empty err">Failed to load jobs: {error.message}</div>}
       {data && rows.length === 0 && (
         <div class="empty">
@@ -514,6 +514,8 @@ export default function AgentDetail() {
   // Bumped by the "Revise agent" menu item; the launcher opens the reviser.
   const [reviseRequest, setReviseRequest] = useState(0);
   const [scheduleBusy, setScheduleBusy] = useState(false);
+  // The switch flips on the click; the daemon's answer, or its refusal, wins.
+  const [pendingScheduleOn, setPendingScheduleOn] = useState<boolean | null>(null);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [learningsCount, setLearningsCount] = useState<number | undefined>(undefined);
   const runButtonRef = useRef<HTMLButtonElement>(null);
@@ -528,6 +530,7 @@ export default function AgentDetail() {
     `agent-detail:${project}:${runPath}`,
     () => fetchAgentDetail(project, runPath)
   );
+  useEffect(() => { setPendingScheduleOn(null); }, [data?.scheduleEnabled]);
   const agentId = data ? agentIdFromPath(data.path) : '';
   const runs = useFetch(
     `agent-jobs:${project}:${agentId}:`,
@@ -563,13 +566,16 @@ export default function AgentDetail() {
 
   const toggleSchedule = async () => {
     if (!data?.schedule || scheduleBusy) return;
+    const pause = (pendingScheduleOn ?? data.scheduleEnabled !== false);
     setScheduleBusy(true);
     setScheduleError(null);
+    setPendingScheduleOn(!pause);
     try {
-      await setAgentSchedulePaused(project, runPath, data.scheduleEnabled !== false);
+      await setAgentSchedulePaused(project, runPath, pause);
       refetch();
       schedules.refetch();
     } catch (error) {
+      setPendingScheduleOn(null);
       setScheduleError((error as Error).message);
     } finally {
       setScheduleBusy(false);
@@ -658,7 +664,7 @@ export default function AgentDetail() {
 
   const runBars = projectRows.slice(0, 14).reverse().map((row) => runStatus(row).tone);
   const schedule = data.scheduleHuman ?? data.schedule;
-  const scheduleOn = data.scheduleEnabled !== false;
+  const scheduleOn = pendingScheduleOn ?? data.scheduleEnabled !== false;
 
   const aboutFacts = [
     { label: termTitle('project'), value: data.projectId, mono: true },
@@ -679,7 +685,7 @@ export default function AgentDetail() {
               onClick={() => void toggleSchedule()}
             >
               <span aria-hidden="true" />
-              {scheduleBusy ? 'Saving…' : scheduleOn ? 'On' : 'Paused'}
+              {scheduleOn ? 'On' : 'Paused'}
             </button>
           </div>
           {tutorialStep === 'schedule' && (

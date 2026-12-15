@@ -1083,7 +1083,7 @@ export default function SessionsList() {
       {resolvedData && resolvedData.errors.length > 0 && (
         <InlineError>Some {term('project', 2)} failed: <ul>{resolvedData.errors.map((e) => <li key={e.projectId}>{e.projectId}: {e.message}</li>)}</ul></InlineError>
       )}
-      {resolvedLoading && <Card><Loading label="Loading sessions…" /></Card>}
+      {resolvedLoading && <Card><Loading label="Loading sessions…" rows={8} /></Card>}
       {resolvedData && (rows.length === 0
         ? (
           <Card class="sessions-empty">

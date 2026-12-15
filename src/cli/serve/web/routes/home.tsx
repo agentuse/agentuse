@@ -10,6 +10,7 @@ import { useFetch } from '../hooks/use-fetch';
 import { useHomeSections } from '../hooks/use-home-sections';
 import { useLiveHome, sessionRowKey, ORPHANED_LABEL, type ActivityEvent } from '../hooks/use-live-home';
 import { isAttentionSessionDismissed, useGlobalApprovals } from '../hooks/use-global-approvals';
+import { leave } from '../lib/leave';
 import { useSessionTail } from '../hooks/use-session-tail';
 import { useTitle } from '../hooks/use-title';
 import { useIsPhone } from '../hooks/use-is-phone';
@@ -172,7 +173,7 @@ export function CodingAgents(props: { chats: RunChatSummary[]; agents: CodingAge
               onClick={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
-                close(row);
+                leave(event.currentTarget.closest('a'), () => close(row));
               }}
             >{CLOSE_ICON}</button>
           )}
@@ -228,7 +229,7 @@ export function FailedRow(props: { row: SessionRow; onDismiss: (row: SessionRow)
           // The button lives inside the row link; keep the click from navigating.
           event.preventDefault();
           event.stopPropagation();
-          props.onDismiss(row);
+          leave(event.currentTarget.closest('a'), () => props.onDismiss(row));
         }}
       >{CLOSE_ICON}</button>
     </a>
@@ -774,7 +775,7 @@ function TodayCard(props: {
         </>}
       />
       {props.groups.length === 0
-        ? (props.loading ? <Loading label="Loading today…" /> : <div class="home-empty">Nothing has run today yet.</div>)
+        ? (props.loading ? <Loading label="Loading today…" rows={4} /> : <div class="home-empty">Nothing has run today yet.</div>)
         : props.groups.map((group) => {
           const needs = needsCount(props.needs.get(group.project));
           return (
@@ -832,7 +833,7 @@ function RecentActivity(props: { feed: ActivityEvent[]; loading: boolean }) {
   return (
     <Card class="home-feed" title="Recent activity">
       {props.feed.length === 0
-        ? (props.loading ? <Loading label="Loading activity…" /> : <div class="home-empty">No runs in the last 24 hours.</div>)
+        ? (props.loading ? <Loading label="Loading activity…" rows={4} /> : <div class="home-empty">No runs in the last 24 hours.</div>)
         : props.feed.slice(0, FEED_LIMIT).map((event) => <FeedRow key={event.key} event={event} />)}
       <footer class="home-card-foot"><span /><a class="ui-link" href="/sessions">Everything →</a></footer>
     </Card>

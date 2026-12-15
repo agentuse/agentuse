@@ -161,7 +161,7 @@
   font: var(--weight-medium) var(--font-size-micro) var(--sans);
   cursor: pointer;
 }
-.page-agent .schedule-switch > span { position: relative; width: 34px; height: 20px; border-radius: 999px; background: var(--line-strong); transition: background 120ms ease; }
+.page-agent .schedule-switch > span { position: relative; width: 34px; height: 20px; border-radius: 999px; background: var(--line-strong); transition: background var(--motion-fast) ease; }
 .page-agent .schedule-switch > span::after {
   content: "";
   position: absolute;
@@ -172,7 +172,7 @@
   border-radius: 50%;
   background: var(--surface);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-  transition: transform 120ms ease;
+  transition: transform var(--motion-fast) ease;
 }
 .page-agent .schedule-switch.is-on { color: var(--spot); border-color: color-mix(in srgb, var(--spot) 40%, transparent); background: var(--spot-tint); }
 .page-agent .schedule-switch.is-on > span { background: var(--spot); }

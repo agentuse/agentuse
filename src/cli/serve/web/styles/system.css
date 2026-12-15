@@ -57,6 +57,51 @@
   .app-shell .settings-item { height: 30px; min-height: 0; }
 }
 
+/* ---------------- motion ---------------- */
+/* A page fades in when you move to it; the side menu stays still. Opacity
+   only, so pinned bars inside the page never shift while it plays. */
+@keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
+.app-shell .app-route > * { animation: page-in var(--motion-base) var(--ease-out); }
+
+/* Placeholder rows hold a list's shape while it loads. They wait a beat
+   before showing, so a list that arrives at once never flashes them. */
+@keyframes skeleton-in { to { opacity: 1; } }
+@keyframes skeleton-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.skeleton { display: flex; flex-direction: column; opacity: 0; animation: skeleton-in var(--motion-base) ease 150ms forwards; }
+.skeleton-row { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+.skeleton-row:last-child { border-bottom: 0; }
+.skeleton-dot { flex: none; width: 16px; height: 16px; border-radius: 50%; background: var(--panel-hover); }
+.skeleton-bar {
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--panel-hover) 25%, var(--panel) 50%, var(--panel-hover) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s linear infinite;
+}
+.skeleton-bar.is-short { flex: none; width: 48px; margin-left: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .app-route > * { animation: none; }
+  .skeleton { opacity: 1; animation: none; }
+  .skeleton-bar { animation: none; }
+}
+
+/* ---------------- keyboard ---------------- */
+/* j and k focus the link a row opens with; the whole row shows it. */
+.app-shell :is(.agents-row, .sched-row):has(:is(a.agents-row-id, a.sched-agent-name):focus-visible) { background: var(--panel-hover); }
+.app-shell main :is(a.pending-row, a.ui-row, a.attn-run, a.results-row, a.store-row):focus-visible { outline: 0; background: var(--panel-hover); box-shadow: inset 2px 0 0 var(--spot); }
+
+dialog.shortcuts-dialog { width: min(560px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); color: var(--ink); }
+dialog.shortcuts-dialog::backdrop { background: rgb(0 0 0 / 0.32); }
+dialog.shortcuts-dialog .dialog-head .title::before { content: none; }
+.shortcuts-body { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; padding: 4px 20px 20px; }
+.shortcuts-body h3 { margin: 12px 0 6px; color: var(--muted); font-size: var(--font-size-micro); font-weight: var(--weight-medium); }
+.shortcuts-body dl { margin: 0; }
+.shortcuts-body dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; }
+.shortcuts-body dt { color: var(--ink); font-size: var(--font-size-caption); }
+.shortcuts-body dd { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: var(--font-size-micro); }
+.shortcuts-body kbd { min-width: 22px; padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--panel); color: var(--dim); font-family: var(--sans); font-size: var(--font-size-micro); text-align: center; }
+@media (max-width: 560px) { .shortcuts-body { grid-template-columns: 1fr; } }
+
 /* ---------------- collapsed side menu ---------------- */
 /* The count pill was as big as the icon and sat on top of it. In the narrow
    rail it is a dot at the icon's corner; the number is in the item's tooltip

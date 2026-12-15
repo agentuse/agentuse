@@ -461,7 +461,7 @@ export default function ApprovalsList() {
                 <ul>{data.errors.map((e) => <li key={e.projectId}>{e.projectId}: {e.message}</li>)}</ul>
               </InlineError>
             )}
-            {loading && !data && <Loading label="Loading approvals…" />}
+            {loading && !data && <Loading label="Loading approvals…" rows={6} />}
           </div>
         )}
 

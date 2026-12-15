@@ -450,7 +450,7 @@
 .agents-page .agents-shelf > summary:hover .agents-folder-label { color: var(--spot); }
 .agents-page .agents-shelf-desc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font-weight: var(--weight-normal); }
 .agents-page .agents-shelf-rule { flex: 1; min-width: 12px; height: 1px; background: var(--line); }
-.agents-page .agents-shelf-chevron { width: 15px; height: 15px; flex: 0 0 auto; color: var(--faint); transition: transform 160ms ease; }
+.agents-page .agents-shelf-chevron { width: 15px; height: 15px; flex: 0 0 auto; color: var(--faint); transition: transform var(--motion-base) ease; }
 .agents-page .agents-shelf:not([open]) .agents-shelf-chevron { transform: rotate(-90deg); }
 .agents-page .agents-shelf:not([open]) > summary { padding-bottom: 2px; }
 
@@ -486,7 +486,7 @@
 .agents-page .agent-graph-fade i:nth-child(4) { backdrop-filter: blur(8px); mask-image: linear-gradient(var(--fade-dir), transparent 75%, #000 100%); }
 .agents-page .agent-graph-canvas { position: relative; }
 .agents-page .agent-graph-edges { position: absolute; inset: 0; color: var(--hint); }
-.agents-page .agent-graph-edge path { stroke: currentColor; stroke-width: 1.3; transition: opacity 120ms ease; }
+.agents-page .agent-graph-edge path { stroke: currentColor; stroke-width: 1.3; transition: opacity var(--motion-fast) ease; }
 .agents-page .agent-graph-edge.dependency path { stroke-dasharray: 5 4; }
 .agents-page .agent-graph-edge.hi { color: var(--spot); }
 .agents-page .agent-graph-edge.soft-dim { opacity: 0.35; }
@@ -516,7 +516,7 @@
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--ink);
-  transition: opacity 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+  transition: opacity var(--motion-fast) ease, border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 .agents-page a.agent-graph-node:hover { border-color: var(--line-strong); box-shadow: 0 2px 10px rgba(26, 26, 24, 0.1); }
 .agents-page .agent-graph-node.dim { opacity: 0.3; }
@@ -556,7 +556,7 @@
   color: var(--ink);
   cursor: pointer;
   opacity: 0;
-  transition: opacity 120ms ease;
+  transition: opacity var(--motion-fast) ease;
 }
 .agents-page .agent-graph-run svg { width: 11px; height: 11px; margin-left: 1px; }
 .agents-page .agent-graph-run:hover { background: var(--well); }

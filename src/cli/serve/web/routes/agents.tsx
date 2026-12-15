@@ -1027,7 +1027,7 @@ export default function Agents({ project }: { project?: string } = {}) {
               ? (
                 <Card>
                   {loading && !data
-                    ? <Loading label="Loading agents…" />
+                    ? <Loading label="Loading agents…" rows={8} />
                     : (
                       <div class="agents-empty">
                         {emptyMsg}
