@@ -9,6 +9,12 @@
 export const PANEL_QUERY = 'panel';
 const OPEN_EVENT = 'agentuse:open-side-panel';
 const MAIN_MESSAGE = 'agentuse:open-in-main';
+const CLOSE_MESSAGE = 'agentuse:close-side-panel';
+
+/** How long a press of Fix may take to open the reviser and start it. */
+const FIX_REQUEST_MS = 60_000;
+
+const fixRequestKey = (projectId: string, agentPath: string) => `agentuse:fix-request:${projectId}:${agentPath}`;
 
 export function withPanelQuery(href: string): string {
   const url = new URL(href, 'https://agentuse.local');
@@ -82,7 +88,31 @@ export function openInPanelOnClick(href: string): (event: MouseEvent) => void {
   };
 }
 
+/**
+ * Starting the reviser spends money, so the address alone must never do it: a
+ * link someone else sent could carry `fix=1` and their own words. The Fix
+ * button leaves this note for the reviser's page, which uses it once.
+ */
+function noteFixRequest(request: ReviseRequest): void {
+  try {
+    localStorage.setItem(fixRequestKey(request.projectId, request.agentPath), String(Date.now()));
+  } catch { /* without storage the reviser shows its form filled in instead */ }
+}
+
+/** True once, when the Fix button opened this page just now. */
+export function takeFixRequest(projectId: string, agentPath: string, now = Date.now()): boolean {
+  try {
+    const key = fixRequestKey(projectId, agentPath);
+    const at = Number(localStorage.getItem(key));
+    localStorage.removeItem(key);
+    return at > 0 && now - at < FIX_REQUEST_MS;
+  } catch {
+    return false;
+  }
+}
+
 export function openRevisePanel(request: ReviseRequest): void {
+  if (request.fix) noteFixRequest(request);
   openSidePanel(revisePanelHref(request));
 }
 
@@ -108,6 +138,19 @@ export function openInMain(href: string): void {
     return;
   }
   window.location.assign(href);
+}
+
+/** From inside the browser drawer: close it. */
+export function closeSidePanel(): void {
+  if (window.parent !== window) window.parent.postMessage({ type: CLOSE_MESSAGE }, window.location.origin);
+}
+
+export function onCloseSidePanelRequest(listener: () => void): () => void {
+  const handler = (event: MessageEvent) => {
+    if (event.origin === window.location.origin && (event.data as { type?: unknown } | null)?.type === CLOSE_MESSAGE) listener();
+  };
+  window.addEventListener('message', handler);
+  return () => window.removeEventListener('message', handler);
 }
 
 /** Main window side of openInMain for the browser drawer. Returns the unsubscribe. */

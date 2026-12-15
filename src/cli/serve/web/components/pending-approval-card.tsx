@@ -69,14 +69,15 @@ interface GateTag {
 }
 
 /** What kind of look a gate needs, as short tags: a pick among options, a
- *  revision to guide, or a later round of one the reviewer already commented on. */
+ *  revision to guide, or a later round of one that was already sent back with changes, by the
+ *  reviewer or by a coding agent's message. */
 export function gateTags(row: ApprovalRow): GateTag[] {
   const tags: GateTag[] = [];
   if (row.needsRevisionGuidance) tags.push({ label: 'revision needed', revised: true });
   else if (row.hasOptions) tags.push({ label: 'pick', revised: false });
   if (row.round !== undefined && row.round > 1) {
-    const comments = row.round - 1;
-    tags.push({ label: `round ${row.round}`, revised: true, title: `Round ${row.round}: you commented ${comments} time${comments === 1 ? '' : 's'} on this gate` });
+    const before = row.round - 1;
+    tags.push({ label: `round ${row.round}`, revised: true, title: `Round ${row.round}: sent back ${before} time${before === 1 ? '' : 's'} with changes` });
   } else if (isRevisedGate(row)) {
     tags.push({ label: 'revised', revised: true });
   }

@@ -22,6 +22,10 @@ export function setPaneState(next: PaneState): void {
   for (const listener of listeners) listener(state);
 }
 
+export function paneAvailable(): boolean {
+  return state.available;
+}
+
 export function usePaneState(): PaneState {
   const [current, setCurrent] = useState(state);
   useEffect(() => {

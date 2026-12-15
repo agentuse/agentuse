@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { Database } from 'lucide-preact';
 import { fetchStores, type StoresIndexPayload } from '../lib/api';
@@ -38,10 +38,11 @@ export function storeHref(name: string, project: string | undefined): string {
   return `/stores/${encodeURIComponent(name)}${project ? `?project=${encodeURIComponent(project)}` : ''}`;
 }
 
-// Opening a store remounts the route, so the list keeps its last answer and
-// its scroll position here and does not flash empty or jump to the top.
+// Opening a store remounts the route, so the list keeps its last answer, its
+// filter and its scroll position here and does not flash empty or start over.
 const listCache = new Map<string, StoresIndexPayload>();
 let listScrollTop: number | null = null;
+const listView: { segment: Segment; query: string; showQuiet: boolean } = { segment: 'all', query: '', showQuiet: false };
 
 function needsAttention(store: StoreBrowserSummary): boolean {
   return store.display === 'pipeline' && storeNeedsAttention(store.statusCounts);
@@ -200,9 +201,10 @@ export function StoresLayout(props: {
   if (fetched.data) listCache.set(cacheKey, fetched.data);
   const data = fetched.data ?? listCache.get(cacheKey) ?? null;
 
-  const [segment, setSegment] = useState<Segment>('all');
-  const [query, setQuery] = useState('');
-  const [showQuiet, setShowQuiet] = useState(false);
+  const [segment, setSegment] = useState<Segment>(listView.segment);
+  const [query, setQuery] = useState(listView.query);
+  const [showQuiet, setShowQuiet] = useState(listView.showQuiet);
+  useEffect(() => { Object.assign(listView, { segment, query, showQuiet }); }, [segment, query, showQuiet]);
 
   const stores = data?.stores ?? [];
   const multiProject = data?.multiProject ?? false;
@@ -216,13 +218,16 @@ export function StoresLayout(props: {
   });
   // Quiet stores are shelved, so they fold into one row unless the reader
   // asked for them, through the segment or by opening the row.
-  const foldQuiet = segment !== 'quiet' && !showQuiet;
-  const visible = foldQuiet ? filtered.filter((store) => !isQuietStore(store, now)) : filtered;
-  const collapsed = foldQuiet ? filtered.filter((store) => isQuietStore(store, now)) : [];
+  // The store that is open always keeps its row.
+  const isOpen = (store: StoreBrowserSummary) => Boolean(props.selected && store.name === props.selected.name
+    && (!multiProject || !props.selected.project || store.projectId === props.selected.project));
+  const folded = (store: StoreBrowserSummary) => segment !== 'quiet' && !showQuiet && isQuietStore(store, now) && !isOpen(store);
+  const visible = filtered.filter((store) => !folded(store));
+  const collapsed = filtered.filter(folded);
 
   const first = visible[0];
   const selectedStore = props.selected
-    ? stores.find((store) => store.name === props.selected!.name && (!multiProject || !props.selected!.project || store.projectId === props.selected!.project))
+    ? stores.find(isOpen)
     : first;
   const selectedKey = selectedStore
     ? storeKey(selectedStore)

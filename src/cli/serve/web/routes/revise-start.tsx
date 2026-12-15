@@ -5,13 +5,13 @@ import { ApiRequestError, fetchProjectChangesets } from '../lib/api';
 import { loadAuthoringModels, storeAuthoring, type AuthoringModelOption } from '../lib/authoring-prefs';
 import { changesetEntries, rememberChangesetToken, startReviseChangeset } from '../lib/changeset-entry';
 import { changesetReviewHref } from '../lib/changeset-view';
-import { panelTitle, withPanelQuery } from '../lib/side-panel';
+import { panelTitle, takeFixRequest, withPanelQuery } from '../lib/side-panel';
 import { useTitle } from '../hooks/use-title';
 import { Loading } from '../components/loading';
 
 /**
  * The first screen of the reviser in the side panel. It asks what to change,
- * or, for the Fix button, starts straight away from the failed run. Once the
+ * or, when the Fix button opened it, starts straight away from the failed run. Once the
  * reviser is running the panel turns into that change set's review page. An
  * agent that already has changes open goes straight to them.
  */
@@ -21,25 +21,44 @@ export function fixInstruction(reason?: string): string {
   return `This agent is failing.${why} Find out why and fix it. If the cause is outside this agent and its scripts, or needs a login, key or other setup, say so instead of changing files.`;
 }
 
+// What was typed survives closing the panel, until the reviser starts with it.
+const draftKey = (projectId: string, agentPath: string) => `agentuse:revise-draft:${projectId}:${agentPath}`;
+
+function readDraft(projectId: string, agentPath: string): string {
+  try {
+    return sessionStorage.getItem(draftKey(projectId, agentPath)) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function keepDraft(projectId: string, agentPath: string, text: string): void {
+  try {
+    if (text.trim()) sessionStorage.setItem(draftKey(projectId, agentPath), text);
+    else sessionStorage.removeItem(draftKey(projectId, agentPath));
+  } catch { /* keeping the draft is a convenience only */ }
+}
+
 export default function ReviseStart() {
   const location = useLocation();
   const projectId = location.query.project ?? '';
   const agentPath = location.query.agent ?? '';
   const agentName = location.query.name || agentPath.split('/').pop()?.replace(/\.agentuse$/, '') || 'this agent';
   const originSessionId = location.query.origin || undefined;
-  const autoFix = location.query.fix === '1';
+  const isFix = location.query.fix === '1';
+  const [autoFix] = useState(() => isFix && takeFixRequest(projectId, agentPath));
 
   const [models, setModels] = useState<AuthoringModelOption[] | null>(null);
   const [model, setModel] = useState('');
   const [reasoning, setReasoning] = useState<ReasoningLevel>('medium');
-  const [instruction, setInstruction] = useState('');
+  const [instruction, setInstruction] = useState(() => readDraft(projectId, agentPath) || (isFix ? fixInstruction(location.query.reason) : ''));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsProvider, setNeedsProvider] = useState(false);
   const instructionRef = useRef<HTMLTextAreaElement>(null);
   const started = useRef(false);
 
-  useTitle(panelTitle(autoFix ? 'Fix' : 'Revise', agentName));
+  useTitle(panelTitle(isFix ? 'Fix' : 'Revise', agentName));
 
   const openChangeset = (sessionId: string, token?: string) => {
     location.route(withPanelQuery(changesetReviewHref(projectId, sessionId, token)), true);
@@ -59,6 +78,7 @@ export default function ReviseStart() {
         reasoning: chosenReasoning,
         originSessionId,
       });
+      keepDraft(projectId, agentPath, '');
       rememberChangesetToken(payload.changeset.sessionId, payload.sessionToken);
       openChangeset(payload.changeset.sessionId, payload.sessionToken);
     } catch (caught) {
@@ -139,7 +159,7 @@ export default function ReviseStart() {
             ? 'The reviser reads this run, finds the cause and proposes a change. Nothing changes until you apply it.'
             : 'The reviser reads this agent and proposes a change. Nothing changes until you apply it.'}</span></div>
           {originSessionId && <p class="agent-revision-gate-note">This changes the agent for future runs, not the run you came from.</p>}
-          <label class="agent-revision-field"><span>What should change?</span><textarea ref={instructionRef} value={instruction} disabled={busy} placeholder="e.g. exclude refunded orders, or make results shorter without missing urgent tickets" onInput={(event) => setInstruction((event.target as HTMLTextAreaElement).value)} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); submit(); } }} /></label>
+          <label class="agent-revision-field"><span>What should change?</span><textarea ref={instructionRef} value={instruction} disabled={busy} placeholder="e.g. exclude refunded orders, or make results shorter without missing urgent tickets" onInput={(event) => { const text = (event.target as HTMLTextAreaElement).value; setInstruction(text); keepDraft(projectId, agentPath, text); }} onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); submit(); } }} /></label>
           <div class="agent-revision-models">
             <label class="agent-revision-field"><span>Authoring model</span><select value={model} disabled={busy} onChange={(event) => { const value = (event.target as HTMLSelectElement).value; setModel(value); storeAuthoring({ model: value }); }}>{models.map((option) => <option value={option.value}>{option.label}</option>)}</select></label>
             <label class="agent-revision-field"><span>Thinking effort</span><select value={reasoning} disabled={busy} onChange={(event) => { const value = (event.target as HTMLSelectElement).value as ReasoningLevel; setReasoning(value); storeAuthoring({ reasoning: value }); }}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>

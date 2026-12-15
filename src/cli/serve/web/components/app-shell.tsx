@@ -28,12 +28,14 @@ import { isCloudMode } from '../lib/cloud';
 import { IS_APPLE, goHint } from '../lib/shortcuts';
 import { MachineSwitcher } from './cloud-gate';
 import type { DesktopBrowserPaneState } from './debug-prompt-button';
-import { isPanelHref, onOpenInMainRequest, onSidePanelRequest, openInMain } from '../lib/side-panel';
-import { onPaneToggle, setPaneState } from '../lib/pane';
+import { closeSidePanel, isPanelHref, onCloseSidePanelRequest, onOpenInMainRequest, onSidePanelRequest, openInMain } from '../lib/side-panel';
+import { onPaneToggle, paneAvailable, setPaneState, togglePane } from '../lib/pane';
 import { PaneToggle } from './page-chrome';
 
 /** Expanded (names + recent runs) is the default; the icon rail is the opt-in. */
 const SIDEBAR_PREF_KEY = 'agentuse-sidebar-expanded';
+/** Where a collapsed menu was remembered before v0.26. Read until the menu is next toggled. */
+const OLD_SIDEBAR_PREF_KEY = 'agentuse-sidebar-collapsed';
 const SIDEBAR_WIDTH_PREF_KEY = 'agentuse-sidebar-width';
 export const DEFAULT_SIDEBAR_WIDTH = 224;
 export const MIN_SIDEBAR_WIDTH = 180;
@@ -74,13 +76,26 @@ export function clampSidebarWidth(width: number): number {
   return Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, Math.round(width)));
 }
 
-export function isSidebarToggleShortcut(event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'>): boolean {
-  return !event.altKey && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'b';
+type ShortcutKeys = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'> & { shiftKey?: boolean };
+
+export function isSidebarToggleShortcut(event: ShortcutKeys): boolean {
+  return !event.altKey && !event.shiftKey && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'b';
+}
+
+export function isPaneToggleShortcut(event: ShortcutKeys): boolean {
+  return !event.altKey && event.shiftKey === true && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'b';
+}
+
+/** Esc belongs to the menu or dialog on top, when there is one. */
+function escapeIsTaken(event: KeyboardEvent): boolean {
+  return event.defaultPrevented
+    || document.querySelector('dialog[open], [role="dialog"], [role="menu"], [role="listbox"], [aria-haspopup][aria-expanded="true"]') !== null;
 }
 
 function readSidebarPreference(): boolean {
   try {
-    return localStorage.getItem(SIDEBAR_PREF_KEY) === 'false';
+    const expanded = localStorage.getItem(SIDEBAR_PREF_KEY);
+    return expanded === null ? localStorage.getItem(OLD_SIDEBAR_PREF_KEY) === 'true' : expanded === 'false';
   } catch {
     return false;
   }
@@ -187,6 +202,12 @@ export function AppShell({ children }: { children: ComponentChildren }) {
       if (isSidebarToggleShortcut(event)) {
         event.preventDefault();
         toggleSidebar();
+        return;
+      }
+      if (isPaneToggleShortcut(event)) {
+        if (!paneAvailable()) return;
+        event.preventDefault();
+        togglePane();
         return;
       }
       const page = navigationPageForShortcut(event);
@@ -314,10 +335,28 @@ export function AppShell({ children }: { children: ComponentChildren }) {
 
   useEffect(() => {
     if (!sidePanelHref) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setSidePanelHref(null); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Read before the menu on top closes itself, so one Esc never closes both.
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !escapeIsTaken(event)) setSidePanelHref(null); };
+    window.addEventListener('keydown', onKey, true);
+    const unsubscribe = onCloseSidePanelRequest(() => setSidePanelHref(null));
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      unsubscribe();
+    };
   }, [sidePanelHref]);
+
+  useEffect(() => {
+    if (!inPanel || isDesktop) return;
+    const onKey = (event: KeyboardEvent) => {
+      // A run's own page uses Esc for Reject, and only the first reviser
+      // screen keeps what was typed, so Esc while typing closes just that one.
+      if (event.key !== 'Escape' || onRunPage || escapeIsTaken(event)) return;
+      const typing = event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement;
+      if (!typing || pathname === '/revise') closeSidePanel();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [inPanel, isDesktop, onRunPage, pathname]);
 
   useEffect(() => {
     if (!inPanel) return;

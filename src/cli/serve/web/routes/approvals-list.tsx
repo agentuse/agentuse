@@ -355,6 +355,11 @@ export default function ApprovalsList() {
   const openIndex = ordered.length === 0 ? -1 : foundIndex >= 0 ? foundIndex : Math.min(lastIndex.current, ordered.length - 1);
   const openRow = openIndex >= 0 ? ordered[openIndex] : undefined;
   useEffect(() => { if (openIndex >= 0) lastIndex.current = openIndex; }, [openIndex]);
+  // Whatever is open stays open: only a click, j or k moves the pane. Without
+  // this, a run coming back with a new draft pulled the pane to itself and
+  // threw away what was being typed on another one.
+  const openRowKey = split && openRow ? rowKey(openRow) : null;
+  useEffect(() => { if (openRowKey !== null) setOpenKey(openRowKey); }, [openRowKey]);
   useEffect(() => {
     if (!split) return;
     const onKey = (event: KeyboardEvent) => {

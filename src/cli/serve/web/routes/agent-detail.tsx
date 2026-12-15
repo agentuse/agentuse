@@ -286,7 +286,9 @@ export function agentHealth(rows: readonly SessionRow[], schedulePaused: boolean
   if (failingStreak(rows).length > 0) return { tone: 'failed', label: 'Failing' };
   if (schedulePaused) return { tone: 'neutral', label: 'Paused' };
   const latest = rows.find((row) => isEndedStatus(row.status));
-  return latest ? { tone: 'ok', label: 'Healthy' } : null;
+  if (!latest) return null;
+  const last = runStatus(latest);
+  return last.tone === 'done' ? { tone: 'ok', label: 'Healthy' } : { tone: last.tone, label: last.label };
 }
 
 function runWhen(at: number): string {

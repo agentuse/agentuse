@@ -641,7 +641,7 @@ describe('PendingApprovalRow', () => {
       { ...base, sessionId: 'r1', summary: 'Fresh gate.', round: 1, suspendedAt: now - 30_000 },
     ]} />);
     expect(html).toContain('>round 3<');
-    expect(html).toContain('you commented 2 times');
+    expect(html).toContain('sent back 2 times with changes');
     expect(html).not.toContain('>revised<');
     expect(html.match(/pending-row-tag revised/g)).toHaveLength(1);
   });

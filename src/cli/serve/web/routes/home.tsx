@@ -382,7 +382,11 @@ const PHONE_WAITING_ROWS = 3;
 /** Home on a phone: only what needs you, each kind of work one tap from its
  *  own screen. The full Home (Today, results, coming up, departments) is the
  *  Today sub view, ?section=today. */
+/** Whether Home has heard back on everything it needs before it can say "Nothing needs you". */
+type HomeCheck = 'ready' | 'checking' | 'failed';
+
 function PhoneHomeSummary(props: {
+  check: HomeCheck;
   pending: ApprovalRow[];
   changesets: number;
   broken: BrokenAgent[];
@@ -398,7 +402,11 @@ function PhoneHomeSummary(props: {
   return (
     <div class="phone-home">
       <ListLabel count={total}>Waiting on you</ListLabel>
-      {waiting.length === 0
+      {waiting.length === 0 && props.check === 'checking'
+        ? <Loading label="Checking what needs you" rows={2} />
+        : waiting.length === 0 && props.check === 'failed'
+        ? <RowList><LinkRow href="/approvals" tone="quiet" title="Couldn't check everything" sub="Open Approvals to look there" /></RowList>
+        : waiting.length === 0
         ? <RowList><LinkRow href="/approvals" tone="done" title="Nothing waiting on you" sub="Past decisions are in Approvals" /></RowList>
         : (
           <RowList>
@@ -471,6 +479,7 @@ function SectionLabel(props: { tone: Tone; label: string; count?: number; note?:
  *  exists to give. A tab narrows it to one section. */
 function AttentionCard(props: {
   view: HomeView;
+  check: HomeCheck;
   pending: ApprovalRow[];
   changesets: ChangesetEntry[];
   /** Every undismissed failed run, what "dismiss all" clears. */
@@ -534,7 +543,9 @@ function AttentionCard(props: {
         : 'Nothing needs you. Every scheduled agent is delivering at its usual pace.';
   return (
     <Card class="home-attention" id="attn">
-      {empty && <div class="home-empty">{emptyText}</div>}
+      {empty && (props.check === 'checking'
+        ? <Loading label="Checking what needs you" rows={4} />
+        : <div class="home-empty">{props.check === 'failed' ? 'Couldn\'t check everything, so something may need you.' : emptyText}</div>)}
       {show.waiting && waitingCount > 0 && (
         <>
           <SectionLabel
@@ -1120,10 +1131,27 @@ export default function Home() {
 
   const location = useLocation();
   const phoneSummary = isPhone && location.query.section !== 'today';
-  const [view, setView] = useState<HomeView>(() => {
-    const asked = location.query.view;
-    return asked && HOME_VIEWS.has(asked) ? asked as HomeView : 'attention';
-  });
+  const askedView = location.query.view;
+  const view: HomeView = askedView && HOME_VIEWS.has(askedView) ? askedView as HomeView : 'attention';
+  const setView = (next: HomeView) => {
+    const params = new URLSearchParams();
+    if (location.query.section) params.set('section', location.query.section);
+    if (next !== 'attention') params.set('view', next);
+    const query = params.toString();
+    location.route(query ? `/?${query}` : '/', true);
+  };
+
+  const approvalsError = attentionState.error && (attentionState.data === null || !attentionState.live) ? attentionState.error : null;
+  const failures: Array<[what: string, message: string]> = [
+    ...(error ? [['projects', error.message] as [string, string]] : []),
+    ...(approvalsError ? [['approvals', approvalsError.message] as [string, string]] : []),
+    ...(liveHome.error ? [['sessions', liveHome.error.message] as [string, string]] : []),
+    ...(agentHealth.error ? [['agent health', agentHealth.error.message] as [string, string]] : []),
+    ...((changesetReviews.data?.errors.length ?? 0) > 0 ? [['some change reviews', changesetReviews.data!.errors.join('; ')] as [string, string]] : []),
+  ];
+  const check: HomeCheck = failures.length > 0 ? 'failed'
+    : !primaryReady || agentHealth.data === null ? 'checking'
+      : 'ready';
 
   const runs24h = operationalSessions.length;
   // Crashes only, matching the /sessions?status=error filter this stat links to.
@@ -1144,7 +1172,11 @@ export default function Home() {
     ? `${attentionTotal} need${attentionTotal === 1 ? 's' : ''} you`
     : waiting.length > 0
       ? `${plural(waiting.length, 'session')} ${allWaitingResuming ? 'resuming' : 'suspended'}`
-      : 'Nothing needs you';
+      : check === 'checking'
+        ? 'Checking…'
+        : check === 'failed'
+          ? 'Couldn\'t check everything'
+          : 'Nothing needs you';
 
   if (noProjects || noAgents) {
     return (
@@ -1174,6 +1206,16 @@ export default function Home() {
 
   const newRun = <CtaButton icon={<Plus aria-hidden="true" strokeWidth={2} />} aria-label="New run" title="Pick an agent to run" onClick={() => openAgentPalette()}>New run</CtaButton>;
 
+  const showNotices = (previewRequested && data) || data?.update || failures.length > 0;
+  const notices = showNotices && (
+    <div class="home-notices">
+      {(previewRequested && data)
+        ? <UpdateBanner update={previewUpdate(data.version)} persistDismissal={false} />
+        : data?.update && <UpdateBanner update={data.update} />}
+      {failures.map(([what, message]) => <InlineError key={what}>Couldn't load {what}: {message}</InlineError>)}
+    </div>
+  );
+
   if (phoneSummary) {
     return (
       <div class="page-home is-phone-summary">
@@ -1183,7 +1225,9 @@ export default function Home() {
           actions={newRun}
         />
         <PageWell class="home-well">
+          {notices}
           <PhoneHomeSummary
+            check={check}
             pending={pendingRows}
             changesets={pendingChangesets.length}
             broken={broken}
@@ -1215,22 +1259,14 @@ export default function Home() {
         />
       )}
       <PageWell class="home-well">
-        {((previewRequested && data) || data?.update || error || liveHome.error || (changesetReviews.data?.errors.length ?? 0) > 0) && (
-          <div class="home-notices">
-            {(previewRequested && data)
-              ? <UpdateBanner update={previewUpdate(data.version)} persistDismissal={false} />
-              : data?.update && <UpdateBanner update={data.update} />}
-            {error && <InlineError>Failed to load: {error.message}</InlineError>}
-            {liveHome.error && <InlineError>Failed to load sessions: {liveHome.error.message}</InlineError>}
-            {(changesetReviews.data?.errors.length ?? 0) > 0 && <InlineError>Failed to load some change reviews: {changesetReviews.data!.errors.join('; ')}</InlineError>}
-          </div>
-        )}
+        {notices}
         <div class="well-stack home-main">
           {showRunning && <WorkingNow running={running} />}
           {showChats && <CodingAgents chats={chats.chats} agents={chats.agents} onDismissed={runChats.refetch} />}
           {showAttention && (
             <AttentionCard
               view={view}
+              check={check}
               pending={pendingRows}
               changesets={pendingChangesets}
               failed={failedRecent}
