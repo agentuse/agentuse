@@ -128,7 +128,7 @@
 .sched-runs .runspark-bar.waiting { background: var(--status-waiting); }
 .sched-runs .runspark-bar.failed { background: var(--status-failed); }
 
-.sched-last { min-width: 0; }
+.sched-last { display: flex; align-items: center; min-width: 0; }
 .sched-result { display: inline-flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; }
 .sched-result .status-pill { flex: 0 0 auto; }
 .sched-result-when { min-width: 0; color: var(--faint); font-size: var(--font-size-micro); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

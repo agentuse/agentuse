@@ -214,3 +214,7 @@ dialog.shortcuts-dialog .dialog-head .title::before { content: none; }
 @media (min-width: 721px) and (hover: none) {
   .app-shell .page-schedules .sched-actions .ui-btn { opacity: 1; }
 }
+/* The buttons wrap under the name here, so the note needs room below them. */
+@media (max-width: 640px) {
+  .app-shell .page-schedules .sched-note { margin-top: 4px; margin-bottom: 10px; }
+}
