@@ -76,6 +76,8 @@ export interface ApprovalPageInfo {
   actionFailure?: ApprovalActionFailure;
   /** Resume the parent by retrying its interrupted delegated child. */
   cascadeRetryable?: boolean;
+  /** A step the person approved already ran in this run or a helper's, so redoing the run could repeat it. */
+  approvedStepRan?: boolean;
   childSessions?: ChildSessionSummary[];
   importantDescendants?: ImportantDescendantSummary[];
   importantDescendantEvents?: ImportantDescendantEvent[];

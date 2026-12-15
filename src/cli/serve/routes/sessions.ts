@@ -20,7 +20,6 @@ const CODING_AGENT_CLIENT_MAX_CHARS = 40;
 const CODING_AGENT_ACTION_MAX_CHARS = 140;
 import { escapeHtml } from "../ui";
 import type { ServeContext, ServeRequest } from "../context";
-import { approvedStepRan } from "../../../session/approved-step";
 
 /**
  * The sessions surface: the list and its event stream, one session's payload,
@@ -839,7 +838,7 @@ export async function sessionRoutes(ctx: ServeContext, rq: ServeRequest): Promis
           sendError(res, 409, "SESSION_NOT_ENDED", `Session is ${sessionStatus}`);
           return;
         }
-        if (approvedStepRan(info.approval.logs ?? [])) {
+        if (info.approval.approvedStepRan) {
           sendError(res, 409, "ALREADY_ACTED", "This run already did a step the person approved, so a follow-up could repeat it. Suggest a change to the agent for the next run instead.");
           return;
         }

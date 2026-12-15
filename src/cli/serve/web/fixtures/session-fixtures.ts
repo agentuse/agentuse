@@ -554,6 +554,7 @@ export function buildSessionFixtures(): SessionFixture[] {
       hint: 'Ended card. The box asks "What should change next time?" and says the run already acted. Sending opens the rule preview for the next run; nothing is re-run.',
       status: 'completed',
       approval: header('ended-sent', 'completed', 40 * MINUTE, {
+        approvedStepRan: true,
         agent: { ...agent('weekly-digest', 'Weekly Digest', 'Collects the week\'s notable changes and drafts one digest post.'), filePath: '/fixtures/agents/weekly-digest.agentuse' },
       }),
       logs: [
@@ -587,6 +588,7 @@ export function buildSessionFixtures(): SessionFixture[] {
       hint: 'Error card. Under the box: "A step you approved ran before this failed, so it may have gone out." with Fix the agent only; no Try again. The box asks what should change next time.',
       status: 'error',
       approval: header('failed-after-sent', 'error', 40 * MINUTE, {
+        approvedStepRan: true,
         agent: { ...agent('weekly-digest', 'Weekly Digest', 'Collects the week\'s notable changes and drafts one digest post.'), filePath: '/fixtures/agents/weekly-digest.agentuse' },
         errorCode: 'TOOL_ERROR',
         errorMessage: 'Slack returned 500 while pinning the digest.',

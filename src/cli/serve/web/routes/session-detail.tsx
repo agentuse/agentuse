@@ -38,7 +38,6 @@ import { useSmartBack } from '../hooks/use-smart-back';
 import { useNow } from '../hooks/use-now';
 import { activeDuration, type ActiveTiming } from '../../../../session/timing';
 import { isExecutingSessionStatus } from '../../../../session/status';
-import { approvedStepRan } from '../../../../session/approved-step';
 import {
   formatTokens,
   formatElapsedClock,
@@ -2094,7 +2093,7 @@ export default function SessionDetail() {
   ) : null;
   // An approved step already ran, so a follow-up could repeat it. A change
   // asked for now is saved for the next run instead.
-  const alreadyActed = approvedStepRan(orderedLogs);
+  const alreadyActed = approval?.approvedStepRan === true;
   const failurePanel = actionFailure && (
     <ApprovalFailurePanel
       key={`${actionFailure.action}:${actionFailure.code}:${actionFailure.message}`}

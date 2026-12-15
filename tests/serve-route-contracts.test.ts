@@ -450,9 +450,8 @@ describe('session route contracts', () => {
 
   it('refuses a coding agent follow-up on a run that already did an approved step', async () => {
     const continued: any[] = [];
-    const approvedGate = { id: 'gate-1', type: 'tool', tool: 'await_human', status: 'completed', title: 'await_human approved', details: { decisionStatus: 'approved' } };
     const result = await invokeRoute(sessionRoutes, contextStub({
-      findSessionInfo: async () => ({ success: true, project: { id: 'project-a', root: '/project' } as any, info: approvalInfo('error', { logs: [approvedGate] }) }),
+      findSessionInfo: async () => ({ success: true, project: { id: 'project-a', root: '/project' } as any, info: approvalInfo('error', { approvedStepRan: true }) }),
       startSessionContinue: (res, params) => {
         continued.push(params);
         sendJSON(res, 202, { success: true });

@@ -10,6 +10,7 @@ import { completeApprovalValueDisplay } from '../utils/approval-value';
 import { SessionManager } from '../session/index.js';
 import { initStorage, CorruptStorageError } from '../storage/index.js';
 import type { Part, SessionInfo } from '../session';
+import { approvedStepRan } from '../session/approved-step';
 import { aggregateSessionTokenUsage, dismissedAtField, mockField, sessionErrorFields, valueAsRecord } from './helpers.js';
 import { buildApprovalLogs, buildAwaitHumanDetails, approvalWasRolledBackAfterResume, judgeSummaryForGate, judgedAttempt, logsWithRecoveredApprovalDecision, logsWithSessionError, normalizeApprovalChanges, normalizeApprovalOptions, normalizeApprovalReference, normalizeReviewEscalation } from './approval-logs.js';
 import { approvalInfoCacheKey, sessionBelongsToProject, withApprovalInfoCache } from './cache.js';
@@ -159,13 +160,7 @@ export async function getApprovalInfoUncached(req: ExecuteRequest) {
       { session: found.session, parts: parts as Part[] },
       ...descendantEvidence,
     ]);
-    const approvalParts = parts.filter((part: any) => {
-      if (part?.type !== 'tool') return false;
-      const kind = part?.state?.status === 'pending'
-        ? part?.state?.resumePayload?.kind
-        : part?.state?.metadata?.resumePayload?.kind;
-      return part?.tool === 'await_human' || kind === 'await_human' || kind === 'tool_approval';
-    }) as any;
+    const approvalParts = parts.filter(isGatePart) as any;
     const pendingApprovalPart = [...approvalParts].reverse().find((part: any) =>
       part?.state?.status === 'pending'
     );
@@ -264,6 +259,17 @@ export async function getApprovalInfoUncached(req: ExecuteRequest) {
       }
     }
 
+    const rolledBackAfterResume = Boolean(effectiveApprovalPart) && (cascadeLeaf
+      ? approvalWasRolledBackAfterResume(cascadeLeaf.session, effectiveApprovalPart, cascadeLeaf.parts)
+      : approvalWasRolledBackAfterResume(found.session, effectiveApprovalPart, parts));
+    // Read from the whole tree: a helper's approved step leaves no approval in
+    // this run's own log, and the page only receives the newest log entries.
+    const approvedStepRanField = rolledBackAfterResume
+      || [parts, ...descendantEvidence.map((descendant) => descendant.parts)]
+        .some((sessionParts) => approvedStepRan(buildApprovalLogs(sessionParts.filter(isGatePart))))
+      ? { approvedStepRan: true as const }
+      : {};
+
     if (!effectiveApprovalPart) {
       return {
         id: req.id,
@@ -279,6 +285,7 @@ export async function getApprovalInfoUncached(req: ExecuteRequest) {
           ...(orphanedCascadeFields ?? {}),
           ...dismissedAtField(found.session),
           ...(reopenable && { reopenable }),
+          ...approvedStepRanField,
           agent: {
             id: found.session.agent.id,
             name: found.session.agent.name,
@@ -300,9 +307,6 @@ export async function getApprovalInfoUncached(req: ExecuteRequest) {
     }
 
     const state = effectiveApprovalPart.state;
-    const rolledBackAfterResume = cascadeLeaf
-      ? approvalWasRolledBackAfterResume(cascadeLeaf.session, effectiveApprovalPart, cascadeLeaf.parts)
-      : approvalWasRolledBackAfterResume(found.session, effectiveApprovalPart, parts);
     const sessionStatus = rolledBackAfterResume ? 'error' : found.session.status;
     if (rolledBackAfterResume) {
       logs = logsWithRecoveredApprovalDecision(logs, effectiveApprovalPart);
@@ -328,6 +332,7 @@ export async function getApprovalInfoUncached(req: ExecuteRequest) {
           ...sessionErrorFields(found.session),
           ...dismissedAtField(found.session),
           ...(reopenable && { reopenable }),
+          ...approvedStepRanField,
           agent: {
             id: found.session.agent.id,
             name: found.session.agent.name,
@@ -480,6 +485,7 @@ export async function getApprovalInfoUncached(req: ExecuteRequest) {
         ...sessionErrorFields(found.session),
         ...dismissedAtField(found.session),
         ...(reopenable && { reopenable }),
+        ...approvedStepRanField,
         agent: {
           id: found.session.agent.id,
           name: found.session.agent.name,
@@ -539,6 +545,14 @@ export async function getApprovalInfoUncached(req: ExecuteRequest) {
       error: { code: 'INTERNAL_ERROR', message: (err as Error).message },
     };
   }
+}
+
+function isGatePart(part: any): boolean {
+  if (part?.type !== 'tool') return false;
+  const kind = part?.state?.status === 'pending'
+    ? part?.state?.resumePayload?.kind
+    : part?.state?.metadata?.resumePayload?.kind;
+  return part?.tool === 'await_human' || kind === 'await_human' || kind === 'tool_approval';
 }
 
 /** The resumeToken a gate part carries, from its pending or settled state. */

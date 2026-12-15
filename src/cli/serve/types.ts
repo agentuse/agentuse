@@ -531,6 +531,8 @@ export interface ApprovalPageInfo {
   /** True when an ended (error/completed) session can be rolled back to its
    *  suspended approval gate for a manual retry (POST /sessions/:id/reopen). */
   reopenable?: boolean;
+  /** A step the person approved already ran in this run or a helper's, so redoing the run could repeat it. */
+  approvedStepRan?: boolean;
   childSessions?: ChildSessionSummary[];
   /** Important sessions at any depth, plus context-only bridge ancestors. The
    * direct-child field above is intentionally retained for API compatibility. */
