@@ -72,24 +72,16 @@
   /* ---------------- Schedules ---------------- */
   /* The timeline is dots on an hour line; a dot's name shows when pointed at.
      Names drawn above the line ran into each other. */
-  .app-shell .sched-timeline-label,
-  .app-shell .sched-timeline-leader,
-  .app-shell .sched-timeline-now span { display: none; }
-  .app-shell .sched-timeline-track { height: 40px !important; --axis-top: 10px !important; }
-  .app-shell .sched-timeline-body { padding: 14px 20px 4px; }
   /* One line per schedule, a hairline between, actions when pointed at. */
   .app-shell .page-schedules .sched-row { border-radius: 0; }
   .app-shell .page-schedules .sched-row + .sched-row { border-top: 1px solid var(--line); }
   .app-shell .page-schedules .sched-main { min-height: 46px; padding: 4px 12px; }
-  .app-shell .page-schedules .sched-when { display: flex; align-items: baseline; gap: 8px; }
-  .app-shell .page-schedules .sched-until { margin-top: 0; }
   .app-shell .page-schedules .sched-agent .agent-avatar { width: 20px; height: 20px; border-radius: var(--radius-xs); font-size: 9px; }
   .app-shell .page-schedules .sched-agent-text { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
   .app-shell .page-schedules .sched-agent-text > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .app-shell .page-schedules .sched-agent-text > :first-child { flex: 0 1 auto; }
   .app-shell .page-schedules .sched-agent-text > :not(:first-child) { flex: 1 1 0; }
   .app-shell .page-schedules .sched-expr { display: none; }
-  .app-shell .page-schedules .sched-note { margin-top: -8px; margin-bottom: 6px; padding: 0; border-radius: 0; background: transparent; font-size: 13px; }
   .app-shell .page-schedules .sched-actions .ui-btn { opacity: 0; }
   .app-shell .page-schedules .sched-row:hover .sched-actions .ui-btn,
   .app-shell .page-schedules .sched-row:focus-within .sched-actions .ui-btn { opacity: 1; }
@@ -106,26 +98,38 @@
   /* Flat groups under a grey band, like every list page. */
   .app-shell .settings-page .settings-nav { padding: 0; border: 0; background: transparent; box-shadow: none; }
   .app-shell .settings-page .settings-nav-item { height: 32px; min-height: 0; padding-top: 0; padding-bottom: 0; font-size: var(--font-size-caption); }
-  .app-shell .settings-page .settings-panel { gap: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
-  .app-shell .settings-page .settings-group { margin: 0 0 22px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-  .app-shell .settings-page .settings-group-title {
-    display: flex;
-    align-items: center;
-    min-height: 38px;
-    margin: 0 0 6px;
-    padding: 0 12px;
-    border-radius: var(--radius);
-    background: var(--panel-hover);
-    font-size: var(--font-size-caption);
-    font-weight: var(--weight-medium);
-  }
-  .app-shell .settings-page :is(.settings-group-hint, .settings-row, .settings-checks) { padding-left: 12px; padding-right: 12px; }
-  .app-shell .settings-page .settings-group-hint { margin: 8px 0; }
-  .app-shell .settings-page .settings-row { min-height: 46px; padding-top: 8px; padding-bottom: 8px; }
-  .app-shell .settings-page :is(.settings-row-label, .settings-check) { font-size: var(--font-size-caption); }
-  .app-shell .settings-page .settings-checks { gap: 6px; }
 }
+/* ---------------- every width ---------------- */
+/* The timeline is dots on an hour line, a schedule's note is plain coloured
+   text, and Settings is flat groups under grey bands, on a phone too. */
+.app-shell .sched-timeline-label,
+.app-shell .sched-timeline-leader,
+.app-shell .sched-timeline-now span { display: none; }
+.app-shell .sched-timeline-track { height: 40px !important; --axis-top: 10px !important; }
+.app-shell .sched-timeline-body { padding: 14px 20px 4px; }
+.app-shell .page-schedules .sched-note { margin-top: -8px; margin-bottom: 6px; padding: 0; border-radius: 0; background: transparent; font-size: 13px; }
+.app-shell .settings-page .settings-panel { gap: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.app-shell .settings-page .settings-group { margin: 0 0 22px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.app-shell .settings-page .settings-group-title {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  margin: 0 0 6px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  background: var(--panel-hover);
+  font-size: var(--font-size-caption);
+  font-weight: var(--weight-medium);
+}
+.app-shell .settings-page :is(.settings-group-hint, .settings-row, .settings-checks) { padding-left: 12px; padding-right: 12px; }
+.app-shell .settings-page .settings-group-hint { margin: 8px 0; }
+.app-shell .settings-page .settings-row { min-height: 46px; padding-top: 8px; padding-bottom: 8px; }
+.app-shell .settings-page :is(.settings-row-label, .settings-check) { font-size: var(--font-size-caption); }
+.app-shell .settings-page .settings-checks { gap: 6px; }
+
 @media (min-width: 1101px) {
+  .app-shell .page-schedules .sched-when { display: flex; align-items: baseline; gap: 8px; }
+  .app-shell .page-schedules .sched-until { margin-top: 0; }
   /* Room for the time with its countdown, and for a whole agent name. */
   .app-shell .sched-table { --sched-columns: 136px minmax(240px, 2fr) minmax(150px, 1fr) 126px minmax(170px, 1fr) 150px; }
   .app-shell .page-schedules .sched-note { margin-left: calc(12px + 136px + 18px); }
