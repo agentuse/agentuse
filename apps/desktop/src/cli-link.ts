@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import { accessSync, constants, existsSync, lstatSync, readlinkSync } from "node:fs";
 import { mkdir, rename, symlink, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -25,25 +24,6 @@ export function defaultCliLinkPath(): string {
 
 export function packagedCliLauncherPath(resourcesPath: string): string {
   return join(resourcesPath, "bin", "agentuse");
-}
-
-export function loginShellPath(
-  shell = process.env.SHELL,
-  fallback = process.env.PATH ?? "",
-): Promise<string> {
-  if (!shell) return Promise.resolve(fallback);
-  const marker = "__AGENTUSE_LOGIN_PATH__";
-  return new Promise((complete) => {
-    execFile(
-      shell,
-      ["-ilc", `printf '\\n${marker}%s\\n' "$PATH"`],
-      { timeout: 3_000, maxBuffer: 512_000 },
-      (_error, stdout) => {
-        const markedPath = stdout.slice(stdout.lastIndexOf(marker) + marker.length).split("\n")[0];
-        complete(stdout.includes(marker) && markedPath ? markedPath : fallback);
-      },
-    );
-  });
 }
 
 export function findCliExecutables(pathValue: string): string[] {

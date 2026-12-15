@@ -3,8 +3,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
-import { claudeLaunchArgs, claudeTranscriptPath, codexLaunchArgs, findProgram, findRunChatAgent, parseRunChatHook, parseRunChatInfo, piLaunchArgs, piRunChatExtension, runChatHookSettings, runChatInstructions, runChatMcpConfig, RunChatStore, terminalLaunchScript } from "./run-chat";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { claudeLaunchArgs, claudeTranscriptPath, codexLaunchArgs, findRunChatAgent, parseRunChatHook, parseRunChatInfo, piLaunchArgs, piRunChatExtension, runChatHookSettings, runChatInstructions, runChatMcpConfig, RunChatStore, terminalLaunchScript } from "./run-chat";
 
 describe("run chat", () => {
   const project = mkdtempSync(join(tmpdir(), "run-chat-"));
@@ -77,11 +77,6 @@ describe("run chat", () => {
     const first = await new RunChatStore(file).chatFor("s1");
     expect(await new RunChatStore(file).chatFor("s1")).toBe(first);
     expect(await new RunChatStore(file).chatFor("s2")).not.toBe(first);
-  });
-
-  it("finds a program on the login PATH", () => {
-    expect(findProgram("/a:/b", "claude", (path) => path === "/b/claude")).toBe("/b/claude");
-    expect(findProgram("/a", "claude", () => false)).toBeUndefined();
   });
 
   it("opens the chosen coding agent while it is installed, else the first one installed", () => {

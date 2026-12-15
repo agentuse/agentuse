@@ -3,7 +3,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { CODING_AGENT_CLI_IDS, type CodingAgentCliId } from "../../../src/onboarding/coding-agent-cli";
+import { findCodingAgentClis, type CodingAgentCliId } from "../../../src/onboarding/coding-agent-cli";
 
 /** What the app needs from a run to start a coding agent beside it. */
 export interface RunChatInfo {
@@ -82,11 +82,11 @@ export interface RunChatReport {
 
 const shellQuote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
 
-/** The coding agents a run chat can open: the program each runs, and the short name the app shows. */
-export const RUN_CHAT_AGENTS: Record<CodingAgentCliId, { bin: string; name: string }> = {
-  "claude-code": { bin: "claude", name: "Claude" },
-  codex: { bin: "codex", name: "Codex" },
-  pi: { bin: "pi", name: "Pi" },
+/** The short name the app shows for each coding agent a run chat can open. */
+export const RUN_CHAT_AGENT_NAMES: Record<CodingAgentCliId, string> = {
+  "claude-code": "Claude",
+  codex: "Codex",
+  pi: "Pi",
 };
 
 export interface RunChatAgent {
@@ -98,12 +98,10 @@ export interface RunChatAgent {
 export const NO_RUN_CHAT_AGENT = "No coding agent found. Install Claude Code, Codex or Pi, then try again.";
 
 /** The saved coding agent while it is installed, else the first one installed (Claude Code, Codex, then Pi). */
-export function findRunChatAgent(pathValue: string, saved: string | undefined, exists: (path: string) => boolean = existsSync): RunChatAgent | undefined {
-  const installed = CODING_AGENT_CLI_IDS.flatMap((id) => {
-    const path = findProgram(pathValue, RUN_CHAT_AGENTS[id].bin, exists);
-    return path ? [{ id, name: RUN_CHAT_AGENTS[id].name, path }] : [];
-  });
-  return installed.find((agent) => agent.id === saved) ?? installed[0];
+export function findRunChatAgent(pathValue: string, saved: string | undefined, exists?: (path: string) => boolean): RunChatAgent | undefined {
+  const installed = findCodingAgentClis(pathValue, exists);
+  const chosen = installed.find((agent) => agent.id === saved) ?? installed[0];
+  return chosen && { ...chosen, name: RUN_CHAT_AGENT_NAMES[chosen.id] };
 }
 
 /** Codex and Pi read the dashboard's key from here, so it never shows in a process list. */
@@ -294,14 +292,4 @@ export class RunChatStore {
     }
     return this.chats;
   }
-}
-
-/** The first program of this name on the login PATH, since an app opened from the Dock has a short PATH. */
-export function findProgram(pathValue: string, name: string, exists: (path: string) => boolean = existsSync): string | undefined {
-  for (const directory of pathValue.split(":")) {
-    if (!directory) continue;
-    const candidate = join(directory, name);
-    if (exists(candidate)) return candidate;
-  }
-  return undefined;
 }

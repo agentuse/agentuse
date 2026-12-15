@@ -30,7 +30,7 @@ import { readExternalServerTarget, writeExternalServerTarget, type ExternalServe
 import { findReadyExternalServer, probeServer } from "./server-connection";
 import { createAgentUseTrayIcon } from "./tray-icon";
 import { selectLoopbackPort } from "./port-selection";
-import { defaultCliLinkPath, inspectCliAvailability, loginShellPath, packagedCliLauncherPath, toggleCliLink } from "./cli-link";
+import { defaultCliLinkPath, inspectCliAvailability, packagedCliLauncherPath, toggleCliLink } from "./cli-link";
 import {
   dashboardShortcutAccelerator,
   DEFAULT_DASHBOARD_SHORTCUT,
@@ -58,6 +58,7 @@ import { initializeDesktopGlobalDefaults } from "./global-defaults";
 import { DesktopUpdater, type DesktopUpdateState } from "./updater";
 import { DesktopUpdateScheduler } from "./update-scheduler";
 import { currentProcessRef } from "../../../src/utils/process-info";
+import { loginShellPath } from "../../../src/utils/login-shell";
 import {
   DESKTOP_LIFETIME_FD_ENV,
   DESKTOP_SUPERVISOR_ENV,

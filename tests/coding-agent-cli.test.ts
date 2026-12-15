@@ -4,40 +4,44 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
-import { cliDetectScript, installedTerminalApps, isTerminalAppId, parseCliDetectOutput, terminalLaunchScript, terminalOpenArgs } from '../src/onboarding/coding-agent-cli';
+import { findProgram, loginShellPath } from '../src/utils/login-shell';
+import { findCodingAgentClis, installedTerminalApps, isTerminalAppId, terminalLaunchScript, terminalOpenArgs } from '../src/onboarding/coding-agent-cli';
 
 describe('coding agent CLI detection', () => {
-  it('asks the shell for every CLI', () => {
-    const script = cliDetectScript();
-    expect(script).toContain('command -v claude');
-    expect(script).toContain('command -v codex');
-    expect(script).toContain('command -v pi');
-  });
-
-  it('keeps only absolute paths from the marker lines, ignoring shell noise', () => {
-    const output = [
-      'zsh: no such option: zle',
-      '__agentuse_cli__claude-code=/Users/me/.local/bin/claude',
-      '__agentuse_cli__codex=',
-      '__agentuse_cli__pi=/Users/me/.nvm/bin/pi',
-      'Welcome back!',
-    ].join('\n');
-    expect(parseCliDetectOutput(output)).toEqual([
+  it('finds each CLI on the PATH, in the order they are offered, and only by absolute path', () => {
+    const files = ['/Users/me/.nvm/bin/pi', '/Users/me/.local/bin/claude', 'bin/codex'];
+    expect(findCodingAgentClis('bin:/Users/me/.nvm/bin:/Users/me/.local/bin', (file) => files.includes(file))).toEqual([
       { id: 'claude-code', name: 'Claude Code', path: '/Users/me/.local/bin/claude' },
       { id: 'pi', name: 'Pi', path: '/Users/me/.nvm/bin/pi' },
     ]);
+    expect(findCodingAgentClis('', () => true)).toEqual([]);
   });
 
-  it('ignores aliases and unknown ids', () => {
-    const output = '__agentuse_cli__codex=alias codex=foo\n__agentuse_cli__cursor=/usr/bin/cursor';
-    expect(parseCliDetectOutput(output)).toEqual([]);
+  it('skips folders and files that cannot run', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'agentuse-find-'));
+    try {
+      await mkdir(path.join(dir, 'a', 'tool'), { recursive: true });
+      await mkdir(path.join(dir, 'b'));
+      await writeFile(path.join(dir, 'b', 'tool'), 'notes');
+      expect(findProgram(`${dir}/a:${dir}/b`, 'tool')).toBeUndefined();
+      await chmod(path.join(dir, 'b', 'tool'), 0o755);
+      expect(findProgram(`${dir}/a:${dir}/b`, 'tool')).toBe(path.join(dir, 'b', 'tool'));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
-  it('finds a CLI through a real shell', () => {
-    const result = spawnSync('/bin/sh', ['-c', cliDetectScript()], { env: { PATH: '/bin:/usr/bin' }, encoding: 'utf8' });
-    // Neither CLI is on this PATH, so both markers come back empty.
-    expect(parseCliDetectOutput(result.stdout)).toEqual([]);
-    expect(result.stdout).toContain('__agentuse_cli__claude-code=');
+  it('reads the PATH from a login shell that also prints noise, and falls back when the shell fails', async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'agentuse-shell-'));
+    try {
+      const shell = path.join(dir, 'noisy-shell');
+      await writeFile(shell, '#!/bin/sh\necho "Welcome back!"\nPATH=/from/login:/bin\neval "$2"\necho bye\nexit 1\n');
+      await chmod(shell, 0o755);
+      expect(await loginShellPath(shell, '/fallback')).toBe('/from/login:/bin');
+      expect(await loginShellPath(path.join(dir, 'missing'), '/fallback')).toBe('/fallback');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 
