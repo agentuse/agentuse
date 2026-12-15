@@ -8,6 +8,7 @@
  * is allowed to build markup from strings.
  */
 import { CHART_FENCE_LANGUAGE, renderChartBlock } from "./chart-svg";
+import { DIFF_FENCE_LANGUAGES, renderDiffHtml } from "./diff-html";
 import { looksLikeMarkdown } from "./format";
 import { highlightJson, highlightJsonSource } from "./json-highlight";
 import { escapeHtml } from "./html";
@@ -181,9 +182,13 @@ export function renderMarkdownBlock(value: string): string {
     const before = value.slice(cursor, match.index);
     if (before.trim()) html.push(renderMarkdownTextBlock(before));
     const code = match[2].trim();
-    const chart = match[1]?.toLowerCase() === CHART_FENCE_LANGUAGE ? renderChartBlock(code) : null;
-    if (chart) {
-      html.push(chart);
+    const fenceLanguage = match[1]?.toLowerCase() ?? '';
+    // A diff keeps its leading spaces: they mark the unchanged lines.
+    const drawn = fenceLanguage === CHART_FENCE_LANGUAGE ? renderChartBlock(code)
+      : DIFF_FENCE_LANGUAGES.includes(fenceLanguage) ? renderDiffHtml(match[2])
+      : null;
+    if (drawn) {
+      html.push(drawn);
     } else {
       const language = match[1] ? ` data-language="${escapeHtml(match[1])}"` : '';
       html.push(`<pre class="content-code"${language}><code>${renderFencedCode(match[1], code)}</code></pre>`);

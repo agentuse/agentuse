@@ -6,10 +6,14 @@
  *
  * This is the intelligent-ui kit (~/.agents/skills/intelligent-ui) without its
  * media and interactive blocks: a report has no attached images to point at,
- * and an approval already has its own options and decision buttons.
+ * and an approval already has its own options and decision buttons. The diff
+ * block is added here: an agent sends the two texts and the page works out
+ * what changed.
  *
  * Browser-safe: imported by the serve web bundle, so no Node APIs.
  */
+
+import { structuredPatch } from 'diff';
 
 export type BlockTone = 'good' | 'bad' | 'warn';
 export type CalloutTone = BlockTone | 'info';
@@ -24,9 +28,10 @@ export type AnswerBlock =
   | { type: 'callout'; tone: CalloutTone; title: string; text?: string }
   | { type: 'links'; items: { label: string; url: string; note?: string }[] }
   | { type: 'copy'; items: { value: string; label?: string }[] }
-  | { type: 'table'; title?: string; columns: string[]; rows: string[][] };
+  | { type: 'table'; title?: string; columns: string[]; rows: string[][] }
+  | { type: 'diff'; title?: string; before: string; after: string; note?: string };
 
-export const ANSWER_BLOCK_TYPES = ['text', 'stats', 'bars', 'items', 'facts', 'timeline', 'callout', 'links', 'copy', 'table'] as const;
+export const ANSWER_BLOCK_TYPES = ['text', 'stats', 'bars', 'items', 'facts', 'timeline', 'callout', 'links', 'copy', 'table', 'diff'] as const;
 
 const MAX_BLOCKS = 12;
 const MAX_BLOCKS_BYTES = 24 * 1024;
@@ -46,7 +51,8 @@ export const ANSWER_BLOCKS_GUIDE =
   'callout {tone: info|good|warn|bad, title ≤80, text? ≤280}: the one thing that is blocked, risky or needs a person. ' +
   'links {items:[{label ≤40, url (http/https), note? ≤80}] 1–5}: things to open. ' +
   'copy {items:[{value ≤120, label? ≤24}] 1–6}: short values a person will paste somewhere else (an email address, an ID, a code), drawn as pills with a copy button. ' +
-  'table {title?, columns:[≤24 chars] 2–8, rows:[[cell ≤120, one per column]] 1–30}: rows that share the same fields.';
+  'table {title?, columns:[≤24 chars] 2–8, rows:[[cell ≤120, one per column]] 1–30}: rows that share the same fields. ' +
+  'diff {title?, before ≤4000, after ≤4000, note? ≤140}: text that changed (a revised draft, an edited section of a file), one block per passage. Send the old and the new text as they are, with enough around the change to place it; the page marks the changed words. Leave before empty for text that is all new.';
 
 export class AnswerBlocksError extends Error {}
 
@@ -196,6 +202,18 @@ function parseBlock(raw: unknown, i: number): AnswerBlock {
       });
       return { type: 'table', ...opt('title', str(b.title, `${f}.title`, 80, { optional: true })), columns, rows };
     }
+    case 'diff': {
+      const before = str(b.before, `${f}.before`, 4000, { optional: true, multiline: true }) ?? '';
+      const after = str(b.after, `${f}.after`, 4000, { optional: true, multiline: true }) ?? '';
+      if (before === after) bad(`${f}.before and ${f}.after are the same; a diff block shows text that changed`);
+      return {
+        type: 'diff',
+        ...opt('title', str(b.title, `${f}.title`, 80, { optional: true })),
+        before,
+        after,
+        ...opt('note', str(b.note, `${f}.note`, 140, { optional: true })),
+      };
+    }
     default:
       bad(`${f}.type must be one of ${ANSWER_BLOCK_TYPES.join(', ')}`);
   }
@@ -234,6 +252,23 @@ function cell(text: string): string {
   return text.replace(/\|/g, '\\|');
 }
 
+/**
+ * A diff block as unified-diff lines: what every text surface shows in a
+ * ```diff fence, and what the page colours.
+ */
+export function diffBlockPatch(block: { before: string; after: string }): string {
+  const lines = (text: string) => (text ? `${text}\n` : '');
+  const patch = structuredPatch('', '', lines(block.before), lines(block.after), '', '', { context: 3 });
+  return patch.hunks
+    .flatMap((hunk) => [`@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@`, ...hunk.lines.filter((line) => !line.startsWith('\\'))])
+    .join('\n');
+}
+
+function fenced(language: string, body: string): string {
+  const fence = '`'.repeat(Math.max(3, ...[...body.matchAll(/`+/g)].map((run) => run[0].length + 1)));
+  return `${fence}${language}\n${body}\n${fence}`;
+}
+
 function blockMarkdown(b: AnswerBlock): string {
   const heading = (title: string | undefined) => (title ? `**${title}**\n` : '');
   switch (b.type) {
@@ -264,6 +299,8 @@ function blockMarkdown(b: AnswerBlock): string {
         `|${b.columns.map(() => '---').join('|')}|`,
         ...b.rows.map((row) => `| ${row.map(cell).join(' | ')} |`),
       ].join('\n');
+    case 'diff':
+      return `${heading(b.title)}${fenced('diff', diffBlockPatch(b))}${b.note ? `\n${b.note}` : ''}`;
   }
 }
 

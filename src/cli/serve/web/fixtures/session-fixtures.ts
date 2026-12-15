@@ -181,6 +181,13 @@ const ALL_BLOCKS: AnswerBlock[] = [
     ['X @lifehackorg', 'Tue Nov 24, 9:00 am', 'bf5c183a'],
     ['LinkedIn page LifeHack', 'Thu Nov 26, 1:00 pm', 'b0a889a6'],
   ] },
+  {
+    type: 'diff',
+    title: 'diff',
+    before: 'Hi Sam,\n\nThanks for writing in. Refunds are open for 14 days after you buy, so yours has closed.\n\nBest,\nLifeHack Support',
+    after: 'Hi Sam,\n\nThanks for writing in. Refunds are open for 30 days after you buy, so yours is still open and I have sent it back to your card.\n\nIt can take up to 5 working days to show.\n\nBest,\nLifeHack Support',
+    note: 'diff: note, for why the text changed.',
+  },
 ];
 
 export function buildSessionFixtures(): SessionFixture[] {

@@ -2294,6 +2294,39 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
   border-radius: 0;
   background: transparent;
 }
+/* A diff, from a ```diff fence or a diff answer block (lib/diff-html). Lines
+   wrap: a changed sentence in a long paragraph has to stay on screen. An
+   edited line is one row: old words struck through, new words beside them. */
+.content-diff {
+  margin: 0;
+  padding: 6px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--muted-3);
+  font-family: var(--mono);
+  font-size: var(--font-size-caption);
+  line-height: var(--lh-snug);
+  overflow: hidden;
+}
+.content-markdown > .content-diff { margin: 10px 0; }
+.cd-file { padding: 4px 12px 8px; color: var(--fg); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.cd-hunk { margin: 6px 0 2px; padding: 6px 12px 2px; border-top: 1px solid var(--line); color: var(--muted); font-family: var(--sans, inherit); font-size: var(--font-size-micro); }
+.cd-file + .cd-hunk, .cd-hunk:first-child { margin-top: 0; }
+.cd-hunk:first-child { border-top: 0; padding-top: 2px; }
+.cd-row { display: flex; padding: 1px 12px 1px 0; }
+.cd-sign { flex: none; width: 28px; text-align: center; color: var(--muted); user-select: none; }
+.cd-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cd-row.is-add { background: var(--green-soft); color: var(--fg); }
+.cd-row.is-remove { background: var(--red-soft); color: var(--fg); }
+.cd-row.is-edit { background: color-mix(in srgb, var(--amber) 7%, transparent); color: var(--fg); }
+.cd-row.is-edit .cd-sign { color: var(--amber); }
+.cd-row.is-add .cd-sign { color: var(--green); }
+.cd-row.is-remove .cd-sign { color: var(--red); }
+.cd-text ins { text-decoration: none; border-radius: 3px; background: color-mix(in srgb, var(--green) 28%, transparent); }
+.cd-text del { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--red) 60%, transparent); border-radius: 3px; background: color-mix(in srgb, var(--red) 24%, transparent); }
+.cd-text del + ins { margin-left: 3px; }
+.ab-diff-note { margin: 8px 0 0; color: var(--muted); font-size: var(--font-size-caption); line-height: var(--lh-snug); }
 /* Inline chart figures rendered from ```agentuse:chart blocks (lib/chart-svg). */
 .au-chart {
   margin: 10px 0;

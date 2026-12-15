@@ -1,5 +1,6 @@
 import { useMemo } from 'preact/hooks';
-import { renderInlineMarkdown, renderLogContentValue } from '../lib/content-html';
+import { escapeHtml, renderInlineMarkdown, renderLogContentValue } from '../lib/content-html';
+import { renderDiffHtml } from '../lib/diff-html';
 
 /**
  * Where a streamed message can be split so the settled head renders once and
@@ -37,6 +38,12 @@ export function LogContent(props: { value: string; forceMarkdown?: boolean; stre
   const tailHtml = useMemo(() => (tail.trim() ? renderLogContentValue(tail, options) : ''), [tail, props.forceMarkdown]);
   // eslint-disable-next-line react/no-danger
   return <div class="content-render" dangerouslySetInnerHTML={{ __html: headHtml + tailHtml }} />;
+}
+
+/** A unified diff drawn as coloured rows; plain code when it has no changed line. */
+export function DiffContent(props: { patch: string }) {
+  const html = useMemo(() => renderDiffHtml(props.patch) ?? `<pre class="content-code"><code>${escapeHtml(props.patch)}</code></pre>`, [props.patch]);
+  return <div class="content-render" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 export function InlineMarkdown(props: { value: string; class?: string }) {
