@@ -27,6 +27,10 @@ export function initSystemThemeSync(): void {
   lightMql?.addEventListener('change', () => {
     if (readPref() === 'system') applyTheme('system');
   });
+  // A change made in another tab, or in the page around an open side panel.
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'agentuse-theme' || event.key === null) applyTheme(readPref());
+  });
 }
 
 export function useTheme(): { pref: ThemePref; setPref: (pref: ThemePref) => void } {
