@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  AnswerBlocksError,
   answerBlocksToMarkdown,
   parseAnswerBlocks,
   readAnswerBlocks,
@@ -50,6 +51,28 @@ describe('answer blocks', () => {
       .toThrow('blocks[0].before and blocks[0].after are the same');
     expect(() => parseAnswerBlocks([{ type: 'copy', items: [{ value: 'a', label: 'x'.repeat(25) }] }]))
       .toThrow('blocks[0].items[0].label is 25 characters; the limit is 24.');
+  });
+
+  it('names every problem at once, so one retry can fix them all', () => {
+    const problem = (() => {
+      try {
+        parseAnswerBlocks([
+          { type: 'facts', items: [{ label: 'x'.repeat(25), value: 'y'.repeat(141) }] },
+          'not a block',
+          { type: 'stats', items: [] },
+        ]);
+      } catch (error) {
+        return error as AnswerBlocksError;
+      }
+      return undefined;
+    })();
+    expect(problem).toBeInstanceOf(AnswerBlocksError);
+    expect(problem!.problems).toHaveLength(4);
+    expect(problem!.message).toStartWith('4 problems, fix all of them in one go:');
+    expect(problem!.problems[0]).toContain('blocks[0].items[0].label is 25 characters; the limit is 24.');
+    expect(problem!.problems[1]).toBe('blocks[0].items[0].value is 141 characters; the limit is 140. Cut at least 1; aim for 119 or fewer.');
+    expect(problem!.problems[2]).toContain('blocks[1]');
+    expect(problem!.problems[3]).toContain('blocks[2].items needs');
   });
 
   it('reads stored junk as no blocks, and an empty list as none', () => {
@@ -120,6 +143,17 @@ describe('await_human blocks', () => {
     const bad = schema.safeParse({ ...base, blocks: [{ type: 'facts', items: [{ label: 'x'.repeat(25), value: 'y' }] }] });
     expect(bad.success).toBe(false);
     expect(JSON.stringify(bad.error.issues)).toContain('blocks[0].items[0].label is 25 characters; the limit is 24.');
+  });
+
+  it('gives each problem its own issue, beside the ones from other fields', () => {
+    const schema = createAwaitHumanTool('session-1').inputSchema as any;
+    const bad = schema.safeParse({
+      ...base,
+      on_approve: 'x'.repeat(301),
+      blocks: [{ type: 'facts', items: [{ label: 'x'.repeat(25), value: 'y'.repeat(141) }] }],
+    });
+    expect(bad.error.issues.map((issue: any) => issue.path[0])).toEqual(['on_approve', 'blocks', 'blocks']);
+    expect(bad.error.issues[0].message).toContain('max 300 characters; this is 301, so cut at least 1');
   });
 
   it('treats an empty list as not supplied', () => {

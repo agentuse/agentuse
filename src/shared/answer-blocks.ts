@@ -54,10 +54,33 @@ export const ANSWER_BLOCKS_GUIDE =
   'table {title?, columns:[≤24 chars] 2–8, rows:[[cell ≤120, one per column]] 1–30}: rows that share the same fields. ' +
   'diff {title?, before ≤4000, after ≤4000, note? ≤140}: text that changed (a revised draft, an edited section of a file), one block per passage. Send the old and the new text as they are, with enough around the change to place it; the page marks the changed words. Leave before empty for text that is all new.';
 
-export class AnswerBlocksError extends Error {}
+/** `problems` holds every fault found, so a retry can fix them together. */
+export class AnswerBlocksError extends Error {
+  constructor(readonly problems: string[]) {
+    super(problems.length === 1
+      ? problems[0]
+      : [`${problems.length} problems, fix all of them in one go:`, ...problems.map((problem) => `- ${problem}`)].join('\n'));
+  }
+}
 
 function bad(message: string): never {
-  throw new AnswerBlocksError(message);
+  throw new AnswerBlocksError([message]);
+}
+
+/** Run one check; on a fault note it and carry on, so the rest is checked too. */
+function attempt<T>(problems: string[], check: () => T): T | undefined {
+  try {
+    return check();
+  } catch (error) {
+    if (!(error instanceof AnswerBlocksError)) throw error;
+    problems.push(...error.problems);
+    return undefined;
+  }
+}
+
+/** A model cannot count characters, so the target sits below the limit. */
+function tooLong(field: string, length: number, max: number): string {
+  return `${field} is ${length} characters; the limit is ${max}. Cut at least ${length - max}; aim for ${Math.floor(max * 0.85)} or fewer.`;
 }
 
 function record(value: unknown, field: string): Record<string, unknown> {
@@ -65,7 +88,7 @@ function record(value: unknown, field: string): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-function str(value: unknown, field: string, max: number, opts: { optional?: boolean; multiline?: boolean } = {}): string | undefined {
+function checkStr(value: unknown, field: string, max: number, opts: { optional?: boolean; multiline?: boolean } = {}): string | undefined {
   if (value === undefined || value === null || value === '') {
     if (opts.optional) return undefined;
     bad(`${field} is required`);
@@ -78,17 +101,17 @@ function str(value: unknown, field: string, max: number, opts: { optional?: bool
     if (opts.optional) return undefined;
     bad(`${field} is required`);
   }
-  if ([...clean].length > max) bad(`${field} is ${[...clean].length} characters; the limit is ${max}.`);
+  if ([...clean].length > max) bad(tooLong(field, [...clean].length, max));
   return clean;
 }
 
-function list(value: unknown, field: string, min: number, max: number): unknown[] {
+function checkList(value: unknown, field: string, min: number, max: number): unknown[] {
   if (!Array.isArray(value)) bad(`${field} must be a list`);
   if (value.length < min || value.length > max) bad(`${field} needs ${min} to ${max} items; it has ${value.length}`);
   return value;
 }
 
-function tone(value: unknown, field: string, allowInfo: boolean): CalloutTone | undefined {
+function checkTone(value: unknown, field: string, allowInfo: boolean): CalloutTone | undefined {
   if (value === undefined || value === null || value === '') return undefined;
   const allowed = allowInfo ? ['good', 'bad', 'warn', 'info'] : ['good', 'bad', 'warn'];
   if (typeof value !== 'string' || !allowed.includes(value)) bad(`${field} must be one of ${allowed.join(', ')}`);
@@ -99,7 +122,12 @@ function opt<K extends string, V>(key: K, value: V | undefined): { [P in K]?: V 
   return (value === undefined ? {} : { [key]: value }) as { [P in K]?: V };
 }
 
-function parseBlock(raw: unknown, i: number): AnswerBlock {
+/** Faults go to `problems`; the block returned beside a fault is incomplete and must not be used. */
+function parseBlock(raw: unknown, i: number, problems: string[]): AnswerBlock {
+  const str = (...args: Parameters<typeof checkStr>) => attempt(problems, () => checkStr(...args));
+  const tone = (...args: Parameters<typeof checkTone>) => attempt(problems, () => checkTone(...args));
+  const list = (...args: Parameters<typeof checkList>) =>
+    attempt(problems, () => checkList(...args)) ?? (Array.isArray(args[0]) ? args[0] : []);
   const f = `blocks[${i}]`;
   const b = record(raw, f);
   const item = (r: unknown, j: number) => record(r, `${f}.items[${j}]`);
@@ -221,12 +249,17 @@ function parseBlock(raw: unknown, i: number): AnswerBlock {
 
 /**
  * Check blocks a model sent. Throws AnswerBlocksError with a message the model
- * can act on (which field, what was wrong, the limit). Rejects, never trims.
+ * can act on (which field, what was wrong, the limit), naming every fault at
+ * once: reported one at a time, each fix used up a whole retry. Rejects, never trims.
  * An absent or empty list is undefined: blocks are always optional.
  */
 export function parseAnswerBlocks(raw: unknown): AnswerBlock[] | undefined {
   if (raw === undefined || raw === null) return undefined;
-  const blocks = list(raw, 'blocks', 0, MAX_BLOCKS).map((b, i) => parseBlock(b, i));
+  const problems: string[] = [];
+  const blocks = checkList(raw, 'blocks', 0, MAX_BLOCKS)
+    .map((b, i) => attempt(problems, () => parseBlock(b, i, problems)))
+    .filter((block): block is AnswerBlock => block !== undefined);
+  if (problems.length > 0) throw new AnswerBlocksError(problems);
   if (blocks.length === 0) return undefined;
   const bytes = new TextEncoder().encode(JSON.stringify(blocks)).length;
   if (bytes > MAX_BLOCKS_BYTES) bad(`blocks add up to ${bytes} bytes; the limit is ${MAX_BLOCKS_BYTES}. Keep what the person needs to skim and put the rest in the Markdown body or a saved artifact.`);
