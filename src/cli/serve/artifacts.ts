@@ -116,7 +116,8 @@ export function renderArtifactDocument(title: string, bodyHtml: string, theme?: 
 ${approvalListThemeStyles()}
 html[data-theme] { background: var(--bg); color: var(--fg); }
 body { margin: 0; padding: 20px; font-family: var(--sans); color: var(--fg); background: var(--bg); }
-.content-markdown { padding: 0; color: var(--fg); font-size: 15px; line-height: 1.6; }
+.content-markdown { max-width: 720px; margin: 0 auto; padding: 0; color: var(--fg); font-size: 16px; line-height: 1.65; }
+.content-markdown a { color: var(--green); text-underline-offset: 3px; }
 .content-markdown h1, .content-markdown h2, .content-markdown h3, .content-markdown h4 { color: var(--fg); }
 .content-markdown code { font-family: var(--mono); background: var(--panel-hover); border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; }
 .content-markdown pre.content-code { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; }
@@ -139,7 +140,13 @@ ${themeScript}
 </head><body>${bodyHtml}</body></html>`;
 }
 
-export async function serveResolvedArtifactFile(res: ServerResponse, resolved: string, theme?: string, rangeHeader?: string): Promise<void> {
+export async function serveResolvedArtifactFile(
+  res: ServerResponse,
+  resolved: string,
+  theme?: string,
+  rangeHeader?: string,
+  title = basename(resolved),
+): Promise<void> {
   let fileStat;
   try {
     fileStat = await stat(resolved);
@@ -166,7 +173,6 @@ export async function serveResolvedArtifactFile(res: ServerResponse, resolved: s
   }
 
   const ext = extname(resolved).toLowerCase();
-  const title = basename(resolved);
   const content = await readFile(resolved);
   const rawMime = ARTIFACT_RAW_MIME[ext];
   if (rawMime) {
@@ -300,7 +306,9 @@ export async function serveSessionArtifact(
   if (opts?.snapHash && opts.sessionId) {
     const snapshotFile = await findGateSnapshotFile(projectRoot, opts.sessionId, opts.snapHash);
     if (snapshotFile) {
-      await serveResolvedArtifactFile(res, snapshotFile, theme, opts.rangeHeader);
+      // Snapshots are stored under their hash; show the reviewer the file's own name.
+      const name = (() => { try { return basename(decodeURIComponent(rawPath)); } catch { return basename(rawPath); } })();
+      await serveResolvedArtifactFile(res, snapshotFile, theme, opts.rangeHeader, name || undefined);
       return;
     }
     sendHTML(

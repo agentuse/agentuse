@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'fs';
 import { join, relative } from 'path';
 import { tmpdir } from 'os';
 import { __testing } from '../src/cli/serve';
-import { sessionDeclaredArtifactPaths } from '../src/cli/serve/artifacts';
+import { serveResolvedArtifactFile, sessionDeclaredArtifactPaths } from '../src/cli/serve/artifacts';
 import { getSessionStorageDir } from '../src/storage/paths';
 
 interface CapturedResponse {
@@ -320,6 +320,19 @@ describe('serveSessionArtifact', () => {
       expect(captured.status).toBe(410);
       expect(captured.body).toContain('live workspace file was not substituted');
       expect(captured.body).not.toContain('mutable live contents');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('names a reviewed snapshot after the file, not its storage hash', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'agentuse-artifact-'));
+    try {
+      writeFileSync(join(root, '0123456789abcdef.md'), '# Reviewed');
+      const { res, captured } = fakeResponse();
+      await serveResolvedArtifactFile(res, join(root, '0123456789abcdef.md'), 'light', undefined, 'plan.md');
+      expect(captured.body).toContain('<title>plan.md</title>');
+      expect(captured.body).not.toContain('0123456789abcdef');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
