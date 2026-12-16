@@ -8,6 +8,7 @@ import type { ActiveContextUsage } from '../session/types';
 import { addLanguageModelUsage, usageToAssistantTokens, addAssistantTokens, type AssistantTokens } from '../session/usage';
 import { repairEscapedText } from '../utils/display-text';
 import { answerBlocksToMarkdown, readAnswerBlocks } from '../shared/answer-blocks';
+import { gateOutcomesMarkdown, readGateOutcomes } from '../shared/gate-outcomes';
 import { logger } from '../utils/logger';
 import { safeHttpUrl } from '../utils/url';
 import { formatToolResultForDisplay } from '../utils/format-tool-result';
@@ -149,6 +150,7 @@ async function sendPersistedSlackApproval(options: {
     .filter(Boolean)
     .join('\n\n');
   const glance = answerBlocksToMarkdown(readAnswerBlocks(input.blocks));
+  const outcomes = gateOutcomesMarkdown(readGateOutcomes(input));
   try {
     const approvalRequest = {
       botToken,
@@ -157,6 +159,7 @@ async function sendPersistedSlackApproval(options: {
       ...(process.env.AGENTUSE_PROJECT_ID && { projectId: process.env.AGENTUSE_PROJECT_ID }),
       ...(options.agentName && { agentName: options.agentName }),
       prompt: options.prompt,
+      ...(outcomes && !options.reviewEscalation && { outcomes }),
       ...(glance && { glance }),
       ...(typeof input.summary === 'string' && { summary: repairEscapedText(input.summary) }),
       ...(slackDraft && { draft: slackDraft }),

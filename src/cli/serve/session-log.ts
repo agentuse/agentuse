@@ -118,6 +118,9 @@ export interface ApprovalLogDetails {
     cachedInput: number;
     sharedCalls?: number;
   };
+  onApprove?: string;
+  onReject?: string;
+  checkFirst?: string;
   summary?: string;
   context?: string;
   risk?: string;
@@ -129,6 +132,7 @@ export interface ApprovalLogDetails {
   artifactUrl?: string;
   /** Project-root-relative paths to local file artifacts, viewable via /sessions/:id/artifacts/*. */
   artifactPaths?: string[];
+  artifactTitle?: string;
   /** Completed child report returned on the parent subagent__* call. Retained as
    * a compatibility source for sessions written before child summaries carried
    * their own report. */

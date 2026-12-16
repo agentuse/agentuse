@@ -2221,6 +2221,51 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
   overflow-wrap: anywhere;
 }
 .approval-question strong { font-weight: var(--weight-bold); }
+/* What each answer does, label above text so it reads the same on a phone. */
+.approval-outcomes {
+  margin: 0;
+  padding: 2px 16px 14px;
+  display: grid;
+  gap: 8px;
+}
+.approval-question + .approval-outcomes { border-top: 0; }
+.approval-question:has(+ .approval-outcomes) { padding-bottom: 8px; }
+.approval-outcome dt {
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+  line-height: var(--lh-snug);
+}
+.approval-outcome dd {
+  margin: 0;
+  color: var(--muted-3);
+  font-size: var(--font-size-supporting);
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
+.approval-card .approval-outcome .content-markdown { font-size: inherit; line-height: inherit; }
+.approval-outcome.is-approve dd,
+.approval-outcome.is-check dd { color: var(--fg); }
+.approval-outcome.is-risk dt { color: var(--amber); }
+.approval-outcome.is-check {
+  margin-top: 4px;
+  padding-left: 12px;
+  border-left: 3px solid var(--cyan);
+}
+@media (min-width: 760px) {
+  .approval-outcome {
+    display: grid;
+    grid-template-columns: 11em minmax(0, 1fr);
+    gap: 12px;
+    align-items: baseline;
+  }
+  /* Its bar takes 15px on the left; the answers still line up below one another. */
+  .approval-outcome.is-check { grid-template-columns: calc(11em - 15px) minmax(0, 1fr); }
+}
+/* A named artifact is the thing to open, so it reads as a button, not a file. */
+.page-approval-detail .artifact-open.is-titled { width: 100%; min-height: 48px; }
+.page-approval-detail .artifact-open.is-titled > :is(.artifact-open-kind, .artifact-open-hint) { flex: none; }
+.approval-section-body.approval-artifact-body:first-child { padding-top: 14px; }
+.page-approval-detail .artifact-open.is-titled .artifact-open-name { font-weight: var(--weight-bold); white-space: normal; }
 .approval-section {
   border: 0;
   border-radius: 0;
@@ -2466,6 +2511,8 @@ a.pending-row:focus-visible { outline: 2px solid var(--cyan-border); outline-off
   white-space: nowrap;
   scrollbar-width: thin;
 }
+/* Under the option's own text, clear of the rounded corner that clipped it. */
+.approval-option > .approval-command-detail { margin-top: 0; padding: 0 14px 12px 43px; }
 .approval-command-detail .approval-copy {
   opacity: 0.72;
 }

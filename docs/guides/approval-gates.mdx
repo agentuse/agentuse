@@ -68,11 +68,10 @@ Draft the social post and save any working files under `.agentuse/tmp/`.
 You may create drafts, previews, and local artifacts without approval.
 
 Before scheduling or publishing the post through any external service, request approval with:
-- a short summary of the post
 - the final post text
 - the target account or channel
 - the scheduled time, if any
-- any risks or assumptions
+- anything you are unsure about
 ```
 
 For a release agent:
@@ -156,7 +155,7 @@ AgentUse runs one serve daemon at a time. When the daemon is serving this projec
 ## Optional Slack Channel
 
 Slack can alert reviewers when an approval is waiting. Approval state still lives in the AgentUse session page.
-The Slack channel message stays concise, and supporting approval details are posted in the message thread when the agent provides them. Those thread details can include summary, draft, artifact, context, and risk.
+The Slack channel message stays concise, and supporting approval details are posted in the message thread when the agent provides them. Those thread details can include what each answer does, summary, draft, artifact, context, and risk.
 
 ```yaml
 approval: true
@@ -170,7 +169,11 @@ See [Channels](/guides/channels) for Slack setup, channel ids, events, and compl
 
 ## Reviewer Flow
 
-Make each approval understandable without opening Draft or Context or reading "Why this request". Choose one primary review surface:
+A good approval passes one test: someone who has never seen the session opens it on a phone and, in ten seconds and without opening anything, can say what it is, what a yes does and whether anything goes public, what a no does, and what to look at before deciding. The work itself is one tap away.
+
+The session page shows it in that order: the question, what happens if you approve (with any risk right under it), if you ask for changes and if you reject, what to check first, then the work. Background notes stay folded. Agents are told to write these lines in everyday words, so keep ids, word counts and step names out of what your agent file asks the approval to show.
+
+Choose one primary review surface:
 
 - **Actions:** use `prompt` + `changes`. Put the exact caption/body in `displayContent` when `content` is a command, attach the media in `media_urls`, and name the destination account/platform and timing in the action label. Material revisions belong in the visible prompt or action label, and critical consequences belong in `risk`.
 - **Standalone deliverables:** first create and save the report, proposal, or other artifact using `tools__artifact_save` when available or another suitable creation tool. Wait for success, then call `await_human` with its returned `artifact_path` (or `artifact_paths` for several files). Use `artifact_url` for an existing hosted deliverable. Never invent paths or URLs. Artifacts appear in an expanded section; supported local formats and hosted media have inline previews, and hosted documents have a visible open link.
@@ -179,7 +182,10 @@ Omit `draft`, `summary`, and `context` by default. Existing payloads remain supp
 
 The session page supports these review fields:
 
-- `prompt`: the reviewer-facing decision prompt
+- `prompt`: the question to decide, naming the thing by its real title
+- `on_approve`: what really happens on a yes, and whether anyone else will see it. Up to 300 characters. When it is missing, the page shows none of the "If you…" lines, because it has nothing true to say there
+- `on_reject`: what happens to the work on a no, up to 200 characters. Without it, the page says the agent stops and none of this happens. Asking for changes always reads "The agent redoes it and asks you again."
+- `check_first`: what to look at before deciding: the part only a person can judge, or a doubt the agent still has. Up to 300 characters
 - `changes`: the exact actions taken on approval, one `{ label, content }` entry per discrete action. Each renders as a highlighted "On approval" box with a copy button and character count, so the reviewer skims the verbatim payload first. When `content` is a command, `displayContent` carries the human-facing body; for a thread or any multi-post submission, pass `displayContent` as a list of strings, one per post, and the card renders them as numbered posts. Add `media_urls` when an action carries an external image, video, or audio asset; supported media renders inline in the same action card for review
 - `reference`: the original item the action responds to (`{ label, author, title, url, excerpt }`), such as the post being commented on or the message being replied to. On a wide screen it renders in a column beside the changes, so the reviewer reads original and response together; on a narrow one it stacks above them
 - `options`: two or more choices for the reviewer, each with an `id`, `label`,
@@ -190,7 +196,8 @@ The session page supports these review fields:
 - `draft`: legacy inline Markdown, retained for compatibility. Use actions or saved artifacts in new requests. When `changes` carries the verbatim payload, the draft renders collapsed as supporting detail
 - `draft_url`: URL to a draft artifact
 - `artifact_url`: URL to the primary review artifact, such as a PR, preview, document, or generated artifact
-- `artifact_path` / `artifact_paths`: project-relative local files the session page can open in the artifact viewer. Images, HTML, and PDF artifacts render inline; MP4/WebM/MOV/M4V video and MP3/M4A/WAV/OGG audio use native players. Files are snapshotted at gate time so the reviewer approves immutable bytes
+- `artifact_path` / `artifact_paths`: project-relative local files the session page can open in the artifact viewer. Images, HTML, and PDF artifacts render inline; MP4/WebM/MOV/M4V video and MP3/M4A/WAV/OGG audio use native players. Files are snapshotted at gate time so the reviewer approves immutable bytes. When the approval has no `changes` and no `options`, the saved artifact is the work, so it sits right under the answers
+- `artifact_title`: what opening the first artifact shows, such as "Read the full article". The button shows it instead of the file name
 - `context`: background the other fields do not already carry (constraints, inputs used, process notes); agents are steered to omit it rather than repeat the reference, changes, or summary
 - `risk`: known risks, unresolved questions, or reviewer attention areas
 - Session logs before and after the decision

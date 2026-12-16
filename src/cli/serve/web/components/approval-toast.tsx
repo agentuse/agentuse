@@ -73,7 +73,9 @@ export function ApprovalToast() {
   // `risk` is the one-line real-world consequence of approving, and it is only
   // set when the action is hard to undo — a better "is this worth stopping for"
   // signal than the opening words of the summary.
-  const line = toast.risk || toast.summary || toast.prompt || '';
+  // An agent that says what a yes does keeps `risk` to a bare warning ("Cannot
+  // be unsent."), which says nothing without its question.
+  const line = (toast.onApprove && toast.prompt) || toast.risk || toast.summary || toast.prompt || '';
   const others = pendingCount - 1;
 
   return (

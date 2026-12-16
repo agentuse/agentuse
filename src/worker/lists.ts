@@ -1,5 +1,6 @@
 import { gateRound } from '../session/gate-rounds';
 import { findPendingSubagentWaitChildId, loadSessionPartsFlat, descendToLeafGate, findStaleCascadeChild, describeStaleCascade, CASCADE_ORPHANED_CODE } from '../runner/subagent-cascade';
+import { readGateOutcomes } from '../shared/gate-outcomes';
 import { readOutcomeCall } from '../tools/report-outcome';
 import { logger } from '../utils/logger';
 import { SessionManager } from '../session/index.js';
@@ -221,6 +222,7 @@ export async function listAllApprovals(ctx: WorkerContext, req: ExecuteRequest) 
         ? (typeof state.time?.end === 'number' ? state.time.end : undefined)
         : undefined;
 
+      const { onApprove } = readGateOutcomes(input);
       return {
         sessionId: session.id,
         agentId,
@@ -238,6 +240,7 @@ export async function listAllApprovals(ctx: WorkerContext, req: ExecuteRequest) 
             ? { prompt: `Approve execution of ${approvalPart.tool}?` }
             : {}),
         ...(typeof input.summary === 'string' && { summary: input.summary }),
+        ...(onApprove && !reviewEscalation && { onApprove }),
         ...(typeof input.risk === 'string' && { risk: input.risk }),
         ...(normalizeApprovalOptions(input.options) && { hasOptions: true }),
         ...(reviewEscalation && { needsRevisionGuidance: true }),

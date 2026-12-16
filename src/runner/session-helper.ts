@@ -8,6 +8,7 @@ import { resolveModelProvider } from '../utils/model-utils';
 import { isMockMode } from './mock-tools';
 import { agentSnapshotOf } from './agent-version';
 import { classifyFailure } from './failure';
+import { gateOutcomesMarkdown, readGateOutcomes } from '../shared/gate-outcomes';
 import { readOutcomeCall } from '../tools/report-outcome.js';
 import { logger, withoutLogSink, type LogRecord } from '../utils/logger';
 import type { ModelFallbackPolicy, RunModelOverride } from '../utils/model-alias';
@@ -428,6 +429,7 @@ export function formatReviewedWork(input: unknown): string | undefined {
     if (text) sections.push(`${label}: ${text}`);
   };
   add('Question', i.prompt, 500);
+  add('What the person was told', gateOutcomesMarkdown(readGateOutcomes(i)), 1000);
   const reference = i.reference && typeof i.reference === 'object' ? i.reference as Record<string, unknown> : {};
   add(`Original (${typeof reference.label === 'string' && reference.label ? reference.label : 'in reply to'})`, reference.excerpt, 1000);
   const optionLabels = new Map<string, string>();

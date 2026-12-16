@@ -42,6 +42,9 @@ export interface ApprovalPageInfo {
     apply: boolean;
   };
   prompt?: string;
+  onApprove?: string;
+  onReject?: string;
+  checkFirst?: string;
   summary?: string;
   draft?: string;
   /** Mirrors what the normalizer actually produces (buildAwaitHumanDetails in

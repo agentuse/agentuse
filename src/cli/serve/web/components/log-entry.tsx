@@ -11,6 +11,7 @@ import { formatLogTime, gateDecisionText, isJsonLikeContent, logEntrySignature, 
 import type { StoreItem } from '../../../../store/types';
 import { LogContent, InlineMarkdown } from './content';
 import { AnswerBlocks } from './answer-blocks';
+import { DEFAULT_ON_REJECT, ON_CHANGES, type GateOutcomes } from '../../../../shared/gate-outcomes';
 import { useNow } from '../hooks/use-now';
 import { CopyButton as ClipboardButton } from './copy-button';
 import { daemonUrl } from '../lib/cloud';
@@ -658,6 +659,29 @@ export function OptionsBlock(props: {
   );
 }
 
+/** The three answers and what each one does, then what to look at first: what a
+ *  reviewer who never saw the session needs before reading the work itself. */
+function GateOutcomesBlock(props: { outcomes: GateOutcomes; risk: string | undefined }) {
+  const { onApprove, onReject, checkFirst } = props.outcomes;
+  const rows = [
+    { kind: 'approve', label: 'If you approve', text: onApprove },
+    { kind: 'risk', label: 'Risk / consequence', text: props.risk && stripEchoedHeading(props.risk, 'Risk / consequence') },
+    { kind: 'changes', label: 'If you ask for changes', text: ON_CHANGES },
+    { kind: 'reject', label: 'If you reject', text: onReject ?? DEFAULT_ON_REJECT },
+    { kind: 'check', label: 'Check first', text: checkFirst },
+  ];
+  return (
+    <dl class="approval-outcomes">
+      {rows.map(({ kind, label, text }) => text && (
+        <div class={`approval-outcome is-${kind}`} key={kind}>
+          <dt>{label}</dt>
+          <dd><LogContent value={text} forceMarkdown /></dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 function ApprovalDetailCard(props: {
   details: ApprovalLogDetails;
   /** Log entry id. Scopes this card's element ids and its radio group name:
@@ -747,13 +771,69 @@ function ApprovalDetailCard(props: {
     : undefined;
   const soloAttempt = judgeMarks?.attempt ?? judge?.attempt ?? 0;
   const optionsCarryText = options.length > 0 && options.every((o) => optionChanges.some((c) => c.optionId === o.id));
-  const demotePrimary = Boolean(primary) && (optionsCarryText || (options.length === 0 && standaloneChanges.length > 0));
+  // The agent said what each answer does (`on_approve`), so the reviewer can
+  // decide from the top of the card and background folds. Approving is off while
+  // a strict review blocks the draft, so that gate keeps its own explanation.
+  const explained = Boolean(details.onApprove) && !reviewEscalation;
+  const hasArtifact = Boolean(details.artifactUrl) || artifactPaths.length > 0;
+  // With nothing to run and nothing to pick, the saved artifact is the work.
+  const workIsArtifact = hasArtifact && changes.length === 0 && options.length === 0;
+  // Its own title says what it is, so the "Artifact" label would only add a line.
+  const titledWork = workIsArtifact && Boolean(details.artifactTitle);
+  const demotePrimary = Boolean(primary) && (optionsCarryText || (options.length === 0 && standaloneChanges.length > 0) || (explained && hasArtifact));
+  const contextOpen = changes.length === 0 && !explained;
   const primaryTitle = primary && demotePrimary && optionsCarryText ? `${primary.title} notes` : primary?.title;
   const links = [
     details.draftUrl ? <a class="approval-link" href={details.draftUrl} target="_blank" rel="noopener noreferrer">Open draft</a> : null,
   ].filter(Boolean);
-  const hasContent = details.prompt || details.blocks?.length || primary || details.artifactUrl || changes.length > 0 || options.length > 0 || details.reference || details.risk || showSummary || details.context || links.length > 0 || artifactPaths.length > 0 || snapshotOnlyPaths.length > 0 || detectedImagePaths.length > 0 || decisionLabel || details.decisionComment || details.errorMessage || judge || reviewEscalation;
+  const hasContent = details.prompt || details.onApprove || details.onReject || details.checkFirst || details.blocks?.length || primary || details.artifactUrl || changes.length > 0 || options.length > 0 || details.reference || details.risk || showSummary || details.context || links.length > 0 || artifactPaths.length > 0 || snapshotOnlyPaths.length > 0 || detectedImagePaths.length > 0 || decisionLabel || details.decisionComment || details.errorMessage || judge || reviewEscalation;
   if (!hasContent) return null;
+
+  // The answers already say where and when, so on an explained gate these
+  // facts back up the work instead of standing in front of it.
+  const glance = <AnswerBlocks blocks={details.blocks} label="At a glance" />;
+  const artifacts = (
+    <>
+      {details.artifactUrl && (
+        <section class="approval-section approval-artifact">
+          <h4 class="approval-section-title">Artifact</h4>
+          <div class="approval-section-body approval-artifact-body">
+            <a class="approval-link" href={details.artifactUrl} title={details.artifactUrl} target="_blank" rel="noopener noreferrer">{(artifactPaths.length === 0 && details.artifactTitle) || 'Open artifact'}</a>
+            <ExternalMediaPreview url={details.artifactUrl} />
+          </div>
+        </section>
+      )}
+      {(artifactPaths.length > 0 || snapshotOnlyPaths.length > 0 || detectedImagePaths.length > 0) && (
+        <section class="approval-section approval-artifact">
+          {!titledWork && <h4 class="approval-section-title">{artifactPaths.length + snapshotOnlyPaths.length + detectedImagePaths.length > 1 ? 'Artifacts' : 'Artifact'}</h4>}
+          <div class="approval-section-body approval-artifact-body">
+            {artifactPaths.map((path, index) => {
+              const href = artifactHref(props.sessionId, path, props.token, snapshotByPath.get(path));
+              const title = index === 0 ? details.artifactTitle : undefined;
+              return (
+                <div class="artifact-item" key={path}>
+                  <div class="artifact-tiles">
+                    <a class={`artifact-open is-${artifactKind(path)}${title ? ' is-titled' : ''}`} href={href} target="_blank" rel="noopener noreferrer">
+                      <span class="artifact-open-kind">{artifactKind(path)}</span>
+                      <span class="artifact-open-name" title={path}>{title ?? artifactName(path)}</span>
+                      <span class="artifact-open-hint">open</span>
+                    </a>
+                  </div>
+                  <ArtifactPreview path={path} href={href} />
+                </div>
+              );
+            })}
+            {snapshotOnlyPaths.map((path) => (
+              <DetectedMediaItem key={path} path={path} href={artifactHref(props.sessionId, path, props.token, snapshotByPath.get(path))} snapped />
+            ))}
+            {detectedImagePaths.map((path) => (
+              <DetectedMediaItem key={path} path={path} href={artifactHref(props.sessionId, path, props.token)} />
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
 
   return (
     <div class="approval-card">
@@ -761,7 +841,9 @@ function ApprovalDetailCard(props: {
           to land on it. Without this a screen-reader user tabbing by heading
           skipped straight past the question the whole card exists to pose. */}
       {details.prompt && <h3 class="approval-question"><InlineMarkdown value={details.prompt} /></h3>}
-      <AnswerBlocks blocks={details.blocks} label="At a glance" />
+      {explained && <GateOutcomesBlock outcomes={details} risk={details.risk} />}
+      {workIsArtifact && artifacts}
+      {!explained && glance}
       {reviewEscalation && (
         <section class="approval-section approval-review-escalation" role="note" aria-labelledby={`${idBase}-review-escalation`}>
           <h4 class="approval-section-title" id={`${idBase}-review-escalation`}>Revision needs your input</h4>
@@ -776,7 +858,7 @@ function ApprovalDetailCard(props: {
           before reading any candidate, not after scrolling past all of them.
           role="note" so the warning survives without the amber wash, which is
           otherwise the only thing marking this section as different in kind. */}
-      {details.risk && (
+      {details.risk && !explained && (
         <section class="approval-section approval-risk" role="note" aria-labelledby={`${idBase}-risk`}>
           <h4 class="approval-section-title" id={`${idBase}-risk`}>Risk / consequence</h4>
           <div class="approval-section-body"><LogContent value={stripEchoedHeading(details.risk, 'Risk / consequence')} forceMarkdown /></div>
@@ -797,44 +879,9 @@ function ApprovalDetailCard(props: {
           {standaloneChanges.length > 0 && <ChangesBlock changes={standaloneChanges} options={options} />}
         </>
       )}
+      {explained && glance}
       {soloMark && <JudgeStrip candidate={soloMark.candidate} attempt={soloAttempt} stale={soloMark.stale} href={judgeMarks?.href ?? judge?.sessionHref} />}
-      {details.artifactUrl && (
-        <section class="approval-section approval-artifact">
-          <h4 class="approval-section-title">Artifact</h4>
-          <div class="approval-section-body approval-artifact-body">
-            <a class="approval-link" href={details.artifactUrl} title={details.artifactUrl} target="_blank" rel="noopener noreferrer">Open artifact</a>
-            <ExternalMediaPreview url={details.artifactUrl} />
-          </div>
-        </section>
-      )}
-      {(artifactPaths.length > 0 || snapshotOnlyPaths.length > 0 || detectedImagePaths.length > 0) && (
-        <section class="approval-section approval-artifact">
-          <h4 class="approval-section-title">{artifactPaths.length + snapshotOnlyPaths.length + detectedImagePaths.length > 1 ? 'Artifacts' : 'Artifact'}</h4>
-          <div class="approval-section-body approval-artifact-body">
-            {artifactPaths.map((path) => {
-              const href = artifactHref(props.sessionId, path, props.token, snapshotByPath.get(path));
-              return (
-                <div class="artifact-item" key={path}>
-                  <div class="artifact-tiles">
-                    <a class={`artifact-open is-${artifactKind(path)}`} href={href} target="_blank" rel="noopener noreferrer">
-                      <span class="artifact-open-kind">{artifactKind(path)}</span>
-                      <span class="artifact-open-name">{artifactName(path)}</span>
-                      <span class="artifact-open-hint">open</span>
-                    </a>
-                  </div>
-                  <ArtifactPreview path={path} href={href} />
-                </div>
-              );
-            })}
-            {snapshotOnlyPaths.map((path) => (
-              <DetectedMediaItem key={path} path={path} href={artifactHref(props.sessionId, path, props.token, snapshotByPath.get(path))} snapped />
-            ))}
-            {detectedImagePaths.map((path) => (
-              <DetectedMediaItem key={path} path={path} href={artifactHref(props.sessionId, path, props.token)} />
-            ))}
-          </div>
-        </section>
-      )}
+      {!workIsArtifact && artifacts}
       {primary && (demotePrimary
         ? (
           <details class="approval-section approval-context">
@@ -854,12 +901,13 @@ function ApprovalDetailCard(props: {
           <div class="approval-link-row">{links}</div>
         </section>
       )}
-      {showSummary && (options.length > 0
+      {showSummary && (options.length > 0 || explained
         // On a pick gate the per-option descriptions already say what separates
         // the alternatives, which is the only part of the summary that changes the
         // decision; the rest tends to restate the candidates or the buttons. Start
-        // it collapsed there. On a plain yes/no gate nothing else explains the ask,
-        // so it stays open.
+        // it collapsed there, and on a gate that already says what each answer
+        // does. On any other yes/no gate nothing else explains the ask, so it
+        // stays open.
         ? (
           <details class="approval-section approval-secondary approval-summary-collapsed">
             <summary>Why this request</summary>
@@ -873,7 +921,7 @@ function ApprovalDetailCard(props: {
           </section>
         ))}
       {details.context && (
-        <details class={`approval-section approval-context${changes.length === 0 ? ' approval-context-open' : ''}`} open={changes.length === 0}>
+        <details class={`approval-section approval-context${contextOpen ? ' approval-context-open' : ''}`} open={contextOpen}>
           <summary>Source context</summary>
           <div class="approval-section-body"><LogContent value={stripEchoedHeading(details.context, 'Source context')} forceMarkdown /></div>
         </details>

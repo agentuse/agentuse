@@ -25,7 +25,7 @@ describe('session page fixtures', () => {
   });
 
   it('give an actionable gate a resume token the pending entry shares', () => {
-    for (const id of ['decision', 'decision-options']) {
+    for (const id of ['decision', 'decision-artifact', 'decision-options']) {
       const fixture = sessionFixture(`${FIXTURE_SESSION_PREFIX}${id}`)!;
       const gate = fixture.logs.find((entry) => entry.status === 'pending');
       const token = fixture.approval.currentResumeToken;

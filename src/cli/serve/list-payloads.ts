@@ -27,6 +27,8 @@ export interface ApprovalSummary {
   sessionStatus: string;
   prompt?: string;
   summary?: string;
+  /** What a yes does, in the agent's plain words. */
+  onApprove?: string;
   risk?: string;
   /** The gate offers a pick-among-options menu; one-tap approve is not enough. */
   hasOptions?: boolean;

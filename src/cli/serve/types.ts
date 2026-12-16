@@ -54,6 +54,8 @@ export interface ApprovalSummary {
   sessionStatus: string;
   prompt?: string;
   summary?: string;
+  /** What a yes does, in the agent's plain words. */
+  onApprove?: string;
   risk?: string;
   /** The gate offers a pick-among-options menu; one-tap approve is not enough. */
   hasOptions?: boolean;
@@ -734,6 +736,10 @@ export interface ApprovalLogDetails {
   modelStepId?: string;
   /** At-a-glance blocks the agent composed for this gate (`blocks` on await_human). */
   blocks?: AnswerBlock[];
+  /** What each answer does, and what to look at first (`on_approve`, `on_reject`, `check_first` on await_human). */
+  onApprove?: string;
+  onReject?: string;
+  checkFirst?: string;
   summary?: string;
   context?: string;
   risk?: string;
@@ -745,6 +751,8 @@ export interface ApprovalLogDetails {
   artifactUrl?: string;
   /** Project-root-relative paths to local file artifacts, viewable via /sessions/:id/artifacts/*. */
   artifactPaths?: string[];
+  /** What opening the first artifact path shows, in the agent's words. */
+  artifactTitle?: string;
   /** Gate-time snapshots of media the gate referenced (explicit or mentioned in
    *  payload prose). Served via /sessions/:id/artifacts/<path>?snap=<hash>, so
    *  the reviewer sees the exact bytes the approval covers even if the live

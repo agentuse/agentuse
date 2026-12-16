@@ -9,7 +9,7 @@ import { useRunAgent } from '../hooks/use-run-agent';
 import { useElementWidth } from '../hooks/use-element-width';
 import { Loading } from '../components/loading';
 import { PushBell } from '../components/push-bell';
-import { PendingApprovalItem, approvalHref, groupPendingByAgent, pendingGroupId } from '../components/pending-approval-card';
+import { PendingApprovalItem, approvalHref, gateLine, groupPendingByAgent, pendingGroupId } from '../components/pending-approval-card';
 import { withPanelQuery } from '../lib/side-panel';
 import { AgentAvatar, Card, FilterSheet, PageHead, PageTabs, PageWell, StatusPill, type Tone } from '../components/page-chrome';
 import { syncAppBadge } from '../lib/badge';
@@ -64,7 +64,7 @@ export function sessionHref(row: ApprovalRow, multiProject: boolean): string | n
 // The approval prompt (what actually needs a decision) beats the agent's static
 // description for the supporting line; clamp so one row can't run away.
 function summaryText(row: ApprovalRow): string {
-  const text = row.summary || row.prompt || row.agentDescription || '';
+  const text = gateLine(row) || row.agentDescription || '';
   return text.length > 220 ? `${text.slice(0, 220)}…` : text;
 }
 

@@ -84,6 +84,17 @@ export function gateTags(row: ApprovalRow): GateTag[] {
   return tags;
 }
 
+/** The line that stands for a gate in a list. An agent that says what a yes
+ *  does also wrote its question to stand alone, so the question leads. */
+export function gateLine(row: ApprovalRow): string | undefined {
+  return (row.onApprove && row.prompt) || row.summary || row.prompt;
+}
+
+/** What a yes does, for the hover text of a list line. */
+function approveEffect(row: ApprovalRow): string {
+  return [row.onApprove, row.risk].filter(Boolean).join(' ');
+}
+
 /** One-line scan row for a pending gate: agent, one-line summary, age pill.
  *  Shared by Home and Approvals so the reviewer learns one pattern. The risk
  *  sentence is optional supporting text in grey, one line; it is a sentence
@@ -105,8 +116,8 @@ export function PendingApprovalRow(props: {
   const { row, now } = props;
   const since = waitingSince(row);
   const waited = since !== undefined ? now - since : undefined;
-  const text = row.summary || row.prompt || '';
-  const tip = [row.risk, text].filter(Boolean).join('\n\n');
+  const text = gateLine(row) ?? '';
+  const tip = [approveEffect(row), text].filter(Boolean).join('\n\n');
   const risk = props.showRisk ? row.risk : undefined;
   const expiry = props.showExpiry ? expiresSoon(row, now) : undefined;
 
@@ -184,7 +195,8 @@ export function PendingApprovalItem(props: {
   const { row, now } = props;
   const since = waitingSince(row);
   const waited = since !== undefined ? now - since : undefined;
-  const text = row.summary || row.prompt || row.agentDescription || 'Waiting for your decision';
+  const text = gateLine(row) || row.agentDescription || 'Waiting for your decision';
+  const effect = approveEffect(row);
   const expiry = expiresSoon(row, now);
   const tags = gateTags(row);
 
@@ -192,7 +204,7 @@ export function PendingApprovalItem(props: {
     <a
       class={`appr-item${props.selected ? ' is-selected' : ''}`}
       href={approvalHref(row)}
-      title={[text, row.risk ? `If you approve: ${row.risk}` : ''].filter(Boolean).join('\n\n')}
+      title={[text, effect && `If you approve: ${effect}`].filter(Boolean).join('\n\n')}
       aria-current={props.selected ? 'true' : undefined}
       data-approval-item={`${row.project}:${row.sessionId}`}
       onClick={props.onSelect}

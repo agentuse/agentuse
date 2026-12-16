@@ -380,9 +380,37 @@ export function buildSessionFixtures(): SessionFixture[] {
       ],
     },
     {
+      id: 'decision-artifact',
+      label: 'Decision, saved work',
+      hint: 'Gate that says what each answer does and what to check first, then one button that opens the work; notes stay folded.',
+      status: 'waiting',
+      approval: header('decision-artifact', 'suspended', 25 * MINUTE, {
+        approvalKind: 'await_human',
+        currentResumeToken: RESUME_TOKEN,
+        expiresAt: Date.now() + 3 * 60 * MINUTE,
+        suspendedAt: Date.now() - 6 * MINUTE,
+      }),
+      logs: [
+        ...warmup(25 * MINUTE),
+        {
+          ...gate(6 * MINUTE),
+          details: {
+            resumeToken: RESUME_TOKEN,
+            prompt: 'Is the weekly digest "Two releases and one outage" ready?',
+            onApprove: 'It is locked and waits for Friday. Nobody else sees it yet, and you get one more yes or no before it is sent.',
+            onReject: 'This week goes out without a digest.',
+            checkFirst: 'The outage paragraph. It names the team that caused it.',
+            artifactPaths: ['drafts/weekly-digest.md'],
+            artifactTitle: 'Read the digest',
+            context: 'Built from 14 changes. Tone matches last week.',
+          },
+        },
+      ],
+    },
+    {
       id: 'decision-blocks',
       label: 'Decision, at-a-glance blocks',
-      hint: 'Gate with facts and stats under the question, before the reply and the original it answers.',
+      hint: 'Older gate without the "If you approve" lines: facts and stats under the question, before the reply and the original it answers.',
       status: 'waiting',
       approval: header('decision-blocks', 'suspended', 25 * MINUTE, {
         approvalKind: 'await_human',

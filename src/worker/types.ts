@@ -159,6 +159,10 @@ export interface ApprovalLogDetails {
   };
   /** At-a-glance blocks the agent composed for this gate (`blocks` on await_human). */
   blocks?: AnswerBlock[];
+  /** What each answer does, and what to look at first (`on_approve`, `on_reject`, `check_first` on await_human). */
+  onApprove?: string;
+  onReject?: string;
+  checkFirst?: string;
   summary?: string;
   context?: string;
   risk?: string;
@@ -169,6 +173,8 @@ export interface ApprovalLogDetails {
   draftUrl?: string;
   artifactUrl?: string;
   artifactPaths?: string[];
+  /** What opening the first artifact path shows, in the agent's words. */
+  artifactTitle?: string;
   /** Gate-time snapshots of referenced media (see session/gate-artifacts). */
   artifactSnapshots?: Array<{ path: string; hash: string; ext: string; bytes?: number }>;
   toolOutputArtifact?: {
@@ -227,6 +233,8 @@ export interface ApprovalSummary {
   sessionStatus: string;
   prompt?: string;
   summary?: string;
+  /** What a yes does, in the agent's plain words. */
+  onApprove?: string;
   risk?: string;
   /** The gate offers a pick-among-options menu; one-tap approve is not enough. */
   hasOptions?: boolean;

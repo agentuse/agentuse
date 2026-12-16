@@ -18,6 +18,7 @@ import { extractGateCandidates, fingerprintText, renderChangeForReview } from '.
 export { extractGateCandidates, fingerprintText } from './candidates.js';
 import { logger } from '../utils/logger.js';
 import { answerBlocksToMarkdown, readAnswerBlocks } from '../shared/answer-blocks.js';
+import { gateOutcomesMarkdown, readGateOutcomes } from '../shared/gate-outcomes.js';
 import type { SessionManager } from '../session/manager.js';
 import type { Part, VerifyPart } from '../session/types.js';
 import {
@@ -150,6 +151,9 @@ export async function renderGatePayload(
 
   const prompt = str(input.prompt);
   if (prompt) sections.push(`## Approval request\n${prompt}`);
+
+  const outcomes = gateOutcomesMarkdown(readGateOutcomes(input));
+  if (outcomes) sections.push(`## What the reviewer is told will happen\n${outcomes}`);
 
   const reference = input.reference as Record<string, unknown> | undefined;
   if (reference && typeof reference === 'object') {

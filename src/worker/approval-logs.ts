@@ -7,6 +7,7 @@ import { LIVE_OUTPUT_METADATA_KEY } from '../tools/types';
 import { formatOutcomeLine, normalizeHeadline, readOutcomeCall, stripLeadingOutcomeLine } from '../tools/report-outcome';
 import { repairEscapedText } from '../utils/display-text';
 import { readAnswerBlocks, withoutAnswerBlocksMarkdown } from '../shared/answer-blocks';
+import { readGateOutcomes } from '../shared/gate-outcomes';
 import { safeHttpUrl } from '../utils/url';
 import { isChatGateMessage } from '../session/chat-message';
 import type { LogPartLevel, SessionInfo } from '../session';
@@ -619,7 +620,7 @@ export function buildAwaitHumanDetails(state: any): ApprovalLogDetails | undefin
   const resumePayload = state?.status === 'pending'
     ? valueAsRecord(state?.resumePayload)
     : valueAsRecord(metadata.resumePayload);
-  const fields: ApprovalLogDetails = {};
+  const fields: ApprovalLogDetails = { ...readGateOutcomes(input) };
   if (typeof resumePayload.resumeToken === 'string' && resumePayload.resumeToken) {
     fields.resumeToken = resumePayload.resumeToken;
   }
@@ -651,6 +652,7 @@ export function buildAwaitHumanDetails(state: any): ApprovalLogDetails | undefin
   }
   const uniqueArtifactPaths = [...new Set(artifactPaths)];
   if (uniqueArtifactPaths.length > 0) fields.artifactPaths = uniqueArtifactPaths;
+  if (typeof input.artifact_title === 'string' && input.artifact_title.trim()) fields.artifactTitle = repairEscapedText(input.artifact_title.trim());
   if (Array.isArray(resumePayload.artifactSnapshots)) {
     const snapshots = resumePayload.artifactSnapshots
       .map((s: unknown) => valueAsRecord(s))

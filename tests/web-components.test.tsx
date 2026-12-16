@@ -1553,6 +1553,66 @@ describe('LogEntry component', () => {
     expect(plain).toContain('approval-section-title">Why this request');
   });
 
+  const explainedGate = (details: Partial<NonNullable<ApprovalLogEntry['details']>>): ApprovalLogEntry => ({
+    id: 'log-explained', type: 'approval', title: 'Approval requested', status: 'pending',
+    details: {
+      resumeToken: 'tok-explained',
+      prompt: 'Is the blog post "How to Nap" ready?',
+      onApprove: 'It goes to page layout. Nothing is public yet.',
+      checkFirst: 'The 20-minute advice.',
+      ...details,
+    },
+  });
+  const order = (html: string, ...marks: string[]) => {
+    const at = marks.map((mark) => html.indexOf(mark));
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  };
+
+  it('says what each answer does, then what to check, then offers the work, with notes folded', () => {
+    const html = renderEntry(explainedGate({
+      artifactPaths: ['content/drafts/nap/index.md'],
+      artifactTitle: 'Read the full article',
+      blocks: [{ type: 'facts', items: [{ label: 'Length', value: '2,000 words' }] }],
+      summary: 'Second version.',
+      context: 'Keyword notes.',
+    }), { showActions: true });
+    order(html, 'How to Nap', 'If you approve', 'If you ask for changes', 'The agent redoes it and asks you again.',
+      'If you reject', 'The agent stops. None of this happens.', 'Check first', 'Read the full article', '2,000 words',
+      '<summary>Why this request</summary>', '<summary>Source context</summary>');
+    expect(html).not.toContain('approval-context-open');
+    expect(html).toContain('title="content/drafts/nap/index.md"');
+  });
+
+  it('keeps the risk and the exact command on an explained gate', () => {
+    const html = renderEntry(explainedGate({
+      onReject: 'We do not reply.',
+      risk: 'Cannot be unsent.',
+      changes: [{ label: 'Reply on X', content: 'birdc reply 1 "ok"', displayContent: 'ok' }],
+    }), { showActions: true });
+    order(html, 'If you approve', 'Risk / consequence', 'Cannot be unsent.', 'We do not reply.', 'On approval', 'birdc reply 1');
+    expect(html).not.toContain('None of this happens');
+  });
+
+  it('promises nothing on a gate whose agent did not say what a yes does', () => {
+    const html = renderEntry({
+      id: 'log-old', type: 'approval', title: 'Approval requested', status: 'pending',
+      details: { resumeToken: 'tok-old', prompt: 'Ship it?', draft: 'The note', context: 'Background' },
+    }, { showActions: true });
+    expect(html).not.toContain('If you approve');
+    expect(html).not.toContain('If you reject');
+    expect(html).toContain('approval-context-open');
+  });
+
+  it('does not say what approving does while a strict review blocks approval', () => {
+    const html = renderEntry(explainedGate({
+      risk: 'Cannot be unsent.',
+      reviewEscalation: { kind: 'fresh-review-exhausted', critique: 'Needs a source.', attempts: 2, maxAttempts: 2 },
+    }), { showActions: true });
+    expect(html).not.toContain('If you approve');
+    expect(html).toContain('Cannot be unsent.');
+  });
+
   it('keeps hosted artifacts visible alongside legacy draft notes and actions', () => {
     const url = 'https://cdn.example.test/review.mp4';
     const html = renderEntry({

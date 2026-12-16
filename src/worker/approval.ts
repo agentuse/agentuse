@@ -3,6 +3,7 @@ import { agentUpdateFor } from '../runner/agent-version';
 import { contextUsageFromSnapshot } from '../session/usage';
 import { summarizeSessionTiming } from '../session/timing';
 import { descendToLeafGate, findPendingSubagentWaitChildId, findRootSessionId, findStaleCascadeChild, describeStaleCascade, isRecoverableCascadeFailure, CASCADE_ORPHANED_CODE, CASCADE_RECOVERABLE_CODE } from '../runner/subagent-cascade';
+import { readGateOutcomes } from '../shared/gate-outcomes';
 import { repairEscapedText } from '../utils/display-text';
 import { safeHttpUrl } from '../utils/url';
 import { logger } from '../utils/logger';
@@ -499,6 +500,7 @@ export async function getApprovalInfoUncached(req: ExecuteRequest) {
         ...(runModel && { runModel }),
         ...(fullToolApproval && { toolApproval: fullToolApproval }),
         ...(approvalPrompt && { prompt: approvalPrompt }),
+        ...readGateOutcomes(input),
         ...(typeof input.summary === 'string' && { summary: repairEscapedText(input.summary) }),
         ...(typeof input.draft === 'string' && { draft: repairEscapedText(input.draft) }),
         ...(payloadChanges && { changes: payloadChanges }),

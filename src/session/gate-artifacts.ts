@@ -78,6 +78,10 @@ function collectGateArtifactCandidates(input: Record<string, unknown>): GateArti
   for (const key of ['summary', 'draft', 'context', 'risk'] as const) {
     if (typeof input[key] === 'string') texts.push({ text: input[key] as string, required: true });
   }
+  // These describe what happens later, so a path in them may not exist yet.
+  for (const key of ['on_approve', 'on_reject', 'check_first'] as const) {
+    if (typeof input[key] === 'string') texts.push({ text: input[key] as string, required: false });
+  }
   if (Array.isArray(input.changes)) {
     for (const change of input.changes) {
       const content = (change as Record<string, unknown> | null)?.content;

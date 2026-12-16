@@ -162,7 +162,7 @@
 .page-approval-detail.session-page .session-now .log-item.is-actionable > .log-main > .subagent-tree-node a.subagent-event::before { content: "Asked by a subagent"; }
 .page-approval-detail.session-page .session-now .log-item.is-actionable > .log-main > .subagent-tree-node a.subagent-event:hover { background: transparent; color: var(--ink); }
 .session-page .session-now .approval-card > .approval-question { padding: 0 0 6px; }
-.session-page .session-now .approval-card :is(.approval-section-title, .approval-section-body, .approval-context > summary, .approval-summary-collapsed > summary) { padding-left: 0; padding-right: 0; }
+.session-page .session-now .approval-card :is(.approval-outcomes, .answer-blocks, .approval-section-title, .approval-section-body, .approval-context > summary, .approval-summary-collapsed > summary) { padding-left: 0; padding-right: 0; }
 .session-page .session-now .approval-card .approval-review-escalation :is(.approval-section-title, .approval-section-body) { padding-left: 16px; padding-right: 16px; }
 /* The gate's action row is the card's foot: full width, a hairline above,
    and it still sticks to the window's bottom while a long gate scrolls. */

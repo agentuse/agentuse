@@ -24,6 +24,8 @@ export interface SlackApprovalRequest {
   projectId?: string;
   agentName?: string;
   prompt: string;
+  /** What each answer does and what to check first, as Markdown. */
+  outcomes?: string;
   /** The gate's at-a-glance blocks, as Markdown. */
   glance?: string;
   summary?: string;
@@ -358,6 +360,13 @@ function buildStatusBlocks(options: {
 
 function buildDetailThreadMessages(request: SlackApprovalRequest): Array<{ text: string; blocks: any[] }> {
   const messages: Array<{ text: string; blocks: any[] }> = [];
+
+  if (request.outcomes) {
+    messages.push({
+      text: `What happens: ${truncate(request.outcomes, 120)}`,
+      blocks: [sectionBlock('What happens', request.outcomes, 2800)]
+    });
+  }
 
   if (request.glance) {
     messages.push({
