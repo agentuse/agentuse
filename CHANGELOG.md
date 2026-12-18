@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-18
+
 ### Added
 
 - **A Results page.** **Results** in the side menu shows what your agents got done: one line per agent with its main number, its other numbers, a bar for each day, the change against the span before, and when it last recorded. Agents are grouped by department, the newest notes they wrote are on top, and a switch picks today, 7, 14 or 30 days. An agent appears once it records a number with `record_metric`. The Results section on Home moved here.
