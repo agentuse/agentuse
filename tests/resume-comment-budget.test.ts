@@ -9,6 +9,7 @@ import { tmpdir } from 'os';
 import { initStorage } from '../src/storage';
 import { SessionManager } from '../src/session';
 import { applyResumeToolResult, restoreResumeToolResult } from '../src/runner/resume';
+import { CHAT_MESSAGE_SOURCE } from '../src/session/chat-message';
 
 const SPENT = { configuredMs: 1_500_000, elapsedMs: 1_200_000, effectiveMs: 1_500_000, modelLatencyMs: 80_000, noticeDeliveredAt: 5, wrappedUpAt: 6 };
 
@@ -74,6 +75,24 @@ describe('execution budget across a gate decision', () => {
         expect(budget.noticeDeliveredAt).toBeUndefined();
         expect(budget.wrappedUpAt).toBeUndefined();
         expect(budget.modelLatencyMs).toBe(80_000);
+      }
+    } finally {
+      await rm(projectRoot, { recursive: true, force: true });
+      delete process.env.XDG_DATA_HOME;
+    }
+  });
+
+  it('a coding agent\'s change request also gives the redo a fresh budget', async () => {
+    const { projectRoot, sessionManager, sessionID, parentID } = await makeSuspendedSession();
+    try {
+      await applyResumeToolResult({
+        sessionManager,
+        sessionId: sessionID,
+        toolResult: { status: 'comment', comment: 'Make the caption shorter', reviewer: { username: 'Claude Code' }, source: CHAT_MESSAGE_SOURCE },
+        resumeToken: 'tok-1',
+      });
+      for (const id of [sessionID, parentID]) {
+        expect((await budgetOf(sessionManager, id)).elapsedMs).toBe(0);
       }
     } finally {
       await rm(projectRoot, { recursive: true, force: true });

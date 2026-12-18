@@ -234,7 +234,8 @@ async function applyClaimedResumeToolResult(options: {
     throw new Error(`DECISION_NOT_PERSISTED: approval decision for session ${sessionId} did not persist to the gate part (${pending.part.id}); resume aborted before the run`);
   }
 
-  // A human Comment asks for new work, so the revision starts on a fresh
+  // A Comment, from a person or a coding agent's message, asks for new work,
+  // so the revision starts on a fresh
   // execution budget instead of whatever earlier rounds left over. Ancestors
   // reset too: a resumed child is also bounded by their restored clocks.
   if (!isGenericToolApproval && isHumanCommentDecision(applied)) {

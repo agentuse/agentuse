@@ -1,5 +1,7 @@
 import type { Part } from './types';
-/** A completed gate a person (not the runtime or judge) answered with a comment. */
+/** A completed gate answered with a comment by a person, or by a coding agent's
+ *  message on their behalf (never the runtime or the judge). Either asks for new
+ *  work, so it counts as a round and gives the redo a fresh time limit. */
 export function isHumanCommentDecision(part: Part): boolean {
   if (part.type !== 'tool' || part.tool !== 'await_human' || part.state.status !== 'completed') return false;
   const output = part.state.output;
